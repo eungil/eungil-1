@@ -1,3 +1,5 @@
+import Foundation
+import CoreGraphics
 import ExpoModulesCore
 @preconcurrency import Photos
 import UIKit

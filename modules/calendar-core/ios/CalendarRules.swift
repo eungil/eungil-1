@@ -1,4 +1,5 @@
 import Foundation
+@preconcurrency import Photos
 
 /// 날짜 기준을 한 곳에 둔다.
 ///

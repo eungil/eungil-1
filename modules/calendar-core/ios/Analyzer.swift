@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 @preconcurrency import Photos
 import Vision

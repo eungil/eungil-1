@@ -1,3 +1,5 @@
+import Foundation
+import CoreGraphics
 import ExpoModulesCore
 import ImageIO
 @preconcurrency import Photos

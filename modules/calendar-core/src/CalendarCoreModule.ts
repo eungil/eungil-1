@@ -25,15 +25,22 @@ import type {
 declare class CalendarCoreModule extends NativeModule<CalendarCoreModuleEvents> {
   requestPhotoAccess(): Promise<PhotoAccess>;
   scanLibrary(range: DateRange, jobId: string): Promise<ScanSummary>;
-  detectSubjects(limit: number, jobId: string): Promise<Subject[]>;
+  /** range 안 사진을 표본 추출해 자주 나오는 얼굴·반려동물 묶음을 사진 수 순으로 돌려준다 */
+  detectSubjects(range: DateRange, limit: number, jobId: string): Promise<Subject[]>;
   registerSubject(assetIds: AssetId[]): Promise<Subject>;
-  rankMonths(req: RankRequest): Promise<MonthPick[]>;
+  rankMonths(req: RankRequest, jobId: string): Promise<MonthPick[]>;
   listAssets(query: ListQuery): Promise<Asset[]>;
   prepareOriginal(assetId: AssetId): Promise<{ uri: string; width: number; height: number }>;
   checkPrint(assetId: AssetId, crop: Crop, page: PageSpec): Promise<PrintCheck>;
-  /** project는 src/types/project.ts의 CalendarProject를 JSON 문자열로 넘긴다 */
+  /**
+   * projectJson은 src/lib/render.ts의 renderPayload()가 만든 JSON 문자열
+   * (CalendarProject + 공휴일). 0번 페이지가 표지, 1~12번이 달.
+   */
   renderPdf(projectJson: string, page: PageSpec, jobId: string): Promise<RenderResult>;
+  /** 같은 레이아웃 코드로 그린 저해상도 PNG (file://) */
   renderPreview(projectJson: string, pageIndex: number): Promise<string>;
+  /** 분석 캐시(얼굴 벡터, 점수, 주인공)와 썸네일을 지운다 */
+  clearCache(): Promise<void>;
   cancel(jobId: string): Promise<void>;
 }
 

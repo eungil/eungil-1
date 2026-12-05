@@ -36,11 +36,11 @@ struct PageSpecRecord: Record {
 // MARK: - 오류
 
 final class PermissionDeniedException: Exception {
-  override var reason: String { "Photo library access is denied" }
+  override var reason: String { "PERMISSION_DENIED: photo library access is denied" }
 }
 
 final class CancelledException: Exception {
-  override var reason: String { "The job was cancelled" }
+  override var reason: String { "CANCELLED: the job was cancelled" }
 }
 
 final class InvalidRangeException: GenericException<String> {
@@ -49,10 +49,6 @@ final class InvalidRangeException: GenericException<String> {
 
 final class AssetNotFoundException: GenericException<String> {
   override var reason: String { "Photo not found: \(param)" }
-}
-
-final class NotImplementedException: GenericException<String> {
-  override var reason: String { "\(param) is not implemented yet" }
 }
 
 // MARK: - 취소 가능한 작업 목록
@@ -124,32 +120,82 @@ public class CalendarCoreModule: Module {
       self.jobs.cancel(jobId)
     }
 
-    // TODO(12/8~12/13): Vision 얼굴 검출 + 얼굴 특징 벡터 묶기
-    AsyncFunction("detectSubjects") { (_: Int, _: String) throws -> [[String: Any]] in
-      throw NotImplementedException("detectSubjects")
+    AsyncFunction("detectSubjects") { (range: DateRangeRecord, limit: Int, jobId: String) async throws -> [[String: Any]] in
+      try self.ensureAccess()
+      defer { self.jobs.finish(jobId) }
+      let assets = try self.rangeAssets(range).assets
+      return try await Subjects.detect(
+        assets: assets,
+        limit: max(1, limit),
+        progress: { done, total in self.sendEvent("onAnalyzeProgress", ["jobId": jobId, "done": done, "total": total]) },
+        isCancelled: { self.jobs.isCancelled(jobId) }
+      )
     }
 
-    AsyncFunction("registerSubject") { (_: [String]) throws -> [String: Any] in
-      throw NotImplementedException("registerSubject")
+    AsyncFunction("registerSubject") { (assetIds: [String]) async throws -> [String: Any] in
+      try self.ensureAccess()
+      return try await Subjects.register(assetIds: assetIds)
     }
 
-    // TODO(12/8~12/13): 점수식 S = 0.30Q + 0.30P + 0.20U + 0.20E, 월별 후보 5장
-    AsyncFunction("rankMonths") { (_: RankRequestRecord) throws -> [[String: Any]] in
-      throw NotImplementedException("rankMonths")
+    // 점수식 S = 0.30Q + 0.30P + 0.20U + 0.20E, 월별 후보 5장
+    AsyncFunction("rankMonths") { (req: RankRequestRecord, jobId: String) async throws -> [[String: Any]] in
+      try self.ensureAccess()
+      defer { self.jobs.finish(jobId) }
+      var range = DateRangeRecord()
+      range.from = req.from
+      range.to = req.to
+      let (assets, monthIndex) = try self.rangeAssets(range)
+      return try await Ranker.rank(
+        assets: assets,
+        monthIndex: monthIndex,
+        subjectIds: req.subjectIds,
+        mode: req.mode,
+        progress: { done, total in self.sendEvent("onAnalyzeProgress", ["jobId": jobId, "done": done, "total": total]) },
+        isCancelled: { self.jobs.isCancelled(jobId) }
+      )
     }
 
-    // TODO(12/16): iCloud 원본 다운로드 (PHImageRequestOptions.isNetworkAccessAllowed)
-    AsyncFunction("prepareOriginal") { (_: String) throws -> [String: Any] in
-      throw NotImplementedException("prepareOriginal")
+    // iCloud 원본 다운로드 (PHImageRequestOptions.isNetworkAccessAllowed)
+    AsyncFunction("prepareOriginal") { (assetId: String) async throws -> [String: Any] in
+      try self.ensureAccess()
+      guard let asset = PhotoLoader.asset(assetId) else { throw AssetNotFoundException(assetId) }
+      let url = try await PhotoLoader.prepareOriginal(asset)
+      return ["uri": url.absoluteString, "width": asset.pixelWidth, "height": asset.pixelHeight]
     }
 
-    // TODO(12/12~12/16): UIGraphicsPDFRenderer로 300dpi PDF, 재단 여백 포함
-    AsyncFunction("renderPdf") { (_: String, _: PageSpecRecord, _: String) throws -> [String: Any] in
-      throw NotImplementedException("renderPdf")
+    // UIGraphicsPDFRenderer로 300dpi PDF, 재단 여백 포함
+    AsyncFunction("renderPdf") { (projectJson: String, page: PageSpecRecord, jobId: String) async throws -> [String: Any] in
+      try self.ensureAccess()
+      defer { self.jobs.finish(jobId) }
+      let project = try RenderProject.decode(projectJson)
+      let spec = RenderProject.Page(
+        preset: page.preset,
+        widthMm: page.widthMm,
+        heightMm: page.heightMm,
+        bleedMm: page.bleedMm,
+        safeMm: page.safeMm,
+        photoWidthMm: page.photoWidthMm,
+        photoHeightMm: page.photoHeightMm
+      )
+      return try await Renderer.renderPdf(
+        project: project,
+        page: spec,
+        progress: { done, total in self.sendEvent("onRenderProgress", ["jobId": jobId, "done": done, "total": total]) },
+        isCancelled: { self.jobs.isCancelled(jobId) }
+      )
     }
 
-    AsyncFunction("renderPreview") { (_: String, _: Int) throws -> String in
-      throw NotImplementedException("renderPreview")
+    AsyncFunction("renderPreview") { (projectJson: String, pageIndex: Int) async throws -> String in
+      try self.ensureAccess()
+      let project = try RenderProject.decode(projectJson)
+      return try await Renderer.renderPreview(project: project, index: min(max(0, pageIndex), Renderer.pageCount - 1))
+    }
+
+    AsyncFunction("clearCache") { () -> Void in
+      AnalysisStore.shared.clear()
+      for dir in [PhotoLoader.originalsDirectory, Renderer.previewsDirectory, Renderer.exportsDirectory] {
+        try? FileManager.default.removeItem(at: dir)
+      }
     }
   }
 
@@ -175,6 +221,31 @@ public class CalendarCoreModule: Module {
     options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate < %@", from as NSDate, until as NSDate)
     options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
     return PHAsset.fetchAssets(with: .image, options: options)
+  }
+
+  /// 범위 안 사진(스크린샷 제외, 연사는 대표만)과 날짜 → 0~11 달 번호 변환
+  private func rangeAssets(_ range: DateRangeRecord) throws -> (assets: [PHAsset], monthIndex: (Date) -> Int?) {
+    let cal = Calendar.current
+    guard let from = Self.dayFormatter.date(from: range.from),
+          let lastDay = Self.dayFormatter.date(from: range.to),
+          let until = cal.date(byAdding: .day, value: 1, to: lastDay),
+          from < until else {
+      throw InvalidRangeException("\(range.from)~\(range.to)")
+    }
+    let fetched = fetchImages(from: from, until: until)
+    var assets: [PHAsset] = []
+    assets.reserveCapacity(fetched.count)
+    fetched.enumerateObjects { asset, _, _ in
+      if !asset.mediaSubtypes.contains(.photoScreenshot) { assets.append(asset) }
+    }
+    let start = cal.dateComponents([.year, .month], from: from)
+    let startIndex = (start.year ?? 0) * 12 + (start.month ?? 1)
+    let monthIndex: (Date) -> Int? = { date in
+      let c = cal.dateComponents([.year, .month], from: date)
+      let i = (c.year ?? 0) * 12 + (c.month ?? 1) - startIndex
+      return i >= 0 && i < 12 ? i : nil
+    }
+    return (assets, monthIndex)
   }
 
   /// 메타데이터만 읽어 월별 사진 수를 센다. 스크린샷은 뺀다.
@@ -220,13 +291,15 @@ public class CalendarCoreModule: Module {
           let until = cal.date(byAdding: .month, value: 1, to: from) else {
       throw InvalidRangeException("\(query.year)-\(query.month)")
     }
-    // TODO: subjectOnly면 주인공이 나온 사진만 (분석 캐시 필요)
+    // subjectOnly면 마지막 추천에서 주인공이 나온 사진만
+    let onlyIds: Set<String>? = query.subjectOnly && !Ranker.subjectAssetIds.isEmpty ? Ranker.subjectAssetIds : nil
     let assets = fetchImages(from: from, until: until)
     var result: [[String: Any]] = []
     var skipped = 0
     for i in 0..<assets.count {
       let asset = assets.object(at: i)
       if asset.mediaSubtypes.contains(.photoScreenshot) { continue }
+      if let onlyIds, !onlyIds.contains(asset.localIdentifier) { continue }
       if skipped < query.offset { skipped += 1; continue }
       if result.count >= query.limit { break }
       result.append([

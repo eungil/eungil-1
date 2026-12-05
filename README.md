@@ -9,19 +9,28 @@
 
 ```
 src/app/                 화면 (Expo Router, 파일 = 화면)
-  index.tsx              온보딩 + 사진 권한
-  subject.tsx            달력 주인공 정하기
-  range.tsx              사진 연도 / 달력 연도
-  analyzing.tsx          스캔 → 주인공 인식 → 점수 계산
-  grid.tsx               12개월 검토
-  month/[month].tsx      월별 사진 교체
-  design.tsx             템플릿, 공휴일, 기념일
-  preview.tsx            미리보기
-  export.tsx             인쇄 사양, PDF 내보내기
-src/store/project.ts     프로젝트 상태 (Zustand)
-src/types/project.ts     프로젝트 JSON 타입
-src/lib/defaults.ts      판형 프리셋, 새 프로젝트 기본값
-modules/calendar-core/   Swift 모듈 (PhotoKit, Vision, PDF)
+  index.tsx              온보딩(예시 3장) + 사진 권한 + 이어서 만들기
+  subject.tsx            주인공 유형, 자동 후보 카드(detectSubjects), 이름·생일
+  pick-subject.tsx       후보가 없을 때 사진 3~5장으로 직접 등록(registerSubject)
+  range.tsx              사진 연도·시작 월·달력 연도, 빈 달 미리 표시
+  analyzing.tsx          스캔 → 분석·점수(rankMonths) → 썸네일 채움 → 그리드
+  grid.tsx               표지 + 12개월, 해상도 배지, 다시 추천, 앞뒤 달에서 가져오기
+  month/[month].tsx      후보 5장, 전체 보기(주인공만), 핀치 크롭, 메모, 잠금 ('cover'면 표지)
+  design.tsx             템플릿 3종, 글꼴 2종, 요일 시작, 제목, 기념일
+  preview.tsx            renderPreview 페이지 넘김, 재단선·안전 영역 표시
+  export.tsx             판형, 프리플라이트, 결제(임시), 원본 준비, renderPdf, 공유, 사양서
+src/components/          ui.tsx(공통), CropEditor.tsx(핀치·드래그 크롭)
+src/store/               project.ts(프로젝트·추천 결과, 자동 저장), subjects.ts(주인공 후보)
+src/lib/                 defaults(판형), holidays(2026·2027 공휴일), render(사진 칸 규칙·렌더 JSON),
+                         storage(문서 폴더 저장), purchase(결제 자리), usePrintChecks
+modules/calendar-core/   Swift 모듈
+  ios/CalendarCoreModule.swift  JS 함수 정의
+  ios/AnalysisStore.swift       분석 캐시·주인공 SQLite
+  ios/Analyzer.swift            Vision 분석(얼굴·품질·동물·특징 벡터·선명도·미적 점수)
+  ios/Subjects.swift            얼굴 묶기, 직접 등록, 병렬 처리
+  ios/Ranker.swift              점수식과 월별 후보 5장
+  ios/PhotoLoader.swift         썸네일·iCloud 원본
+  ios/Renderer.swift            레이아웃·PDF·미리보기 (같은 코드)
 ```
 
 사진 원본은 Swift 모듈 밖으로 나오지 않는다. JS에는 사진 ID(`localIdentifier`), 점수, 썸네일 주소만 넘어온다.
@@ -30,15 +39,28 @@ modules/calendar-core/   Swift 모듈 (PhotoKit, Vision, PDF)
 
 | 함수 | 상태 |
 | --- | --- |
-| `requestPhotoAccess` | 구현 |
-| `scanLibrary` | 구현 (월별 사진 수, 스크린샷 제외, 진행률 이벤트) |
-| `listAssets` | 구현 (한 달치 사진, `ph://` 썸네일) |
-| `checkPrint` | 구현 (크롭·판형 기준 실효 dpi) |
-| `cancel` | 구현 |
-| `detectSubjects`, `registerSubject` | TODO: Vision 얼굴 검출 + 특징 벡터 묶기 |
-| `rankMonths` | TODO: 점수식과 월별 후보 5장 |
-| `prepareOriginal` | TODO: iCloud 원본 다운로드 |
-| `renderPdf`, `renderPreview` | TODO: UIGraphicsPDFRenderer, 300dpi, 재단 여백 |
+| `requestPhotoAccess`, `scanLibrary`, `listAssets`, `checkPrint`, `cancel` | 구현 (`listAssets`의 `subjectOnly`는 마지막 추천 결과 기준) |
+| `detectSubjects(range, limit, jobId)` | 구현: 표본 1,500장 → 얼굴·동물 특징 벡터 → 묶기 → 상위 후보 |
+| `registerSubject` | 구현: 고른 사진의 가장 큰 얼굴(없으면 동물) 평균 벡터 |
+| `rankMonths(req, jobId)` | 구현: S = 0.30Q + 0.30P + 0.20U + 0.20E, 유형별 규칙, 다양성 |
+| `prepareOriginal` | 구현: iCloud 포함 원본을 캐시 폴더에 |
+| `renderPdf`, `renderPreview` | 구현: 템플릿 3종, 표지 + 12쪽, 재단 여백, 300dpi |
+| `clearCache` | 추가: 분석 캐시·원본·미리보기 삭제 |
+
+**Swift 코드는 아직 Xcode로 빌드해 보지 않았다.** Linux 환경에서 작성해 JS 쪽(타입체크·린트·iOS 번들)만 검증했다. Mac에서 `npx expo run:ios`로 처음 빌드할 때 컴파일 오류를 먼저 잡아야 한다.
+
+### 실기기에서 조정할 값
+
+- `Subjects.faceThreshold`(0.32), `petThreshold`(0.30): 같은 사람으로 볼 얼굴 벡터 거리. 12/10 사진첩 3개 테스트로 정한다.
+- `Analyzer.pixelStats`의 선명도 기준(라플라시안 분산 600), `Ranker.similarScene`·`nearDuplicate`.
+- 분석은 동시에 4장(`Batch.run width`). 5,000장 60초 목표에 맞춰 조정.
+
+### 아직 남은 일
+
+- 결제: `src/lib/purchase.ts`는 지금 결제 없이 통과한다. RevenueCat 상품·가격이 정해지면 이 파일만 바꾼다.
+- 공휴일: `src/lib/holidays.ts`(2026·2027)는 관보와 대조 검수가 필요하다.
+- 글꼴: 명조는 기기에 나눔명조·애플명조가 없으면 시스템 세리프로 대신한다. 출시 전 글꼴 파일을 앱에 넣을지 정한다.
+- 발열·저전력 모드에서 분석 속도 낮추기, Sentry 연결.
 
 ## 개발 환경
 

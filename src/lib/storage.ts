@@ -1,0 +1,60 @@
+import { Directory, File, Paths } from 'expo-file-system';
+
+import type { Pick } from '@/modules/calendar-core';
+import type { CalendarProject } from '@/src/types/project';
+
+/**
+ * 앱 문서 폴더에 프로젝트 JSON을 저장한다. 사진은 ID로만 들어 있어 수십 KB에 그친다.
+ *   projects/<id>.json        CalendarProject
+ *   projects/<id>.picks.json  월별 추천 후보 (분석 캐시에서 다시 만들 수 있음)
+ *   session.json              마지막으로 연 프로젝트와 화면
+ */
+export type Saved = {
+  project: CalendarProject;
+  picks: Record<number, Pick[]>;
+  route: string | null;
+};
+
+const dir = () => new Directory(Paths.document, 'projects');
+
+function ensureDir() {
+  const d = dir();
+  if (!d.exists) d.create({ intermediates: true });
+  return d;
+}
+
+export async function saveProject(project: CalendarProject, picks: Record<number, Pick[]>) {
+  const d = ensureDir();
+  await new File(d, `${project.id}.json`).write(JSON.stringify(project));
+  await new File(d, `${project.id}.picks.json`).write(JSON.stringify(picks));
+}
+
+export async function saveSession(projectId: string, route: string) {
+  await new File(Paths.document, 'session.json').write(JSON.stringify({ projectId, route }));
+}
+
+export async function loadLastProject(): Promise<Saved | null> {
+  try {
+    const session = new File(Paths.document, 'session.json');
+    if (!session.exists) return null;
+    const { projectId, route } = JSON.parse(await session.text()) as { projectId: string; route: string };
+    const pf = new File(dir(), `${projectId}.json`);
+    if (!pf.exists) return null;
+    const project = JSON.parse(await pf.text()) as CalendarProject;
+    const kf = new File(dir(), `${projectId}.picks.json`);
+    const picks = kf.exists ? (JSON.parse(await kf.text()) as Record<number, Pick[]>) : {};
+    return { project: migrate(project), picks, route };
+  } catch {
+    return null;
+  }
+}
+
+export function clearSession() {
+  const session = new File(Paths.document, 'session.json');
+  if (session.exists) session.delete();
+}
+
+/** 예전 버전에서 저장한 JSON에 없는 필드를 채운다 */
+function migrate(p: CalendarProject): CalendarProject {
+  return { ...p, font: p.font ?? 'sans', events: p.events ?? [] };
+}

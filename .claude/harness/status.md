@@ -2,19 +2,21 @@
 
 어느 Claude 계정에서 작업하든 이 파일이 상태의 정본이다. 작업 전 읽고, 끝나면 고쳐서 커밋한다.
 
-마지막 갱신: 2026-12-05 (hanhae-pm: docs/tasks.md 작성)
+마지막 갱신: 2026-12-05 (브랜치 병합, 1차 수정, reviewer와 qa 통과 후 push)
 
 ## 지금
-- master: 스캐폴드(3a2900b) + 에이전트 세팅(a32de22)
-- `claude/affectionate-cannon-vvhkxg`: 한 세션에서 만든 전체 흐름과 Swift 함수 구현(3572211, 41파일 +4,188줄). 리뷰 전, 미병합. 이 브랜치는 `.claude/agents`, `.claude/harness`, `CLAUDE.md`를 지우므로 병합 시 master 쪽을 유지한다
-- 이 맥에 Xcode 없음 → 빌드와 기기 설치는 EAS
-- 앱(hanhae-app, 12/5): 깨끗한 `npm install` 통과(react-dom 19.3.0 추가, `expo-dev-client` 추가). `eas.json` 신설(development 내부 배포 개발 클라이언트, preview, production). 공유 실패를 PDF 실패와 분리, 분석 재시작은 실제 백그라운드 복귀에만, 오류 코드별 한국어 문구(`src/lib/errors.ts`), 주인공 후보 목록 200장씩 페이징. typecheck, eslint, expo-doctor 통과. 미완: 결제 스텁은 가격 결정 전이라 그대로
-- **Gilbert 할 일**: `npx eas-cli@latest init`으로 EAS 프로젝트 생성(프로젝트 ID가 생겨야 `eas build`가 된다). 계정 필요해서 에이전트가 만들지 않음
-- 할 일과 컷라인: `docs/tasks.md`. 심사 자료 초안: `docs/store/draft.md`
+- master: 스캐폴드 + 에이전트 팀 + 브랜치 병합(74d7cb1, reviewer "고친 뒤 병합") + 1차 수정
+  - 앱(374e6a0, 5ef98ad): npm install 충돌 해결, eas.json과 expo-dev-client, 공유 실패 분리, 분석 재시작, 한국어 오류 문구, 페이징, Asia/Seoul 날짜, 썸네일 대체 표시
+  - Swift(ecb8948, c340c99): IMAGE_DECODE_FAILED, 300장 청크와 autoreleasepool, 얼굴 데이터 백업 제외와 썸네일 캐시 이동, lock, Asia/Seoul 통일, 연사 필터, 임포트 누락 보완
+  - 검사: typecheck, eslint, expo-doctor 통과. **Swift는 문법(swiftc -parse)만 확인, 컴파일 미확인**
+- 이슈: `docs/qa-issues.md` (P0 0, P1 3: 결제 상태 메모리, Swift 미컴파일, 기기 복원 시 주인공)
+- 디자인: `hanhae-designer` 추가(390a938), 인쇄 템플릿 스펙과 목업 작업 중(`docs/design/`)
+- 이 맥에 Xcode 없음. Gilbert가 설치 검토 중(시뮬레이터 제외 권장)
+- **Gilbert 할 일**: Apple 개발자 계정, `npx eas-cli@latest init`, 결정 목록(`docs/tasks.md` 맨 아래)
 - 일정: 12/7 착수, 12/10 얼굴 묶기 판단, 12/18 제출, 12/21 출시
 
 ## 다음 할 일
-1. reviewer: 브랜치 병합 판단, 12/6까지 (T-01)
+1. 완료: 브랜치 병합 판단(T-01), QA 시나리오(T-03)
 2. Gilbert: Apple 개발자 계정, 번들 ID 확정, 12/7까지 (T-04). 나머지 결정 목록은 `docs/tasks.md` 맨 아래
-3. hanhae-qa: 시나리오와 기기 테스트 절차 (`docs/qa/`, T-03)
-4. 12/7 착수: 병합되면 EAS 개발 빌드(T-05), 안 되면 `scanLibrary`부터 다시 (`docs/tasks.md` 병합 분기 참고)
+3. hanhae-designer: 템플릿 스펙과 목업 → 템플릿 수와 컷라인 결정(Gilbert)
+4. 12/7 착수: 병합됨 → EAS 개발 빌드(T-05)로 Swift 첫 컴파일

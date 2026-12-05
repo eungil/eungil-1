@@ -1,0 +1,98 @@
+/** 'YYYY-MM-DD' (기기 로컬 시간대 기준) */
+export type ISODate = string;
+
+/** PhotoKit의 PHAsset.localIdentifier */
+export type AssetId = string;
+
+export type PhotoAccess = 'full' | 'limited' | 'denied';
+
+export type DateRange = { from: ISODate; to: ISODate };
+
+export type ScanSummary = {
+  /** 필터를 통과한 사진 수 */
+  total: number;
+  /** from이 속한 달부터 12개월 각각의 사진 수 */
+  perMonth: number[];
+};
+
+export type SubjectKind = 'person' | 'pet';
+
+export type Subject = {
+  id: string;
+  kind: SubjectKind;
+  /** 이 주인공이 나온 사진 수 */
+  count: number;
+  /** 후보 카드용 얼굴 썸네일 (file://) */
+  thumbUri: string;
+};
+
+export type SubjectMode = 'child' | 'couple' | 'family' | 'pet' | 'me';
+
+export type RankRequest = DateRange & {
+  subjectIds: string[];
+  mode: SubjectMode;
+};
+
+export type Pick = {
+  assetId: AssetId;
+  score: number;
+  /** 사람이 읽을 수 있는 선정 이유, 예: '즐겨찾기', '주인공 얼굴 선명' */
+  reasons: string[];
+};
+
+export type MonthPick = {
+  /** 1~12 */
+  month: number;
+  /** 점수순 후보, 최대 5장. 0번이 대표 */
+  picks: Pick[];
+  warning?: 'no-subject-photos' | 'no-photos';
+};
+
+export type Asset = {
+  id: AssetId;
+  date: ISODate;
+  thumbUri: string;
+  width: number;
+  height: number;
+};
+
+export type ListQuery = {
+  month: number;
+  year: number;
+  subjectOnly: boolean;
+  offset: number;
+  limit: number;
+};
+
+/** [x, y, width, height], 원본 기준 0~1 비율 */
+export type Crop = [number, number, number, number];
+
+export type PageSpec = {
+  preset: 'wall-a4' | 'wall-a3' | 'desk';
+  widthMm: number;
+  heightMm: number;
+  bleedMm: number;
+  safeMm: number;
+  /** 페이지 안에서 사진이 차지하는 영역(mm) */
+  photoWidthMm: number;
+  photoHeightMm: number;
+};
+
+export type PrintCheck = { dpi: number; level: 'ok' | 'warn' | 'bad' };
+
+export type RenderResult = { uri: string; pages: number; warnings: string[] };
+
+export type ProgressEvent = { jobId: string; done: number; total: number };
+
+export type CalendarCoreModuleEvents = {
+  onScanProgress: (e: ProgressEvent) => void;
+  onAnalyzeProgress: (e: ProgressEvent) => void;
+  onRenderProgress: (e: ProgressEvent) => void;
+};
+
+export type CalendarCoreErrorCode =
+  | 'PERMISSION_DENIED'
+  | 'ICLOUD_DOWNLOAD_FAILED'
+  | 'OUT_OF_MEMORY'
+  | 'CANCELLED'
+  | 'NOT_IMPLEMENTED';

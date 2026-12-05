@@ -76,10 +76,9 @@ export default function ExportScreen() {
     if (!(await prepareOriginals())) return;
     const jobId = `render-${Date.now()}`;
     setStep({ kind: 'render', done: 0, total: PAGE_COUNT });
+    let r: Awaited<ReturnType<typeof CalendarCore.renderPdf>>;
     try {
-      const r = await CalendarCore.renderPdf(renderPayload(project), page, jobId);
-      setStep({ kind: 'done', uri: r.uri, warnings: r.warnings });
-      await share(r.uri);
+      r = await CalendarCore.renderPdf(renderPayload(project), page, jobId);
     } catch (e) {
       setStep({ kind: 'idle' });
       const code = errorCode(e);
@@ -90,7 +89,13 @@ export default function ExportScreen() {
           ? '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요. 결제는 다시 하지 않아요.'
           : `다시 시도해 주세요. 결제는 다시 하지 않아요.\n${(e as Error)?.message ?? ''}`,
       );
+      return;
     }
+    // PDF는 이미 만들어졌다. 공유 실패는 PDF 실패로 보지 않고 '다시 보내기'로 이어간다
+    setStep({ kind: 'done', uri: r.uri, warnings: r.warnings });
+    await share(r.uri).catch(() => {
+      Alert.alert('보내기 창을 열지 못했어요', 'PDF는 만들어 두었어요. "다시 보내기" 버튼으로 다시 시도해 주세요.');
+    });
   }
 
   async function share(uri: string) {

@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import CalendarCore, { type ScanSummary } from '@/modules/calendar-core';
+import CalendarCore, { errorCode, type ScanSummary } from '@/modules/calendar-core';
 import { Button, colors, Label, Note, Row, Screen, Stepper } from '@/src/components/ui';
 import { hasHolidayData } from '@/src/lib/holidays';
+import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
@@ -27,11 +28,12 @@ export default function RangeScreen() {
   const [photoYear, setPhotoYear] = useState(y0);
   const [startMonth, setStartMonth] = useState(m0);
   const [calendarYear, setCalendarYear] = useState(project.calendarYear);
-  const [peek, setPeek] = useState<{ key: string; summary: ScanSummary } | null>(null);
+  const [peek, setPeek] = useState<{ key: string; summary?: ScanSummary; error?: string } | null>(null);
 
   const range = rangeOf(photoYear, startMonth);
   const key = `${range.from}~${range.to}`;
-  const summary = peek?.key === key ? peek.summary : null;
+  const summary = peek?.key === key ? peek.summary ?? null : null;
+  const peekError = peek?.key === key ? peek.error : undefined;
 
   // 범위를 바꿀 때마다 메타데이터만 빠르게 세어 빈 달을 미리 알려 준다
   useEffect(() => {
@@ -39,7 +41,9 @@ export default function RangeScreen() {
     const t = setTimeout(() => {
       CalendarCore.scanLibrary(range, jobId)
         .then((r) => setPeek({ key, summary: r }))
-        .catch(() => {});
+        .catch((e) => {
+          if (errorCode(e) !== 'CANCELLED') setPeek({ key, error: koreanError(e) });
+        });
     }, 250);
     return () => {
       clearTimeout(t);
@@ -85,10 +89,12 @@ export default function RangeScreen() {
             {empty > 0 ? ` · 사진이 없는 달 ${empty}개는 앞뒤 달에서 가져올 수 있어요` : ''}
           </Note>
         </View>
+      ) : peekError ? (
+        <Note tone="error">사진 수를 세지 못했어요. {peekError}</Note>
       ) : (
         <Note>사진 수를 세는 중…</Note>
       )}
-      <Button label="사진 고르기 시작" onPress={start} disabled={summary?.total === 0} />
+      <Button label="사진 고르기 시작" onPress={start} disabled={summary?.total === 0 || !!peekError} />
     </Screen>
   );
 }

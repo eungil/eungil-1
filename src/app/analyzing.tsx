@@ -6,6 +6,7 @@ import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
 import { Button, colors, Note, ProgressBar, Screen } from '@/src/components/ui';
+import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
@@ -23,9 +24,15 @@ export default function AnalyzingScreen() {
   const { photoRange, subject } = project;
 
   // 백그라운드로 나가면 멈추고, 돌아오면 다시 시작한다. 분석 결과는 캐시돼 이어서 빨리 끝난다.
+  // 실제 백그라운드를 다녀온 경우에만 다시 시작한다 (알림 센터 등 inactive 왕복은 무시)
   useEffect(() => {
+    let wentBackground = false;
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setRun((r) => r + 1);
+      if (state === 'background') wentBackground = true;
+      else if (state === 'active' && wentBackground) {
+        wentBackground = false;
+        setRun((r) => r + 1);
+      }
     });
     return () => sub.remove();
   }, []);
@@ -59,7 +66,7 @@ export default function AnalyzingScreen() {
       applyPicks(result);
       setPhase('done');
     })().catch((e) => {
-      if (alive && errorCode(e) !== 'CANCELLED') setError(e instanceof Error ? e.message : String(e));
+      if (alive && errorCode(e) !== 'CANCELLED') setError(koreanError(e));
     });
 
     return () => {

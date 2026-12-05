@@ -1,17 +1,19 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import CalendarCore, { type Asset } from '@/modules/calendar-core';
+import CalendarCore, { type Asset, errorCode } from '@/modules/calendar-core';
 import { Button, Chip, colors, Note } from '@/src/components/ui';
+import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 import { useSubjects } from '@/src/store/subjects';
 
 const MIN = 3;
 const MAX = 5;
+const PAGE = 200;
 
 /** 후보에 주인공이 없을 때: 주인공이 나온 사진 3~5장을 직접 골라 등록한다 */
 export default function PickSubjectScreen() {
@@ -22,13 +24,45 @@ export default function PickSubjectScreen() {
   const [assets, setAssets] = useState<Asset[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  // 달을 바꾸면 이전 달의 늦은 응답이 섞이지 않도록 요청 번호로 거른다
+  const reqRef = useRef(0);
+
+  const loadPage = useCallback(
+    (offset: number) => {
+      const req = offset === 0 ? ++reqRef.current : reqRef.current;
+      const { year, month } = photoMonthOf(from, slot);
+      if (offset === 0) {
+        setAssets([]);
+        setHasMore(true);
+      }
+      setLoading(true);
+      CalendarCore.listAssets({ year, month, subjectOnly: false, offset, limit: PAGE })
+        .then((page) => {
+          if (req !== reqRef.current) return;
+          setAssets((prev) => (offset === 0 ? page : [...prev, ...page]));
+          setHasMore(page.length === PAGE);
+          setError(null);
+        })
+        .catch((e) => {
+          if (req !== reqRef.current || errorCode(e) === 'CANCELLED') return;
+          setError(koreanError(e, '사진 목록을 불러오지 못했어요.'));
+          setHasMore(false);
+        })
+        .finally(() => {
+          if (req === reqRef.current) setLoading(false);
+        });
+    },
+    [from, slot],
+  );
 
   useEffect(() => {
-    const { year, month } = photoMonthOf(from, slot);
-    CalendarCore.listAssets({ year, month, subjectOnly: false, offset: 0, limit: 200 })
-      .then(setAssets)
-      .catch(() => setAssets([]));
-  }, [from, slot]);
+    // 달이 바뀔 때 로딩 표시를 먼저 켜는 동기 setState는 의도한 것 (한 번의 추가 렌더)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadPage(0);
+  }, [loadPage]);
 
   function toggle(id: string) {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id]));
@@ -40,10 +74,13 @@ export default function PickSubjectScreen() {
       const subject = await CalendarCore.registerSubject(picked);
       addRegistered(subject);
       router.back();
-    } catch {
+    } catch (e) {
+      if (errorCode(e) === 'CANCELLED') return;
+      const code = errorCode(e);
+      // 권한, iCloud, 메모리 오류는 사진 선택 문제가 아니므로 원인 문구를 보여 준다
       Alert.alert(
-        kind === 'pet' ? '반려동물을 찾지 못했어요' : '얼굴을 찾지 못했어요',
-        '주인공이 크게, 정면으로 나온 사진으로 다시 골라 주세요.',
+        code ? '등록하지 못했어요' : kind === 'pet' ? '반려동물을 찾지 못했어요' : '얼굴을 찾지 못했어요',
+        code ? koreanError(e) : '주인공이 크게, 정면으로 나온 사진으로 다시 골라 주세요.',
       );
     } finally {
       setBusy(false);
@@ -67,7 +104,20 @@ export default function PickSubjectScreen() {
         data={assets}
         numColumns={4}
         keyExtractor={(a) => a.id}
-        ListEmptyComponent={<Text style={styles.empty}>이 달에는 사진이 없어요.</Text>}
+        onEndReached={() => {
+          if (hasMore && !loading && assets.length > 0) loadPage(assets.length);
+        }}
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={loading && assets.length ? <ActivityIndicator style={{ padding: 16 }} /> : undefined}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator style={{ marginTop: 40 }} />
+          ) : error ? (
+            <Text style={styles.empty}>{error}</Text>
+          ) : (
+            <Text style={styles.empty}>이 달에는 사진이 없어요.</Text>
+          )
+        }
         renderItem={({ item }) => {
           const n = picked.indexOf(item.id);
           return (

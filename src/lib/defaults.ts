@@ -1,4 +1,5 @@
 import type { PageSpec } from '@/modules/calendar-core';
+import { seoulYmd } from '@/src/lib/dates';
 import type { CalendarProject, MonthSlot } from '@/src/types/project';
 
 /** 인쇄소별 프리셋은 제휴 인쇄소가 정해지면 확정한다. */
@@ -34,8 +35,8 @@ export const PAGE_PRESETS: Record<PageSpec['preset'], PageSpec> = {
 
 export function newProject(now = new Date()): CalendarProject {
   // 연말(10~12월)에는 올해 사진으로 내년 달력을, 그 외에는 작년 사진으로 올해 달력을 만든다.
-  const year = now.getFullYear();
-  const photoYear = now.getMonth() >= 9 ? year : year - 1;
+  const { year, month } = seoulYmd(now);
+  const photoYear = month >= 10 ? year : year - 1;
   const months: MonthSlot[] = Array.from({ length: 12 }, (_, i) => ({
     month: i + 1,
     assetId: null,

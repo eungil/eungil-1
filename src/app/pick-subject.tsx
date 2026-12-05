@@ -1,10 +1,10 @@
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarCore, { type Asset, errorCode } from '@/modules/calendar-core';
+import { Thumb } from '@/src/components/Thumb';
 import { Button, Chip, colors, Note } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
@@ -122,7 +122,7 @@ export default function PickSubjectScreen() {
           const n = picked.indexOf(item.id);
           return (
             <Pressable style={styles.cell} onPress={() => toggle(item.id)}>
-              <Image source={{ uri: item.thumbUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <Thumb uri={item.thumbUri} style={StyleSheet.absoluteFill} />
               {n >= 0 ? (
                 <View style={styles.mark}>
                   <Text style={styles.markText}>{n + 1}</Text>

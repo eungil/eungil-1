@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import CalendarCore from '@/modules/calendar-core';
+import CalendarCore, { errorCode } from '@/modules/calendar-core';
 import { Button, Chip, colors, Note, Row } from '@/src/components/ui';
+import { koreanError } from '@/src/lib/errors';
 import { PAGE_COUNT, pageLabel, renderPayload } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
@@ -37,7 +38,9 @@ export default function PreviewScreen() {
         .then((uri) => setUris((u) => ({ ...u, [key]: uri })))
         .catch((e) => {
           requested.current.delete(key);
-          setError(String((e as Error)?.message ?? e));
+          if (errorCode(e) === 'CANCELLED') return;
+          // 사진 파일을 못 읽으면 어느 달인지 함께 보여 준다
+          setError(koreanError(e, '미리보기를 그리지 못했어요. 잠시 후 다시 시도해 주세요.'));
         });
     }
   }, [index, payload, version]);
@@ -95,7 +98,7 @@ export default function PreviewScreen() {
         ) : (
           <Note>화면보다 인쇄물이 조금 어둡게 나올 수 있어요.</Note>
         )}
-        {error ? <Note tone="error">미리보기를 그리지 못했어요. {error}</Note> : null}
+        {error ? <Note tone="error">{error}</Note> : null}
         <Button label="인쇄 파일 만들기" onPress={() => router.push('/export')} />
       </View>
     </SafeAreaView>

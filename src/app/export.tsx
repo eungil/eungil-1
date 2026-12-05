@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core';
 import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
+import { failedMonthParam, koreanError } from '@/src/lib/errors';
 import { isPaid, purchaseExport } from '@/src/lib/purchase';
 import { PAGE_COUNT, renderPayload } from '@/src/lib/render';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
@@ -83,11 +85,20 @@ export default function ExportScreen() {
       setStep({ kind: 'idle' });
       const code = errorCode(e);
       if (code === 'CANCELLED') return;
+      const month = failedMonthParam(e);
+      if (code === 'IMAGE_DECODE_FAILED') {
+        // 어느 달 사진인지 알려 주고, 그 달 화면으로 바로 갈 수 있게 한다
+        Alert.alert('사진을 열지 못했어요', `${koreanError(e)}\n결제는 다시 하지 않아요.`, [
+          { text: '닫기', style: 'cancel' },
+          ...(month ? [{ text: '그 달 고치기', onPress: () => router.push({ pathname: '/month/[month]', params: { month } }) }] : []),
+        ]);
+        return;
+      }
       Alert.alert(
         'PDF를 만들지 못했어요',
         code === 'OUT_OF_MEMORY'
           ? '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요. 결제는 다시 하지 않아요.'
-          : `다시 시도해 주세요. 결제는 다시 하지 않아요.\n${(e as Error)?.message ?? ''}`,
+          : `${koreanError(e, '다시 시도해 주세요.')}\n결제는 다시 하지 않아요.`,
       );
       return;
     }

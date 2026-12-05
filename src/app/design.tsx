@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
+import { isRealDate } from '@/src/lib/dates';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
@@ -114,8 +115,7 @@ export default function DesignScreen() {
 
 function isValidDate(year: number, mmdd: string) {
   const [m, d] = mmdd.split('-').map(Number);
-  const dt = new Date(year, m - 1, d);
-  return dt.getMonth() === m - 1 && dt.getDate() === d;
+  return isRealDate(year, m, d);
 }
 
 /** 템플릿 모양을 색 면으로 보여 주는 작은 그림 */

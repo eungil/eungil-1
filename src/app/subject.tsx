@@ -1,10 +1,11 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import CalendarCore, { errorCode, type SubjectMode } from '@/modules/calendar-core';
+import { Thumb } from '@/src/components/Thumb';
 import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
+import { isValidIsoDate } from '@/src/lib/dates';
 import { useProject } from '@/src/store/project';
 import { useSubjects } from '@/src/store/subjects';
 
@@ -52,7 +53,8 @@ export default function SubjectScreen() {
     return candidates.filter((c) => c.kind === kind || selected.includes(c.id));
   }, [candidates, mode, selected]);
 
-  const birthdayOk = birthday === '' || /^\d{4}-\d{2}-\d{2}$/.test(birthday);
+  // 빈칸이거나 실제 있는 날짜여야 한다(2월 31일 같은 값이 기념일로 들어가지 않게)
+  const birthdayOk = birthday === '' || isValidIsoDate(birthday);
 
   function next() {
     if (!mode || !birthdayOk) return;
@@ -94,7 +96,7 @@ export default function SubjectScreen() {
                   onPress={() => toggle(c.id)}
                   style={[styles.card, on && styles.cardOn]}
                 >
-                  <Image source={{ uri: c.thumbUri }} style={styles.face} contentFit="cover" />
+                  <Thumb uri={c.thumbUri} style={styles.face} round />
                   <Text style={styles.count}>{c.count}장</Text>
                 </Pressable>
               );

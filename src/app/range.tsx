@@ -4,21 +4,11 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type ScanSummary } from '@/modules/calendar-core';
 import { Button, colors, Label, Note, Row, Screen, Stepper } from '@/src/components/ui';
+import { twelveMonthRange } from '@/src/lib/dates';
 import { hasHolidayData } from '@/src/lib/holidays';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-/** 사진 시작 연·월에서 12개월 범위 */
-function rangeOf(year: number, month: number) {
-  const end = new Date(year, month - 1 + 12, 0); // 12개월 뒤 달의 0일 = 마지막 날
-  return {
-    from: `${year}-${pad(month)}-01`,
-    to: `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`,
-  };
-}
 
 /** 3단계: 사진 연도, 시작 월, 달력 연도 */
 export default function RangeScreen() {
@@ -30,7 +20,7 @@ export default function RangeScreen() {
   const [calendarYear, setCalendarYear] = useState(project.calendarYear);
   const [peek, setPeek] = useState<{ key: string; summary?: ScanSummary; error?: string } | null>(null);
 
-  const range = rangeOf(photoYear, startMonth);
+  const range = twelveMonthRange(photoYear, startMonth);
   const key = `${range.from}~${range.to}`;
   const summary = peek?.key === key ? peek.summary ?? null : null;
   const peekError = peek?.key === key ? peek.error : undefined;

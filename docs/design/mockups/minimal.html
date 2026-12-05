@@ -29,12 +29,13 @@ body.show-trim .ov-trim,body.show-safe .ov-safe,body.show-bind .ov-bind{display:
 .head{display:flex;align-items:baseline;gap:3mm}
 .num{font-size:40pt;font-weight:700;line-height:1;color:var(--ink)}
 .mname{font-size:11pt;font-weight:500;color:var(--quiet);letter-spacing:.04em}
-.wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:7pt;font-weight:500;color:var(--quiet);align-items:center;text-align:center}
+/* 정렬 규칙: 요일, 날짜, 공휴일·기념일 라벨, 월 머리 모두 각 열의 왼쪽 끝(좌측 여백 0)에 맞춘다. 숫자는 비례 폭(tnum 미사용). */
+.wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:7pt;font-weight:500;color:var(--quiet);align-items:center;text-align:left}
 .wk .sun{color:var(--red)}
 .wk .sat{color:var(--blue)}
 .rule{border-top:0.25pt solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(7,1fr)}
-.c{padding:1.2mm;min-width:0;overflow:hidden}
+.c{padding:1.2mm 0 0;min-width:0;overflow:hidden}
 .c.empty{}
 .d{font-size:12pt;font-weight:500;line-height:1;color:var(--ink)}
 .c.sat .d{color:var(--blue)}

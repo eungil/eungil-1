@@ -1,0 +1,145 @@
+# 한해달력 QA 이슈
+
+작성 2026-12-05 (hanhae-qa). 대상: master 병합(74d7cb1) 뒤 수정 커밋 374e6a0, ecb8948, 5ef98ad. reviewer가 P0 없음으로 push 가능 판단함.
+
+등급 기준
+- P0: 출시를 막는다. 앱이 죽음, 사진 원본이 기기 밖으로 나감, 키 노출, 결제 후 PDF가 안 나옴, 원본 손실
+- P1: 출시 전 반드시 막는다
+- P2: 출시 전에 고치거나 위험을 적어 둔다
+- P3: 문서, 개선
+
+## 요약
+
+| 등급 | 개수 | 내용 |
+|---|---|---|
+| P0 | 0 | 없음 |
+| P1 | 3 | QA-001 결제 상태 메모리 전용, QA-002 Swift 미컴파일, QA-003 기기 복원 후 주인공 없이 추천 |
+| P2 | 5 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인) |
+| P3 | 1 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침) |
+
+자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
+- `npm run typecheck`: 통과
+- `npx eslint .`: 통과 (경고, 오류 0)
+- `npx expo-doctor`: 20/20 통과
+- 키, 토큰 패턴 검색 (추적 파일과 최근 커밋 diff): 검출 없음
+
+## P0
+
+없음.
+
+## P1
+
+### QA-001. 결제 상태가 메모리에만 있어 앱 재시작 시 재결제를 요구한다
+- 등급: P1 (RevenueCat 연결 전 출시 불가 조건)
+- 출처: reviewer P1 (1)
+- 시나리오: B-02, N-07
+- 재현:
+  1. 내보내기 화면에서 "PDF 만들기"를 누른다 (지금 빌드는 결제 스텁이라 바로 통과한다)
+  2. PDF 생성 뒤 앱을 강제 종료하고 다시 연다
+  3. 같은 달력의 내보내기 화면에서 "PDF 만들기"를 누른다
+- 기대: 이미 결제한 달력은 재결제 없이 PDF가 만들어진다 (RevenueCat 연결 뒤)
+- 실제: `src/lib/purchase.ts`의 `paidProjects`가 메모리 Set이라 재시작 시 비어 있다. `isPaid()`가 false가 되어 `purchaseExport()`가 다시 불린다. 지금은 스텁이 항상 `'paid'`를 돌려주므로 과금은 없다. 결제가 실제로 붙는 순간 재결제 문제가 생긴다.
+- 담당: hanhae-app (T-18 RevenueCat 연결에서 구매 상태를 영구 보관, 복원 버튼 포함)
+- 상태: 열림. RevenueCat 실연결 전 출시 금지 조건
+
+### QA-002. Swift 모듈이 컴파일되지 않았을 가능성이 있다
+- 등급: P1
+- 출처: reviewer P1 (2)
+- 시나리오: 전체 (빌드 자체)
+- 근거:
+  - 커밋 74d7cb1, ecb8948 메시지에 "컴파일 미확인, swiftc -parse로 문법만 통과, 타입 검사는 iOS SDK 필요"라고 적혀 있다
+  - 이 맥에는 Xcode가 없어서 타입 검사를 할 수 없다
+  - 추가 확인: `modules/calendar-core/ios/CalendarRules.swift`는 `import Foundation`만 있는데 `PHAsset`을 쓴다 (`isCandidate(_ asset: PHAsset)`). 다른 파일은 `@preconcurrency import Photos`를 쓴다. 이 파일에 Photos 임포트가 빠져 있다. Swift는 파일마다 import를 요구하는 것이 원칙이라 컴파일러 설정에 따라 실패할 수 있다 (같은 모듈의 다른 파일 import가 보여서 통과할 수도 있어 확정은 못 함)
+- 재현: `npx eas-cli@latest build --profile development --platform ios`를 돌리고 빌드 로그의 Swift 컴파일 단계를 본다
+- 기대: 컴파일 오류 0
+- 실제: 아직 확인 안 됨. 위 임포트 누락이 확인되면 첫 빌드에서 실패한다
+- 담당: hanhae-swift (CalendarRules.swift에 `import Photos` 추가 후 전체 타입 검사)
+- 확인 시점: 첫 EAS 빌드 또는 Xcode 설치 후
+- 상태: 보류 (빌드 대기). 12/7~8 EAS 개발 빌드(T-05)에서 판정
+
+### QA-003. 기기 복원이나 이전 뒤 주인공 분석 DB가 없어 주인공 없이 추천이 조용히 돈다
+- 등급: P1
+- 출처: reviewer P1 (3)
+- 시나리오: N-06, S-07, R-07
+- 원인 (코드 확인):
+  - `AnalysisStore.directory`가 `Application Support/CalendarCore`를 `isExcludedFromBackup`으로 빼 둔다 (얼굴 벡터 보호 목적). 그래서 백업 복원과 기기 이전에서 분석 DB와 주인공 얼굴 기록이 사라진다
+  - 프로젝트 JSON은 `Paths.document/projects`에 있어 백업으로 복원된다. 주인공 ID는 남는다
+  - `Ranker.swift` 59행: `subjects(ids:)`가 빈 배열을 돌려준다
+  - `Ranker.swift` 193행: `needSubject = mode == "pet" || !personCentroids.isEmpty || !petCentroids.isEmpty`가 false가 되어, 주인공 조건도 `no-subject-photos` 경고도 없이 점수가 그대로 나온다
+- 재현:
+  1. 주인공을 등록하고 분석을 끝낸다
+  2. Mac Finder에서 iPhone 백업을 만들고, 두 번째 기기에 복원하거나 새 기기로 이전한다 (앱 삭제 후 재설치로는 프로젝트 JSON도 같이 지워져서 재현이 안 된다)
+  3. 복원된 달력을 열고 분석을 다시 돌린다 (또는 기존 추천을 본다)
+- 기대: 주인공 정보가 기기에 없다고 알리고 다시 등록을 안내한다. 또는 주인공 기반 추천이 멈추고 경고가 뜬다
+- 실제: 주인공 없이 추천이 나오고, 어떤 경고도 없다
+- 담당: hanhae-swift (주인공 DB 없음을 감지해 경고 코드를 낼 것), hanhae-app (안내 화면, 재등록 경로)
+- 상태: 열림. 수정 방향은 12/7 이후 결정 (hanhae-pm과 함께)
+
+## P2
+
+### QA-004. 취소 반영이 늦다
+- 등급: P2
+- 출처: reviewer P2 (취소 반영 지연). reviewer 원문의 세부 내용은 이 세션에서 받지 못했다. 아래는 코드에서 확인한 내용이다
+- 확인한 것:
+  - `analyzing.tsx`에는 취소 버튼이 없다. 취소는 앱이 백그라운드로 갈 때 `CalendarCore.cancel(jobId)`를 부르거나 화면을 떠날 때만 일어난다
+  - Swift는 취소 플래그를 경계에서만 확인한다. Renderer는 페이지마다, Ranker와 Analyzer는 300장 청크마다
+- 재현: 분석 중(사진 5,000장 이상) 앱을 백그라운드로 보내고 바로 다시 연다
+- 기대: 백그라운드 전환 뒤 빠르게 중단되고, 복귀하면 깔끔하게 재시작된다
+- 실제: 청크가 끝날 때까지 작업이 계속될 수 있다. 원문 기준으로 다시 확인한다
+- 담당: hanhae-swift (청크 안에서도 취소 확인), hanhae-app (시나리오 A-05 문구 정리)
+- 상태: 열림. reviewer 원문과 대조 필요
+
+### QA-005. 디코드 실패와 분석 실패가 같은 nil로 처리된다
+- 등급: P2
+- 출처: reviewer P2 (decode nil 분류)
+- 근거: `Analyzer.swift` 19행 `PhotoLoader.image(...)`가 nil이면 `return nil`, 20행 `analyze(image)`가 nil이어도 `return nil`. 두 경우가 구분되지 않는다. 결과가 nil이면 캐시에 저장되지 않아 다음 분석 때 다시 시도한다. iCloud 전용 사진(`network: false`)도 같은 nil로 빠진다
+- 재현: 디코드가 안 되는 사진이나 iCloud 전용 사진이 섞인 사진첩에서 분석을 두 번 돌린다
+- 기대: 건너뜀 이유(디코드 실패, iCloud 미다운로드, 분석 실패)가 구분되고, 같은 실패는 캐시에 남아 재시도를 줄인다
+- 실제: 모두 같은 nil. 실패 사유가 사용자에게 안 나온다
+- 담당: hanhae-swift
+- 상태: 열림. 출시 전 정리 권장
+
+### QA-006. npm audit moderate 3건
+- 등급: P2
+- 출처: reviewer P2 (npm audit moderate 3건)
+- 근거: `minimatch` 7.0.0~11.0.7 (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). 체인은 `expo` → `@expo/fingerprint` → `minimatch`로, expo CLI 쪽 의존성으로 보인다
+- 주의: `npm audit fix --force`는 expo 52로 다운그레이드를 제안한다. 실행하지 않는다
+- 재현: `npm audit`
+- 기대: Expo SDK 업데이트로 해소되거나, 위험이 낮다는 근거를 적어 둔다
+- 담당: hanhae-app (Expo SDK 업데이트 때 재검사)
+- 상태: 열림. 출시 전 `npm audit` 재실행
+
+### QA-007. 해외에서 찍은 사진의 달 귀속 정책이 정해지지 않았다
+- 등급: P2 (정책 결정 필요)
+- 출처: reviewer P2 (해외 사진 Seoul 귀속 정책)
+- 현재 구현: `CalendarRules.swift`가 모든 날짜를 Asia/Seoul로 센다. 해외에서 밤에 찍은 사진은 한국 날짜 기준으로 다음 날 또는 다음 달에 들어간다. 예: 뉴욕에서 12/31 23:30에 찍은 사진은 1/1로 센다
+- 재현: 해외 기기 시간대에서 찍은 사진 중 한국 날짜와 현지 날짜가 다른 사진을 골라 격자 위치를 본다
+- 기대: 정책대로 보인다. 정책은 hanhae-pm이 정하고, 사용자 안내 문구가 필요한지 판단한다
+- 실제: 구현은 한국 날짜 기준으로 일관되다. 정책 문서와 사용자 안내는 아직 없다
+- 담당: hanhae-pm (정책 결정), hanhae-swift (정책대로 유지 또는 변경)
+- 상태: 열림. 12/10 전 결정
+
+### QA-008. reviewer P2 나머지 항목 (원문 미확인)
+- 등급: P2
+- 출처: reviewer 리뷰 원문에 있는 P2 중 위 목록에 없는 항목. 이 세션에서 원문을 받지 못해 옮기지 못했다
+- 재현, 기대, 실제: reviewer 원문에서 옮긴다
+- 담당: reviewer가 원문을 hanhae-qa에 넘기면 hanhae-qa가 정리한다
+- 상태: 미확인
+
+## P3
+
+### QA-009. device-test.md의 "막힘 요인"이 이미 해결된 내용이다
+- 등급: P3
+- 근거: `eas.json`이 있고 `expo-dev-client`가 추가되었다 (374e6a0). 예전 문서의 막힘 1, 2번은 해소됐다
+- 처리: 이 커밋에서 `docs/qa/device-test.md`의 해당 절을 고쳤다
+- 상태: 해결 (이 커밋)
+
+---
+
+## 기기 판정 보류 항목 요약
+
+Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으로 판정할 수 없는 항목이다.
+- QA-002: 첫 EAS 빌드에서 확인
+- QA-003: 백업 복원 기기에서 확인
+- QA-001: RevenueCat 실연결 뒤 확인
+- 시나리오 N-01 ~ N-09 전부: `docs/qa/scenarios.md` 10절 참고

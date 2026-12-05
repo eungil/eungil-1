@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한해달력 목업 - 미니멀 (A4 벽걸이, 2027년 5월)</title>
+<style>
+/* 단위는 전부 mm/pt. 판형 A4 벽걸이: 재단 210x297, 재단 여백 3mm, 안전 영역 재단선 안쪽 5mm, 제본 여백 위 15mm */
+:root{--ink:#222222;--quiet:#6E6E73;--red:#C62828;--blue:#1C66BF;--accent:#B53B0B;--line:#9A9AA0;--ph:#BFC4CA}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#4a4e55;color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;padding:16px}
+.toolbar{position:sticky;top:0;z-index:10;background:#2b2e33;color:#fff;padding:10px 14px;border-radius:8px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:14px;margin-bottom:12px}
+.toolbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.toolbar select{font-size:14px;padding:2px 4px}
+.cap{color:#fff;font-size:13px;margin:14px auto 6px;width:216mm}
+.page{position:relative;width:216mm;height:303mm;background:#fff;overflow:hidden;margin:0 auto 10px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.trim{position:absolute;left:3mm;top:3mm;width:210mm;height:297mm}
+.abs{position:absolute}
+/* 오버레이: 토글하면 보인다 */
+.ov{position:absolute;display:none;pointer-events:none;z-index:5}
+.ov-trim{left:3mm;top:3mm;width:210mm;height:297mm;border:0.25pt solid #ff2d55}
+.ov-safe{left:8mm;top:8mm;width:200mm;height:287mm;border:0.25pt dashed #00a86b}
+.ov-bind{left:0;top:0;width:216mm;height:18mm;background:repeating-linear-gradient(45deg,rgba(0,0,0,.14) 0 2mm,transparent 2mm 4mm)}
+body.show-trim .ov-trim,body.show-safe .ov-safe,body.show-bind .ov-bind{display:block}
+/* 본문 요소 */
+.ph{background:var(--ph);color:#5b6068;font-size:9pt;display:flex;align-items:center;justify-content:center}
+.ttl{font-size:16pt;font-weight:600;line-height:1.2;color:var(--ink);white-space:nowrap}
+.yr{font-size:54pt;font-weight:700;line-height:1;color:var(--ink)}
+.head{display:flex;align-items:baseline;gap:3mm}
+.num{font-size:40pt;font-weight:700;line-height:1;color:var(--ink)}
+.mname{font-size:11pt;font-weight:500;color:var(--quiet);letter-spacing:.04em}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:7pt;font-weight:500;color:var(--quiet);align-items:center;text-align:center}
+.wk .sun{color:var(--red)}
+.wk .sat{color:var(--blue)}
+.rule{border-top:0.25pt solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.c{padding:1.2mm;min-width:0;overflow:hidden}
+.c.empty{}
+.d{font-size:12pt;font-weight:500;line-height:1;color:var(--ink)}
+.c.sat .d{color:var(--blue)}
+.c.sun .d{color:var(--red)}
+.h,.e{font-size:6.5pt;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:0.6mm}
+.h{color:var(--red)}
+.e{color:var(--accent)}
+.bk-yr{font-size:18pt;font-weight:500;color:var(--quiet);text-align:center;line-height:1}
+.bk-memo{font-size:10pt;line-height:1.5;color:var(--ink);text-align:center}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <label><input type="checkbox" id="t-trim" onchange="document.body.classList.toggle('show-trim',this.checked)"> 재단선 (3mm 여백 바깥은 잘림)</label>
+  <label><input type="checkbox" id="t-safe" onchange="document.body.classList.toggle('show-safe',this.checked)"> 안전 영역 (재단선 안쪽 5mm)</label>
+  <label><input type="checkbox" id="t-bind" onchange="document.body.classList.toggle('show-bind',this.checked)"> 제본 여백 위 15mm</label>
+  <label>요일 시작
+    <select id="ws" onchange="buildCal('m5', 2027, 5, this.value==='mon')">
+      <option value="sun" selected>일요일</option>
+      <option value="mon">월요일</option>
+    </select>
+  </label>
+</div>
+
+<!-- 표지 -->
+<p class="cap">1. 표지 (사진 180 x 240 mm, 제목 16pt, 연도 54pt)</p>
+<div class="page">
+  <div class="trim">
+    <div class="abs ph" style="left:15mm;top:15mm;width:180mm;height:240mm">사진 자리 180 x 240 mm</div>
+    <div class="abs ttl" style="left:15mm;top:259mm">지우의 2027</div>
+    <div class="abs yr" style="left:15mm;top:268mm">2027</div>
+  </div>
+  <div class="ov ov-trim"></div><div class="ov ov-safe"></div><div class="ov ov-bind"></div>
+</div>
+
+<!-- 월 페이지: 2027년 5월 -->
+<p class="cap">2. 월 페이지 (2027년 5월, 사진 180 x 135 mm)</p>
+<div class="page">
+  <div class="trim">
+    <div class="abs ph" style="left:15mm;top:15mm;width:180mm;height:135mm">사진 자리 180 x 135 mm</div>
+    <div class="abs head" style="left:15mm;top:158mm;width:180mm;height:18mm"><span class="num">5</span><span class="mname">MAY 2027</span></div>
+    <div class="abs wk" id="m5-wk" style="left:15mm;top:176mm;width:180mm;height:6mm"></div>
+    <div class="abs rule" style="left:15mm;top:183mm;width:180mm"></div>
+    <div class="abs grid" id="m5-grid" style="left:15mm;top:186mm;width:180mm;height:101mm"></div>
+  </div>
+  <div class="ov ov-trim"></div><div class="ov ov-safe"></div><div class="ov ov-bind"></div>
+</div>
+
+<!-- 뒷표지 -->
+<p class="cap">3. 뒷표지 (흰 종이, 연도와 선택 메모)</p>
+<div class="page">
+  <div class="trim">
+    <div class="abs bk-yr" style="left:0;top:138mm;width:210mm">2027</div>
+    <div class="abs bk-memo" style="left:45mm;top:152mm;width:120mm">가족 모두 건강하고 행복한 한 해</div>
+  </div>
+  <div class="ov ov-trim"></div><div class="ov ov-safe"></div><div class="ov ov-bind"></div>
+</div>
+
+<script>
+/* 목업 데이터. 2027 공휴일은 src/lib/holidays.ts 기준이며 관보 대조 전이다(templates.md 7절). */
+const HOLIDAYS = {'2027-05-05':'어린이날','2027-05-13':'부처님오신날'};
+const EVENTS = {'2027-05-14':'생일'};
+
+function buildCal(prefix, year, month, mondayFirst){
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const offset = mondayFirst ? (first.getUTCDay() + 6) % 7 : first.getUTCDay();
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const rows = Math.ceil((offset + days) / 7);
+  const labels = mondayFirst ? ['월','화','수','목','금','토','일'] : ['일','월','화','수','목','금','토'];
+  const sunCol = mondayFirst ? 6 : 0, satCol = mondayFirst ? 5 : 6;
+  document.getElementById(prefix + '-wk').innerHTML = labels.map((l, i) =>
+    `<div class="${i === sunCol ? 'sun' : i === satCol ? 'sat' : ''}">${l}</div>`).join('');
+  const g = document.getElementById(prefix + '-grid');
+  g.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  let html = '';
+  for (let i = 0; i < rows * 7; i++){
+    const d = i - offset + 1;
+    if (d < 1 || d > days){ html += '<div class="c empty"></div>'; continue; }
+    const col = i % 7;
+    const mm = String(month).padStart(2,'0'), dd = String(d).padStart(2,'0');
+    const key = `${year}-${mm}-${dd}`;
+    const hol = HOLIDAYS[key], evt = EVENTS[key];
+    const cls = (col === sunCol || hol) ? 'sun' : (col === satCol ? 'sat' : '');
+    html += `<div class="c ${cls}"><div class="d">${d}</div>` +
+      (hol ? `<div class="h">${hol}</div>` : '') +
+      (evt ? `<div class="e">${evt}</div>` : '') + `</div>`;
+  }
+  g.innerHTML = html;
+}
+buildCal('m5', 2027, 5, false);
+</script>
+</body>
+</html>

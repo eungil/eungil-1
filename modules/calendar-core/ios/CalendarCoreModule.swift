@@ -1,5 +1,5 @@
 import ExpoModulesCore
-import Photos
+@preconcurrency import Photos
 
 // MARK: - JS에서 넘어오는 객체
 
@@ -208,13 +208,8 @@ public class CalendarCoreModule: Module {
     }
   }
 
-  private static let dayFormatter: DateFormatter = {
-    let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX")
-    f.timeZone = TimeZone.current
-    f.dateFormat = "yyyy-MM-dd"
-    return f
-  }()
+  /// 날짜 기준은 Asia/Seoul (CalendarRules 참고)
+  private static var dayFormatter: DateFormatter { CalendarRules.dayFormatter }
 
   private func fetchImages(from: Date, until: Date) -> PHFetchResult<PHAsset> {
     let options = PHFetchOptions()
@@ -225,7 +220,7 @@ public class CalendarCoreModule: Module {
 
   /// 범위 안 사진(스크린샷 제외, 연사는 대표만)과 날짜 → 0~11 달 번호 변환
   private func rangeAssets(_ range: DateRangeRecord) throws -> (assets: [PHAsset], monthIndex: (Date) -> Int?) {
-    let cal = Calendar.current
+    let cal = CalendarRules.calendar
     guard let from = Self.dayFormatter.date(from: range.from),
           let lastDay = Self.dayFormatter.date(from: range.to),
           let until = cal.date(byAdding: .day, value: 1, to: lastDay),
@@ -236,7 +231,7 @@ public class CalendarCoreModule: Module {
     var assets: [PHAsset] = []
     assets.reserveCapacity(fetched.count)
     fetched.enumerateObjects { asset, _, _ in
-      if !asset.mediaSubtypes.contains(.photoScreenshot) { assets.append(asset) }
+      if CalendarRules.isCandidate(asset) { assets.append(asset) }
     }
     let start = cal.dateComponents([.year, .month], from: from)
     let startIndex = (start.year ?? 0) * 12 + (start.month ?? 1)
@@ -250,7 +245,7 @@ public class CalendarCoreModule: Module {
 
   /// 메타데이터만 읽어 월별 사진 수를 센다. 스크린샷은 뺀다.
   private func scan(range: DateRangeRecord, jobId: String) throws -> [String: Any] {
-    let cal = Calendar.current
+    let cal = CalendarRules.calendar
     guard let from = Self.dayFormatter.date(from: range.from),
           let lastDay = Self.dayFormatter.date(from: range.to),
           let until = cal.date(byAdding: .day, value: 1, to: lastDay),
@@ -272,7 +267,7 @@ public class CalendarCoreModule: Module {
         sendEvent("onScanProgress", ["jobId": jobId, "done": i, "total": count])
       }
       let asset = assets.object(at: i)
-      if asset.mediaSubtypes.contains(.photoScreenshot) { continue }
+      if !CalendarRules.isCandidate(asset) { continue }
       guard let date = asset.creationDate else { continue }
       let c = cal.dateComponents([.year, .month], from: date)
       let index = (c.year ?? 0) * 12 + (c.month ?? 1) - startIndex
@@ -286,7 +281,7 @@ public class CalendarCoreModule: Module {
 
   /// 한 달치 사진을 페이지 단위로 돌려준다. thumbUri는 expo-image가 읽는 ph:// 주소.
   private func list(query: ListQueryRecord) throws -> [[String: Any]] {
-    let cal = Calendar.current
+    let cal = CalendarRules.calendar
     guard let from = cal.date(from: DateComponents(year: query.year, month: query.month, day: 1)),
           let until = cal.date(byAdding: .month, value: 1, to: from) else {
       throw InvalidRangeException("\(query.year)-\(query.month)")
@@ -298,7 +293,7 @@ public class CalendarCoreModule: Module {
     var skipped = 0
     for i in 0..<assets.count {
       let asset = assets.object(at: i)
-      if asset.mediaSubtypes.contains(.photoScreenshot) { continue }
+      if !CalendarRules.isCandidate(asset) { continue }
       if let onlyIds, !onlyIds.contains(asset.localIdentifier) { continue }
       if skipped < query.offset { skipped += 1; continue }
       if result.count >= query.limit { break }

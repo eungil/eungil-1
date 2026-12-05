@@ -1,5 +1,5 @@
 import Foundation
-import Photos
+@preconcurrency import Photos
 
 /// 월별 추천. 기획서 '추천 알고리즘 상세'의 점수식과 주인공 유형별 규칙.
 ///   S = wQ·Q + wP·P + wU·U + wE·E  (기본 0.30, 0.30, 0.20, 0.20)
@@ -33,8 +33,20 @@ enum Ranker {
     mode == "me" ? Weights(q: 0.38, p: 0.18, u: 0.22, e: 0.22) : Weights(q: 0.30, p: 0.30, u: 0.20, e: 0.20)
   }
 
-  /// 마지막 추천에서 주인공이 나온 사진 (listAssets subjectOnly용)
-  private(set) static var subjectAssetIds = Set<String>()
+  /// 마지막 추천에서 주인공이 나온 사진 (listAssets subjectOnly용).
+  /// 여러 작업과 JS 호출이 동시에 읽고 쓰므로 락으로 보호한다.
+  private static let subjectLock = NSLock()
+  private static var lastSubjectAssetIds = Set<String>()
+
+  static var subjectAssetIds: Set<String> {
+    subjectLock.lock(); defer { subjectLock.unlock() }
+    return lastSubjectAssetIds
+  }
+
+  private static func setSubjectAssetIds(_ ids: Set<String>) {
+    subjectLock.lock(); defer { subjectLock.unlock() }
+    lastSubjectAssetIds = ids
+  }
 
   static func rank(
     assets: [PHAsset],
@@ -49,9 +61,8 @@ enum Ranker {
     let personCentroids = subjects.filter { $0.kind == "person" }.map { ($0.id, $0.centroid) }
     let petCentroids = subjects.filter { $0.kind == "pet" }.map { ($0.id, $0.centroid) }
     let w = weights(mode)
-    let dayFormatter = DateFormatter()
-    dayFormatter.locale = Locale(identifier: "en_US_POSIX")
-    dayFormatter.dateFormat = "yyyy-MM-dd"
+    // 날짜 기준은 Asia/Seoul (CalendarRules 참고). 격자와 같은 기준이어야 한다.
+    let dayFormatter = CalendarRules.dayFormatter
 
     // 1) 메타 필터 + 썸네일 분석 → 사진마다 E를 뺀 점수 재료
     struct Partial {
@@ -66,9 +77,11 @@ enum Ranker {
 
     // 자식 작업 결과는 Sendable이어야 해서 PHAsset 대신 번호를 주고받는다
     let work: @Sendable (Int) async -> (Int, Analysis?) = { i in
-      (i, await Analyzer.analysis(for: assets[i]))
+      let a = await Analyzer.analysis(for: assets[i])
+      return (i, a)
     }
-    try await Batch.run(Array(assets.indices), progress: progress, isCancelled: isCancelled, work: work) { pair in
+    // 청크 단위로 나눠 돌려 썸네일 분석이 한 번에 쌓이지 않게 한다 (30,000장 기준)
+    try await Batch.runChunked(Array(assets.indices), progress: progress, isCancelled: isCancelled, work: work, collect: { pair in
       let asset = assets[pair.0]
       let analysis = pair.1
       guard let date = asset.creationDate, let month = monthIndex(date) else { return }
@@ -168,8 +181,8 @@ enum Ranker {
         p: p,
         u: u
       ))
-    }
-    subjectAssetIds = subjectHits
+    })
+    setSubjectAssetIds(subjectHits)
 
     // 2) E 이벤트: 그날 찍은 사진 수를 그 달 안에서 정규화 → 최종 점수
     var maxPerMonth: [Int: Int] = [:]

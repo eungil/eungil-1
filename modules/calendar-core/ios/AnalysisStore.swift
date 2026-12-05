@@ -4,7 +4,7 @@ import SQLite3
 // MARK: - 분석 결과
 
 /// 얼굴 하나. box는 사진 기준 0~1, 왼쪽 위가 원점 [x, y, w, h].
-struct FaceInfo: Codable {
+struct FaceInfo: Codable, Sendable {
   var box: [Float]
   /// Vision 얼굴 촬영 품질(0~1). 눈 감음·흔들림·가림이 반영된다
   var quality: Float
@@ -12,7 +12,7 @@ struct FaceInfo: Codable {
   var print: Data
 }
 
-struct AnimalInfo: Codable {
+struct AnimalInfo: Codable, Sendable {
   var box: [Float]
   /// "Cat" 또는 "Dog"
   var label: String
@@ -20,7 +20,7 @@ struct AnimalInfo: Codable {
 }
 
 /// 사진 한 장의 썸네일(512px) 분석 결과. 원본 픽셀은 저장하지 않는다.
-struct Analysis: Codable {
+struct Analysis: Codable, Sendable {
   var faceCount: Int
   var faces: [FaceInfo]
   var animals: [AnimalInfo]
@@ -63,11 +63,21 @@ final class AnalysisStore {
   private let decoder = PropertyListDecoder()
   private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
+  /// Application Support/CalendarCore. 얼굴 벡터가 들어 있어 iCloud 백업에서 뺀다.
   static var directory: URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let dir = base.appendingPathComponent("CalendarCore", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    excludeFromBackup(dir)
     return dir
+  }
+
+  /// 백업(iCloud, 기기 이전)에서 제외한다. 분석 캐시는 다시 만들 수 있고, 얼굴 벡터는 백업에 남기지 않는다.
+  static func excludeFromBackup(_ url: URL) {
+    var u = url
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? u.setResourceValues(values)
   }
 
   private init() {
@@ -75,12 +85,13 @@ final class AnalysisStore {
   }
 
   private func open() {
-    let path = Self.directory.appendingPathComponent("analysis.sqlite").path
+    let dbURL = Self.directory.appendingPathComponent("analysis.sqlite")
     let flags = SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX
-    guard sqlite3_open_v2(path, &db, flags, nil) == SQLITE_OK else {
+    guard sqlite3_open_v2(dbURL.path, &db, flags, nil) == SQLITE_OK else {
       db = nil
       return
     }
+    Self.excludeFromBackup(dbURL)
     exec("PRAGMA journal_mode=WAL")
     exec("""
       CREATE TABLE IF NOT EXISTS analysis (

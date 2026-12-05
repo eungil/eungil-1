@@ -1,9 +1,14 @@
 import ExpoModulesCore
-import Photos
+@preconcurrency import Photos
 import UIKit
 
 final class OutOfMemoryException: Exception {
   override var reason: String { "OUT_OF_MEMORY: not enough memory to render the page" }
+}
+
+/// 사진 파일을 이미지로 풀지 못했다(파일 손상, 지원하지 않는 형식). 메모리 부족과는 별개다.
+final class ImageDecodeFailedException: GenericException<String> {
+  override var reason: String { "IMAGE_DECODE_FAILED: could not decode the photo for \(param)" }
 }
 
 final class InvalidProjectException: GenericException<String> {
@@ -367,8 +372,7 @@ struct PageDrawer {
     ctx.strokePath()
 
     // 날짜
-    var cal = Calendar(identifier: .gregorian)
-    cal.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+    let cal = CalendarRules.calendar // Asia/Seoul, Ranker와 같은 기준
     guard let first = cal.date(from: DateComponents(year: year, month: month, day: 1)),
           let days = cal.range(of: .day, in: .month, for: first)?.count else { return }
     let weekday = cal.component(.weekday, from: first) // 1 = 일요일
@@ -512,7 +516,8 @@ enum Renderer {
         warnings.append("\(label(i)): 사진이 지워져 빈 칸으로 넣었어요")
         continue
       }
-      files[i] = (try await PhotoLoader.prepareOriginal(asset), asset)
+      let file = try await PhotoLoader.prepareOriginal(asset)
+      files[i] = (file, asset)
       let dpi = layout.effectiveDpi(frame: layout.photoFrame(cover: i == 0), crop: crop, asset: asset)
       if dpi < 150 {
         warnings.append("\(label(i)): 해상도가 많이 낮아요 (\(dpi)dpi)")
@@ -532,7 +537,7 @@ enum Renderer {
     ]
     let renderer = UIGraphicsPDFRenderer(bounds: bounds, format: format)
     var cancelled = false
-    var failed = false
+    var decodeFailedAt: String?
     try renderer.writePDF(to: url) { ctx in
       for i in 0..<pageCount {
         if isCancelled() { cancelled = true; return }
@@ -543,7 +548,7 @@ enum Renderer {
             let frame = layout.photoFrame(cover: i == 0)
             let px = layout.neededPixels(frame: layout.photoBleedRect(frame), crop: project.photo(at: i).crop, asset: asset)
             image = PhotoLoader.decode(file, maxPixel: px)
-            if image == nil { failed = true }
+            if image == nil && decodeFailedAt == nil { decodeFailedAt = label(i) }
           }
           ctx.beginPage()
           drawer.draw(index: i, image: image, in: ctx.cgContext)
@@ -555,9 +560,9 @@ enum Renderer {
       try? FileManager.default.removeItem(at: url)
       throw CancelledException()
     }
-    if failed {
+    if let at = decodeFailedAt {
       try? FileManager.default.removeItem(at: url)
-      throw OutOfMemoryException()
+      throw ImageDecodeFailedException(at)
     }
     PhotoLoader.pruneOriginals()
     return ["uri": url.absoluteString, "pages": pageCount, "warnings": warnings]

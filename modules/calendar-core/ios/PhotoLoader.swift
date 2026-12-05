@@ -1,6 +1,6 @@
 import ExpoModulesCore
 import ImageIO
-import Photos
+@preconcurrency import Photos
 import UIKit
 
 final class ICloudDownloadFailedException: GenericException<String> {

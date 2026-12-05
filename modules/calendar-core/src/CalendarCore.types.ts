@@ -1,4 +1,4 @@
-/** 'YYYY-MM-DD' (기기 로컬 시간대 기준) */
+/** 'YYYY-MM-DD' (한국 시간 Asia/Seoul 기준. 사진 날짜와 달력 격자도 같은 기준) */
 export type ISODate = string;
 
 /** PhotoKit의 PHAsset.localIdentifier */
@@ -97,6 +97,7 @@ export type CalendarCoreErrorCode =
   | 'ICLOUD_DOWNLOAD_FAILED'
   | 'OUT_OF_MEMORY'
   | 'CANCELLED'
+  | 'IMAGE_DECODE_FAILED'
   | 'NOT_IMPLEMENTED';
 
 /** Swift 예외의 code(예: 'ERR_CANCELLED')를 명세의 오류 코드로 바꾼다 */
@@ -106,6 +107,7 @@ export function errorCode(e: unknown): CalendarCoreErrorCode | null {
   if (raw.includes('PERMISSION')) return 'PERMISSION_DENIED';
   if (raw.includes('CLOUD')) return 'ICLOUD_DOWNLOAD_FAILED';
   if (raw.includes('MEMORY')) return 'OUT_OF_MEMORY';
+  if (raw.includes('IMAGE_DECODE')) return 'IMAGE_DECODE_FAILED';
   if (raw.includes('NOT_IMPLEMENTED') || raw.includes('NOT IMPLEMENTED')) return 'NOT_IMPLEMENTED';
   return null;
 }

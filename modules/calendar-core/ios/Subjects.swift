@@ -1,5 +1,5 @@
 import ExpoModulesCore
-import Photos
+@preconcurrency import Photos
 import UIKit
 
 final class NoSubjectFoundException: Exception {
@@ -84,18 +84,24 @@ enum Subjects {
     var faces: [Member] = []
     var pets: [Member] = []
 
-    try await Batch.run(sample, progress: progress, isCancelled: isCancelled) { (asset: PHAsset) async -> (String, Analysis)? in
-      guard let a = await Analyzer.analysis(for: asset) else { return nil }
-      return (asset.localIdentifier, a)
-    } collect: { pair in
-      let (id, a) = pair
-      for f in a.faces where !f.print.isEmpty {
-        faces.append(Member(assetId: id, vector: Vec.floats(f.print), box: f.box, quality: f.quality))
+    try await Batch.runChunked(
+      sample,
+      progress: progress,
+      isCancelled: isCancelled,
+      work: { (asset: PHAsset) async -> (String, Analysis)? in
+        guard let a = await Analyzer.analysis(for: asset) else { return nil }
+        return (asset.localIdentifier, a)
+      },
+      collect: { pair in
+        let (id, a) = pair
+        for f in a.faces where !f.print.isEmpty {
+          faces.append(Member(assetId: id, vector: Vec.floats(f.print), box: f.box, quality: f.quality))
+        }
+        for p in a.animals where !p.print.isEmpty {
+          pets.append(Member(assetId: id, vector: Vec.floats(p.print), box: p.box, quality: 0.5))
+        }
       }
-      for p in a.animals where !p.print.isEmpty {
-        pets.append(Member(assetId: id, vector: Vec.floats(p.print), box: p.box, quality: 0.5))
-      }
-    }
+    )
 
     AnalysisStore.shared.deleteUnpinnedSubjects()
     let people = cluster(faces, threshold: faceThreshold).map { ($0, "person") }
@@ -143,8 +149,11 @@ enum Subjects {
 
   // MARK: 저장
 
+  /// 후보 얼굴 썸네일은 캐시 폴더에 둔다(백업 제외, 기기가 저장 공간이 모자라면 시스템이 지울 수 있다).
+  /// 지워지면 썸네일이 없어지므로 JS는 thumbUri 로딩 실패를 처리해야 한다.
   static var thumbsDirectory: URL {
-    let dir = AnalysisStore.directory.appendingPathComponent("subjects", isDirectory: true)
+    let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+    let dir = base.appendingPathComponent("CalendarCore/subjects", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir
   }
@@ -191,6 +200,32 @@ enum Subjects {
 // MARK: - 병렬 처리
 
 enum Batch {
+  /// items를 chunk개씩 잘라 run을 차례로 돌린다. 진행률은 전체 기준으로 보고한다.
+  static func runChunked<Item, Result: Sendable>(
+    _ items: [Item],
+    chunk: Int = 300,
+    progress: (Int, Int) -> Void,
+    isCancelled: () -> Bool,
+    work: @escaping @Sendable (Item) async -> Result?,
+    collect: (Result) -> Void
+  ) async throws {
+    let total = items.count
+    var start = 0
+    while start < total {
+      let end = min(start + chunk, total)
+      let base = start
+      try await run(
+        Array(items[start..<end]),
+        progress: { done, _ in progress(base + done, total) },
+        isCancelled: isCancelled,
+        work: work,
+        collect: collect
+      )
+      start = end
+    }
+    if total == 0 { progress(0, 0) }
+  }
+
   /// 동시에 width개씩 처리하고, 결과는 호출한 쪽에서 하나씩 모은다(메모리에 썸네일을 쌓지 않음).
   static func run<Item, Result: Sendable>(
     _ items: [Item],

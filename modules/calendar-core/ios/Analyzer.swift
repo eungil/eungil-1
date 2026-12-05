@@ -1,5 +1,5 @@
 import CoreGraphics
-import Photos
+@preconcurrency import Photos
 import Vision
 
 /// 썸네일 한 장을 Vision으로 분석한다: 얼굴, 얼굴 촬영 품질, 개·고양이, 얼굴·동물 특징 벡터,
@@ -22,7 +22,20 @@ enum Analyzer {
     return result
   }
 
+  /// Vision과 ImageIO 호출은 자동 해제 풀 안에서 끝낸다. 대량 루프에서 임시 객체가 쌓이지 않게 한다.
+  /// iOS 18 미적 점수만 await가 필요해서 풀 밖에서 따로 부른다.
   static func analyze(_ image: CGImage) async -> Analysis? {
+    guard var result = autoreleasepool(invoking: { analyzeSync(image) }) else { return nil }
+    if #available(iOS 18.0, *) {
+      if let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: image) {
+        result.aesthetic = (obs.overallScore + 1) / 2
+        result.utility = obs.isUtility
+      }
+    }
+    return result
+  }
+
+  private static func analyzeSync(_ image: CGImage) -> Analysis? {
     let handler = VNImageRequestHandler(cgImage: image, options: [:])
     let faceReq = VNDetectFaceRectanglesRequest()
     let animalReq = VNRecognizeAnimalsRequest()
@@ -63,23 +76,14 @@ enum Analyzer {
     }
 
     let (sharp, expo, tiny) = pixelStats(image)
-    var aesthetic: Float?
-    var utility = false
-    if #available(iOS 18.0, *) {
-      if let obs = try? await CalculateImageAestheticsScoresRequest().perform(on: image) {
-        aesthetic = (obs.overallScore + 1) / 2
-        utility = obs.isUtility
-      }
-    }
-
     return Analysis(
       faceCount: faceObs.count,
       faces: faces,
       animals: animals,
       sharpness: sharp,
       exposure: expo,
-      aesthetic: aesthetic,
-      utility: utility,
+      aesthetic: nil,
+      utility: false,
       tiny: tiny
     )
   }

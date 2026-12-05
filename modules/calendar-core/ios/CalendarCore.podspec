@@ -8,6 +8,7 @@ Pod::Spec.new do |s|
   s.platforms      = { :ios => '16.4' }
   s.source         = { git: '' }
   s.static_framework = true
+  s.swift_version  = '5.9'
 
   s.dependency 'ExpoModulesCore'
 
@@ -16,5 +17,6 @@ Pod::Spec.new do |s|
   }
 
   s.source_files = "**/*.{h,m,mm,swift,hpp,cpp}"
-  s.frameworks = 'Photos', 'Vision'
+  s.frameworks = 'Photos', 'Vision', 'UIKit', 'ImageIO'
+  s.libraries = 'sqlite3'
 end

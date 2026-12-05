@@ -10,9 +10,12 @@ export type MonthSlot = {
   memo: string;
 };
 
-export type CalendarEvent = { date: ISODate; label: string };
+/** auto: 주인공 생일처럼 앱이 넣은 기념일. 생일을 바꾸면 다시 만든다 */
+export type CalendarEvent = { date: ISODate; label: string; auto?: boolean };
 
 export type TemplateId = 'minimal' | 'fullbleed' | 'polaroid';
+
+export type FontId = 'sans' | 'serif';
 
 /** 달력 하나 = 이 JSON 하나. 사진은 ID로만 참조한다. */
 export type CalendarProject = {
@@ -28,6 +31,7 @@ export type CalendarProject = {
   calendarYear: number;
   weekStart: 'sun' | 'mon';
   template: TemplateId;
+  font: FontId;
   page: PageSpec;
   cover: { assetId: AssetId | null; crop: Crop };
   months: MonthSlot[];

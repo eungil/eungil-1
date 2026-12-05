@@ -82,6 +82,8 @@ export type PrintCheck = { dpi: number; level: 'ok' | 'warn' | 'bad' };
 
 export type RenderResult = { uri: string; pages: number; warnings: string[] };
 
+export type Holiday = { date: ISODate; label: string };
+
 export type ProgressEvent = { jobId: string; done: number; total: number };
 
 export type CalendarCoreModuleEvents = {
@@ -96,3 +98,14 @@ export type CalendarCoreErrorCode =
   | 'OUT_OF_MEMORY'
   | 'CANCELLED'
   | 'NOT_IMPLEMENTED';
+
+/** Swift 예외의 code(예: 'ERR_CANCELLED')를 명세의 오류 코드로 바꾼다 */
+export function errorCode(e: unknown): CalendarCoreErrorCode | null {
+  const raw = `${(e as { code?: string })?.code ?? ''} ${(e as Error)?.message ?? ''}`.toUpperCase();
+  if (raw.includes('CANCEL')) return 'CANCELLED';
+  if (raw.includes('PERMISSION')) return 'PERMISSION_DENIED';
+  if (raw.includes('CLOUD')) return 'ICLOUD_DOWNLOAD_FAILED';
+  if (raw.includes('MEMORY')) return 'OUT_OF_MEMORY';
+  if (raw.includes('NOT_IMPLEMENTED') || raw.includes('NOT IMPLEMENTED')) return 'NOT_IMPLEMENTED';
+  return null;
+}

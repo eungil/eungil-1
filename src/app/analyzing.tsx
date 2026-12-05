@@ -1,47 +1,128 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
-import CalendarCore from '@/modules/calendar-core';
-import { Button, colors, Screen, Todo } from '@/src/components/ui';
+import CalendarCore, { errorCode } from '@/modules/calendar-core';
+import { Button, colors, Note, ProgressBar, Screen } from '@/src/components/ui';
+import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
-/** 4단계: 스캔 → (주인공 인식 → 점수 계산) */
+type Phase = 'scan' | 'rank' | 'done';
+
+/** 4단계: 스캔 → 주인공 인식 → 점수 계산 */
 export default function AnalyzingScreen() {
-  const photoRange = useProject((s) => s.project.photoRange);
+  const project = useProject((s) => s.project);
   const setScan = useProject((s) => s.setScan);
-  const [jobId] = useState(() => `scan-${Date.now()}`);
+  const applyPicks = useProject((s) => s.applyPicks);
+  const [phase, setPhase] = useState<Phase>('scan');
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
-  const [perMonth, setPerMonth] = useState<number[] | null>(null);
+  const [run, setRun] = useState(0);
+  const { photoRange, subject } = project;
+
+  // 백그라운드로 나가면 멈추고, 돌아오면 다시 시작한다. 분석 결과는 캐시돼 이어서 빨리 끝난다.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setRun((r) => r + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
-    const sub = CalendarCore.addListener('onScanProgress', (e) => {
-      if (e.jobId === jobId) setProgress({ done: e.done, total: e.total });
+    let alive = true;
+    const jobId = `analyze-${Date.now()}`;
+    const onProgress = (e: { jobId: string; done: number; total: number }) => {
+      if (e.jobId === jobId && alive) setProgress({ done: e.done, total: e.total });
+    };
+    const subs = [
+      CalendarCore.addListener('onScanProgress', onProgress),
+      CalendarCore.addListener('onAnalyzeProgress', onProgress),
+    ];
+    const bg = AppState.addEventListener('change', (state) => {
+      if (state === 'background') CalendarCore.cancel(jobId);
     });
-    CalendarCore.scanLibrary(photoRange, jobId)
-      .then((summary) => {
-        setScan(summary);
-        setPerMonth(summary.perMonth);
-        // TODO: rankMonths() 결과를 months[].assetId에 채운 뒤 바로 /grid로 이동
-      })
-      .catch((e: Error) => setError(e.message));
+
+    (async () => {
+      setError(null);
+      setPhase('scan');
+      const summary = await CalendarCore.scanLibrary(photoRange, jobId);
+      if (!alive) return;
+      setScan(summary);
+      setPhase('rank');
+      const result = await CalendarCore.rankMonths(
+        { ...photoRange, subjectIds: subject.ids, mode: subject.mode },
+        jobId,
+      );
+      if (!alive) return;
+      applyPicks(result);
+      setPhase('done');
+    })().catch((e) => {
+      if (alive && errorCode(e) !== 'CANCELLED') setError(e instanceof Error ? e.message : String(e));
+    });
+
     return () => {
-      sub.remove();
+      alive = false;
+      subs.forEach((s) => s.remove());
+      bg.remove();
       CalendarCore.cancel(jobId);
     };
-  }, [jobId, photoRange, setScan]);
+  }, [run, photoRange, subject.ids, subject.mode, setScan, applyPicks]);
+
+  // 썸네일이 다 채워지면 잠깐 보여 주고 그리드로
+  useEffect(() => {
+    if (phase !== 'done') return;
+    const t = setTimeout(() => router.replace('/grid'), 12 * 120 + 900);
+    return () => clearTimeout(t);
+  }, [phase]);
+
+  const ratio = progress.total ? progress.done / progress.total : 0;
+  const lead =
+    phase === 'scan'
+      ? '사진 목록을 읽고 있어요'
+      : phase === 'rank'
+        ? `${progress.done.toLocaleString()} / ${progress.total.toLocaleString()}장 살펴보는 중`
+        : '다 골랐어요';
 
   return (
-    <Screen title="사진을 고르고 있어요" lead={`${progress.done.toLocaleString()} / ${progress.total.toLocaleString()}장 확인`}>
-      {error ? <Text style={{ color: colors.accent }}>{error}</Text> : null}
-      {perMonth ? (
-        <Text style={{ color: colors.ink, fontSize: 15, lineHeight: 22 }}>
-          {perMonth.map((n, i) => `${i + 1}월 ${n}장`).join(' · ')}
-        </Text>
-      ) : null}
-      <Todo>월별 썸네일이 채워지는 애니메이션</Todo>
-      <Button label="12개월 보기" onPress={() => router.replace('/grid')} disabled={!perMonth} />
+    <Screen title="사진을 고르고 있어요" lead={lead}>
+      <ProgressBar value={phase === 'done' ? 1 : phase === 'scan' ? ratio * 0.1 : 0.1 + ratio * 0.9} />
+      <View style={styles.grid}>
+        {project.months.map((m, i) => (
+          <View key={m.month} style={styles.cell}>
+            {phase === 'done' && m.assetId ? (
+              <Animated.View entering={ZoomIn.delay(i * 120)} style={StyleSheet.absoluteFill}>
+                <Image source={{ uri: `ph://${m.assetId}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
+              </Animated.View>
+            ) : null}
+            <Text style={styles.label}>{photoMonthOf(photoRange.from, m.month).month}월</Text>
+          </View>
+        ))}
+      </View>
+      {error ? (
+        <>
+          <Note tone="error">사진을 고르지 못했어요. {error}</Note>
+          <Button label="다시 시도" onPress={() => setRun((r) => r + 1)} />
+          <Button label="직접 고르기" kind="secondary" onPress={() => router.replace('/grid')} />
+        </>
+      ) : (
+        <Note>사진은 휴대폰 안에서만 분석해요. 다른 앱으로 나갔다 와도 이어서 해요.</Note>
+      )}
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  cell: {
+    width: '23.5%',
+    aspectRatio: 3 / 4,
+    borderRadius: 8,
+    backgroundColor: colors.soft,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    padding: 6,
+  },
+  label: { fontSize: 12, fontWeight: '600', color: colors.ink },
+});

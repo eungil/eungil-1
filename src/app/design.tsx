@@ -1,14 +1,159 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Screen, Todo } from '@/src/components/ui';
+import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
+import { holidaysFor } from '@/src/lib/holidays';
+import { TEMPLATES } from '@/src/lib/render';
+import { useProject } from '@/src/store/project';
+import type { TemplateId } from '@/src/types/project';
 
-/** 6단계: 템플릿·요일·공휴일·기념일 */
+/** 6단계: 템플릿·글꼴·요일·제목·기념일 */
 export default function DesignScreen() {
+  const project = useProject((s) => s.project);
+  const setDesign = useProject((s) => s.setDesign);
+  const addEvent = useProject((s) => s.addEvent);
+  const removeEvent = useProject((s) => s.removeEvent);
+  const [date, setDate] = useState('');
+  const [label, setLabel] = useState('');
+
+  const year = project.calendarYear;
+  const dateOk = /^\d{2}-\d{2}$/.test(date) && isValidDate(year, date);
+  const holidays = holidaysFor(year);
+
+  function add() {
+    if (!dateOk || !label.trim()) return;
+    addEvent({ date: `${year}-${date}`, label: label.trim() });
+    setDate('');
+    setLabel('');
+  }
+
   return (
     <Screen title="디자인">
-      <Todo>템플릿 3종 (minimal, fullbleed, polaroid), 글꼴 2종</Todo>
-      <Todo>일요일/월요일 시작, 2027년 공휴일·대체공휴일, 주인공 생일 등 기념일</Todo>
+      <Label>템플릿</Label>
+      <View style={styles.templates}>
+        {TEMPLATES.map((t) => (
+          <Pressable
+            key={t.id}
+            accessibilityRole="button"
+            accessibilityState={{ selected: project.template === t.id }}
+            onPress={() => setDesign({ template: t.id })}
+            style={[styles.tpl, project.template === t.id && styles.tplOn]}
+          >
+            <TemplateThumb id={t.id} />
+            <Text style={styles.tplName}>{t.label}</Text>
+            <Text style={styles.tplDesc}>{t.desc}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {project.template === 'fullbleed' ? (
+        <Note>꽉 찬 사진은 사진 칸 비율이 달라져요. 그리드에서 자른 위치를 한 번 확인해 주세요.</Note>
+      ) : null}
+
+      <Label>글꼴</Label>
+      <Row>
+        <Chip label="고딕" on={project.font === 'sans'} onPress={() => setDesign({ font: 'sans' })} />
+        <Chip label="명조" on={project.font === 'serif'} onPress={() => setDesign({ font: 'serif' })} />
+      </Row>
+
+      <Label>한 주의 시작</Label>
+      <Row>
+        <Chip label="일요일" on={project.weekStart === 'sun'} onPress={() => setDesign({ weekStart: 'sun' })} />
+        <Chip label="월요일" on={project.weekStart === 'mon'} onPress={() => setDesign({ weekStart: 'mon' })} />
+      </Row>
+
+      <Label>표지 제목</Label>
+      <TextInput
+        value={project.title}
+        onChangeText={(title) => setDesign({ title })}
+        placeholder={`예: 우리 가족 ${year}`}
+        maxLength={24}
+        style={styles.input}
+      />
+
+      <Label>기념일</Label>
+      <Note>
+        {holidays.length > 0 ? `${year}년 공휴일·대체공휴일 ${holidays.length}일은 자동으로 들어가요.` : `${year}년 공휴일 정보는 아직 없어요.`}
+        {' '}칸보다 긴 이름은 말줄임으로 표시돼요.
+      </Note>
+      {project.events.map((e, i) => (
+        <View key={`${e.date}-${i}`} style={styles.event}>
+          <Text style={styles.eventText}>
+            {Number(e.date.slice(5, 7))}월 {Number(e.date.slice(8, 10))}일 · {e.label}
+          </Text>
+          <Pressable accessibilityLabel={`${e.label} 지우기`} onPress={() => removeEvent(i)} hitSlop={10}>
+            <Text style={{ color: colors.quiet, fontSize: 18 }}>×</Text>
+          </Pressable>
+        </View>
+      ))}
+      <Row>
+        <TextInput
+          value={date}
+          onChangeText={setDate}
+          placeholder="MM-DD"
+          keyboardType="numbers-and-punctuation"
+          maxLength={5}
+          style={[styles.input, { width: 90 }, date !== '' && !dateOk && { borderColor: colors.bad }]}
+        />
+        <TextInput
+          value={label}
+          onChangeText={setLabel}
+          placeholder="이름 (예: 결혼기념일)"
+          maxLength={12}
+          style={[styles.input, { flex: 1 }]}
+        />
+        <Pressable onPress={add} disabled={!dateOk || !label.trim()} style={styles.add}>
+          <Text style={{ color: dateOk && label.trim() ? colors.accent : colors.quiet, fontWeight: '600' }}>추가</Text>
+        </Pressable>
+      </Row>
+
       <Button label="미리보기" onPress={() => router.push('/preview')} />
     </Screen>
   );
 }
+
+function isValidDate(year: number, mmdd: string) {
+  const [m, d] = mmdd.split('-').map(Number);
+  const dt = new Date(year, m - 1, d);
+  return dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+/** 템플릿 모양을 색 면으로 보여 주는 작은 그림 */
+function TemplateThumb({ id }: { id: TemplateId }) {
+  const photo = '#ffc078';
+  if (id === 'fullbleed') {
+    return (
+      <View style={[styles.thumb, { backgroundColor: photo, justifyContent: 'flex-end', padding: 4 }]}>
+        <View style={{ height: 22, backgroundColor: '#ffffffd0', borderRadius: 2 }} />
+      </View>
+    );
+  }
+  if (id === 'polaroid') {
+    return (
+      <View style={[styles.thumb, { backgroundColor: '#faf7f2', padding: 6 }]}>
+        <View style={{ height: 34, backgroundColor: photo, borderWidth: 2, borderColor: '#fff' }} />
+        <View style={styles.lines} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.thumb}>
+      <View style={{ height: 40, backgroundColor: photo }} />
+      <View style={[styles.lines, { margin: 5 }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  templates: { flexDirection: 'row', gap: 8 },
+  tpl: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 8, alignItems: 'center', gap: 4 },
+  tplOn: { borderColor: colors.accent, borderWidth: 2 },
+  thumb: { width: 60, height: 80, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  lines: { flex: 1, marginTop: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  tplName: { fontSize: 14, fontWeight: '600', color: colors.ink },
+  tplDesc: { fontSize: 11, color: colors.quiet, textAlign: 'center' },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
+  event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
+  eventText: { fontSize: 15, color: colors.ink },
+  add: { paddingHorizontal: 8, paddingVertical: 12 },
+});

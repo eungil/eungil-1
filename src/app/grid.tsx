@@ -1,46 +1,141 @@
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Button, colors, Screen, Todo } from '@/src/components/ui';
+import CalendarCore, { errorCode } from '@/modules/calendar-core';
+import { Button, colors, Note, PrintBadge, printColor, Row, Screen } from '@/src/components/ui';
+import { photoMonthOf } from '@/src/lib/render';
+import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { useProject } from '@/src/store/project';
 
 /** 5단계: 12개월 검토 */
 export default function GridScreen() {
-  const months = useProject((s) => s.project.months);
+  const project = useProject((s) => s.project);
+  const picks = useProject((s) => s.picks);
+  const warnings = useProject((s) => s.warnings);
+  const prints = useProject((s) => s.prints);
+  const applyPicks = useProject((s) => s.applyPicks);
+  const updateMonth = useProject((s) => s.updateMonth);
+  const [busy, setBusy] = useState(false);
+  usePrintChecks();
+
+  const { months, cover, photoRange, subject } = project;
+  const used = new Set(months.map((m) => m.assetId).filter(Boolean));
+  const lowRes = Object.values(prints).filter((p) => p.level !== 'ok').length;
+
+  async function rerank() {
+    setBusy(true);
+    const jobId = `rerank-${Date.now()}`;
+    try {
+      const result = await CalendarCore.rankMonths({ ...photoRange, subjectIds: subject.ids, mode: subject.mode }, jobId);
+      applyPicks(result);
+    } catch (e) {
+      if (errorCode(e) !== 'CANCELLED') Alert.alert('다시 추천하지 못했어요', String((e as Error)?.message ?? e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** 빈 달: 앞뒤 달 후보 중 아직 안 쓴 사진을 가져온다 */
+  function borrow(month: number) {
+    for (const n of [month - 1, month + 1, month - 2, month + 2]) {
+      const p = (picks[n] ?? []).find((c) => !used.has(c.assetId));
+      if (p) {
+        updateMonth(month, { assetId: p.assetId, crop: [0, 0, 1, 1], locked: true });
+        return;
+      }
+    }
+    router.push({ pathname: '/month/[month]', params: { month: String(month) } });
+  }
 
   return (
-    <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꿀 수 있어요.">
+    <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꾸거나 자를 수 있어요. 직접 고른 달은 잠겨요.">
+      <Link href={{ pathname: '/month/[month]', params: { month: 'cover' } }} asChild>
+        <Pressable style={[styles.cover, { borderColor: printColor(prints.cover) ?? colors.line }]}>
+          {cover.assetId ? (
+            <Image source={{ uri: `ph://${cover.assetId}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          ) : null}
+          <Text style={styles.coverLabel}>표지 · {project.title || `${project.calendarYear}`}</Text>
+          <PrintBadge check={prints.cover} />
+        </Pressable>
+      </Link>
+
       <View style={styles.grid}>
-        {months.map((m) => (
-          <Link key={m.month} href={{ pathname: '/month/[month]', params: { month: String(m.month) } }} asChild>
-            <Pressable style={styles.card}>
-              {m.assetId ? (
-                <Image source={{ uri: `ph://${m.assetId}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {months.map((m) => {
+          const check = prints[String(m.month)];
+          const photoMonth = photoMonthOf(photoRange.from, m.month).month;
+          const warn = warnings[m.month];
+          return (
+            <View key={m.month} style={styles.cardWrap}>
+              <Link href={{ pathname: '/month/[month]', params: { month: String(m.month) } }} asChild>
+                <Pressable
+                  style={[
+                    styles.card,
+                    m.assetId ? styles.cardFilled : styles.cardEmpty,
+                    printColor(check) ? { borderColor: printColor(check), borderWidth: 2 } : null,
+                  ]}
+                >
+                  {m.assetId ? (
+                    <Image source={{ uri: `ph://${m.assetId}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  ) : null}
+                  <PrintBadge check={check} />
+                  <View style={styles.labelBox}>
+                    <Text style={styles.label}>
+                      {m.month}월{m.locked ? ' 🔒' : ''}
+                    </Text>
+                    {photoMonth !== m.month ? <Text style={styles.sub}>{photoMonth}월 사진</Text> : null}
+                  </View>
+                </Pressable>
+              </Link>
+              {!m.assetId ? (
+                <Pressable onPress={() => borrow(m.month)} style={styles.borrow}>
+                  <Text style={styles.borrowText}>앞뒤 달에서 가져오기</Text>
+                </Pressable>
+              ) : warn === 'no-subject-photos' ? (
+                <Text style={styles.warn}>주인공 없음</Text>
               ) : null}
-              <Text style={styles.label}>{m.month}월</Text>
-            </Pressable>
-          </Link>
-        ))}
+            </View>
+          );
+        })}
       </View>
-      <Todo>해상도 경고 배지, 표지 카드, 다시 추천</Todo>
-      <Button label="디자인 고르기" onPress={() => router.push('/design')} />
+
+      {lowRes > 0 ? (
+        <Note tone="error">해상도가 낮은 사진이 {lowRes}장 있어요. 인쇄하면 흐릿할 수 있어요.</Note>
+      ) : null}
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Button label={busy ? '추천하는 중…' : '다시 추천'} kind="secondary" onPress={rerank} disabled={busy} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button label="디자인 고르기" onPress={() => router.push('/design')} />
+        </View>
+      </Row>
+      <Note>다시 추천은 잠긴 달(🔒)을 바꾸지 않아요.</Note>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  card: {
-    width: '31.5%',
-    aspectRatio: 3 / 4,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.line,
+  cover: {
+    height: 120,
+    borderRadius: 12,
+    borderWidth: 2,
     overflow: 'hidden',
     justifyContent: 'flex-end',
-    padding: 8,
+    padding: 10,
+    backgroundColor: colors.soft,
   },
+  coverLabel: { fontSize: 15, fontWeight: '700', color: '#fff', textShadowColor: '#0008', textShadowRadius: 4 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  cardWrap: { width: '31.5%' },
+  card: { aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', justifyContent: 'flex-end' },
+  cardFilled: { backgroundColor: colors.soft },
+  cardEmpty: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.quiet },
+  labelBox: { padding: 6, backgroundColor: '#ffffffcc' },
   label: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  sub: { fontSize: 10, color: colors.quiet },
+  borrow: { paddingVertical: 4 },
+  borrowText: { fontSize: 11, color: colors.accent, textAlign: 'center' },
+  warn: { fontSize: 11, color: colors.quiet, textAlign: 'center', paddingVertical: 4 },
 });

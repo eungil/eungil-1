@@ -1,19 +1,195 @@
-import { Text } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { useEffect, useState } from 'react';
+import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
-import { colors, Screen, Todo } from '@/src/components/ui';
+import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core';
+import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
+import { isPaid, purchaseExport } from '@/src/lib/purchase';
+import { PAGE_COUNT, renderPayload } from '@/src/lib/render';
+import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { useProject } from '@/src/store/project';
 
-/** 7~8단계: 인쇄 사양 선택, 프리플라이트, PDF 내보내기 */
+const PRESETS: { id: PageSpec['preset']; label: string }[] = [
+  { id: 'wall-a4', label: '벽걸이 A4' },
+  { id: 'wall-a3', label: '벽걸이 A3' },
+  { id: 'desk', label: '탁상형' },
+];
+
+type Step =
+  | { kind: 'idle' }
+  | { kind: 'originals'; done: number; total: number }
+  | { kind: 'render'; done: number; total: number }
+  | { kind: 'failed-originals'; ids: { key: string; label: string; assetId: string }[] }
+  | { kind: 'done'; uri: string; warnings: string[] };
+
+/** 7~8단계: 인쇄 사양 선택, 프리플라이트, 결제, PDF 내보내기 */
 export default function ExportScreen() {
-  const page = useProject((s) => s.project.page);
+  const project = useProject((s) => s.project);
+  const prints = useProject((s) => s.prints);
+  const setPreset = useProject((s) => s.setPreset);
+  const [step, setStep] = useState<Step>({ kind: 'idle' });
+  usePrintChecks();
+
+  const { page, months, cover } = project;
+  const empty = months.filter((m) => !m.assetId).map((m) => `${m.month}월`);
+  if (!cover.assetId) empty.unshift('표지');
+  const low = Object.entries(prints)
+    .filter(([, p]) => p.level !== 'ok')
+    .map(([k, p]) => ({ label: k === 'cover' ? '표지' : `${k}월`, ...p }));
+  const busy = step.kind === 'originals' || step.kind === 'render';
+
+  useEffect(() => {
+    const sub = CalendarCore.addListener('onRenderProgress', (e) => {
+      setStep((s) => (s.kind === 'render' ? { ...s, done: e.done, total: e.total } : s));
+    });
+    return () => sub.remove();
+  }, []);
+
+  /** 대표 12장 + 표지 원본을 받아 둔다. iCloud 사진은 여기서 내려받는다 */
+  async function prepareOriginals(): Promise<boolean> {
+    const list = [
+      ...(cover.assetId ? [{ key: 'cover', label: '표지', assetId: cover.assetId }] : []),
+      ...months.filter((m) => m.assetId).map((m) => ({ key: String(m.month), label: `${m.month}월`, assetId: m.assetId! })),
+    ];
+    const failed: typeof list = [];
+    setStep({ kind: 'originals', done: 0, total: list.length });
+    for (let i = 0; i < list.length; i++) {
+      try {
+        await CalendarCore.prepareOriginal(list[i].assetId);
+      } catch {
+        failed.push(list[i]);
+      }
+      setStep({ kind: 'originals', done: i + 1, total: list.length });
+    }
+    if (failed.length) {
+      setStep({ kind: 'failed-originals', ids: failed });
+      return false;
+    }
+    return true;
+  }
+
+  async function make() {
+    if (!isPaid(project.id)) {
+      const r = await purchaseExport(project.id);
+      if (r === 'cancelled') return;
+    }
+    if (!(await prepareOriginals())) return;
+    const jobId = `render-${Date.now()}`;
+    setStep({ kind: 'render', done: 0, total: PAGE_COUNT });
+    try {
+      const r = await CalendarCore.renderPdf(renderPayload(project), page, jobId);
+      setStep({ kind: 'done', uri: r.uri, warnings: r.warnings });
+      await share(r.uri);
+    } catch (e) {
+      setStep({ kind: 'idle' });
+      const code = errorCode(e);
+      if (code === 'CANCELLED') return;
+      Alert.alert(
+        'PDF를 만들지 못했어요',
+        code === 'OUT_OF_MEMORY'
+          ? '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요. 결제는 다시 하지 않아요.'
+          : `다시 시도해 주세요. 결제는 다시 하지 않아요.\n${(e as Error)?.message ?? ''}`,
+      );
+    }
+  }
+
+  async function share(uri: string) {
+    if (await Sharing.isAvailableAsync()) {
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: '인쇄 파일 보내기' });
+    }
+  }
+
+  function specText() {
+    const name = PRESETS.find((p) => p.id === page.preset)?.label ?? page.preset;
+    return [
+      `[달력 인쇄 사양] ${project.title || `${project.calendarYear} 달력`}`,
+      `판형: ${name} ${page.widthMm}×${page.heightMm}mm (재단 전 ${page.widthMm + page.bleedMm * 2}×${page.heightMm + page.bleedMm * 2}mm)`,
+      `재단 여백: 사방 ${page.bleedMm}mm · 안전 영역: 재단선 안쪽 ${page.safeMm}mm`,
+      `페이지: 표지 1 + 월 12 = ${PAGE_COUNT}쪽, 단면`,
+      `해상도: 300dpi · 색상: RGB PDF`,
+    ].join('\n');
+  }
 
   return (
     <Screen title="인쇄 파일">
-      <Text style={{ fontSize: 15, color: colors.ink, lineHeight: 22 }}>
-        {page.widthMm}×{page.heightMm}mm · 재단 여백 사방 {page.bleedMm}mm · 300dpi PDF
+      <Label>판형</Label>
+      <Row>
+        {PRESETS.map((p) => (
+          <Chip key={p.id} label={p.label} on={page.preset === p.id} onPress={() => !busy && setPreset(p.id)} />
+        ))}
+      </Row>
+      <Text style={styles.spec}>
+        {page.widthMm}×{page.heightMm}mm · 재단 여백 사방 {page.bleedMm}mm · 300dpi RGB PDF · {PAGE_COUNT}쪽
       </Text>
-      <Todo>판형·인쇄소 프리셋 선택, checkPrint로 해상도 검사</Todo>
-      <Todo>인앱 결제 → renderPdf → expo-sharing 공유 시트, 사양서 복사</Todo>
+      {page.preset !== 'wall-a4' ? <Note>A4 벽걸이 외 판형은 아직 실인쇄 검증 전이에요.</Note> : null}
+
+      <Label>인쇄 전 확인</Label>
+      <View style={styles.check}>
+        <CheckLine ok={empty.length === 0} text={empty.length ? `사진이 없는 페이지: ${empty.join(', ')}` : '13쪽 모두 사진이 있어요'} />
+        <CheckLine
+          ok={low.length === 0}
+          warn={low.every((l) => l.level === 'warn')}
+          text={
+            low.length
+              ? `해상도 낮음: ${low.map((l) => `${l.label} ${l.dpi}dpi`).join(', ')}`
+              : Object.keys(prints).length
+                ? '모든 사진이 250dpi 이상이에요'
+                : '해상도 확인 중…'
+          }
+        />
+        <CheckLine ok warn text="RGB 파일이라 화면보다 조금 어둡게 나올 수 있어요" />
+      </View>
+
+      {step.kind === 'originals' ? (
+        <>
+          <Note>원본 사진 준비 중 {step.done}/{step.total} (iCloud 사진은 내려받아요)</Note>
+          <ProgressBar value={step.done / Math.max(1, step.total)} />
+        </>
+      ) : null}
+      {step.kind === 'render' ? (
+        <>
+          <Note>PDF 만드는 중 {step.done}/{step.total}쪽</Note>
+          <ProgressBar value={step.done / Math.max(1, step.total)} />
+        </>
+      ) : null}
+      {step.kind === 'failed-originals' ? (
+        <Note tone="error">
+          iCloud에서 원본을 받지 못한 사진: {step.ids.map((x) => x.label).join(', ')}. 와이파이 연결을 확인하고 다시 시도해 주세요.
+        </Note>
+      ) : null}
+      {step.kind === 'done' ? (
+        <>
+          <Note>PDF를 만들었어요. 인쇄소 앱이나 메일, 파일 앱으로 보내세요.</Note>
+          {step.warnings.length ? <Note tone="error">{step.warnings.join('\n')}</Note> : null}
+          <Button label="다시 보내기" kind="secondary" onPress={() => share(step.uri)} />
+        </>
+      ) : null}
+
+      <Button
+        label={step.kind === 'failed-originals' ? '다시 시도' : isPaid(project.id) ? 'PDF 다시 만들기' : 'PDF 만들기'}
+        onPress={make}
+        disabled={busy || empty.length > 0}
+      />
+      <Button label="인쇄소에 보낼 사양서 복사" kind="secondary" onPress={() => Share.share({ message: specText() })} />
     </Screen>
   );
 }
+
+function CheckLine({ ok, warn, text }: { ok: boolean; warn?: boolean; text: string }) {
+  const color = ok && !warn ? colors.ok : ok || warn ? colors.warn : colors.bad;
+  return (
+    <View style={styles.line}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={styles.lineText}>{text}</Text>
+    </View>
+  );
+}
+
+
+const styles = StyleSheet.create({
+  spec: { fontSize: 15, color: colors.ink, lineHeight: 22 },
+  check: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.soft },
+  line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
+  lineText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.ink },
+});

@@ -51,6 +51,7 @@ export function newProject(now = new Date()): CalendarProject {
     calendarYear: photoYear + 1,
     weekStart: 'sun',
     template: 'minimal',
+    font: 'sans',
     page: PAGE_PRESETS['wall-a4'],
     cover: { assetId: null, crop: [0, 0, 1, 1] },
     months,

@@ -32,16 +32,20 @@ body.show-trim .ov-trim,body.show-safe .ov-safe,body.show-bind .ov-bind{display:
 .head{display:flex;align-items:baseline;gap:3mm}
 .num{font-size:36pt;font-weight:700;line-height:1;color:var(--ink)}
 .mname{font-size:11pt;font-weight:500;color:var(--quiet);letter-spacing:.04em}
-/* 정렬 규칙: 요일, 날짜, 공휴일·기념일 라벨, 월 머리 모두 각 열의 왼쪽 끝(좌측 여백 0)에 맞춘다. 숫자는 비례 폭(tnum 미사용). */
-.wk{display:grid;grid-template-columns:repeat(6,27mm) 12mm;font-size:7pt;font-weight:500;color:var(--quiet);align-items:center;text-align:left}
+/* 정렬 규칙: 요일, 날짜, 공휴일·기념일 라벨 모두 각 열의 왼쪽 끝(좌측 여백 0)에 맞춘다. 열 폭은 전부 같다: 174/7 = 24.86mm (1fr). 숫자는 비례 폭(tnum 미사용). */
+.wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:7pt;font-weight:500;color:var(--quiet);align-items:center;text-align:left}
 .wk .sun{color:var(--red)}
 .wk .sat{color:var(--blue)}
 .rule{border-top:0.25pt solid var(--line)}
-.grid{display:grid;grid-template-columns:repeat(6,27mm) 12mm}
+.grid{display:grid;grid-template-columns:repeat(7,1fr)}
 .c{padding:1.2mm 0 0;min-width:0;overflow:hidden}
-/* 라벨 말줄임 기준: 1~6열은 다음 열 시작 전 2mm를 남기고, 토요일(7열)은 오른쪽 여백 기준선까지 */
-.c .h,.c .e{max-width:25mm}
-.c:nth-child(7n) .h,.c:nth-child(7n) .e{max-width:12mm}
+/* 칸 안 정렬 토글 "가운데" (비교용, 기본은 왼쪽). 요일, 날짜, 라벨이 같은 기준으로 바뀐다 */
+body.align-center .wk{text-align:center}
+body.align-center .wk > div{text-align:center}
+body.align-center .c{text-align:center}
+body.align-center .c .h,body.align-center .c .e{margin-left:auto;margin-right:auto}
+/* 라벨 말줄임 기준: 칸 폭 24.86mm에서 다음 열 시작 전 2mm를 남김 = 22.86mm. 토요일 포함 전 열 동일 */
+.c .h,.c .e{max-width:22.86mm}
 .d{font-size:11pt;font-weight:500;line-height:1;color:var(--ink)}
 .c.sat .d{color:var(--blue)}
 .c.sun .d{color:var(--red)}
@@ -62,6 +66,12 @@ body.show-trim .ov-trim,body.show-safe .ov-safe,body.show-bind .ov-bind{display:
     <select id="ws" onchange="buildCal('m5', 2027, 5, this.value==='mon')">
       <option value="sun" selected>일요일</option>
       <option value="mon">월요일</option>
+    </select>
+  </label>
+  <label>칸 안 정렬
+    <select id="align" onchange="document.body.classList.toggle('align-center',this.value==='center')">
+      <option value="left" selected>왼쪽 (기본)</option>
+      <option value="center">가운데 (비교용)</option>
     </select>
   </label>
 </div>

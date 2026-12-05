@@ -23,6 +23,7 @@ Expo + Expo Router + TypeScript + Zustand, 네이티브는 `modules/calendar-cor
 | 에이전트 | 맡는 일 |
 |---|---|
 | `hanhae-pm` | 범위, 컷라인, 우선순위, `docs/tasks.md`, 출시 체크리스트, 심사 자료 |
+| `hanhae-designer` | 인쇄 달력 템플릿 디자인 스펙, 실제 비율 목업, 렌더 결과 검수 |
 | `hanhae-swift` | `modules/calendar-core` Swift 모듈 전부, JS와의 계약(`CalendarCore.types.ts`) |
 | `hanhae-app` | `src/` 화면, 상태, 저장, 결제 연결 |
 | `reviewer`(공통) | 코드 리뷰. 프로젝트 기준은 `.claude/harness/roles/reviewer.md` |

@@ -6,5 +6,12 @@
 /** 폴라로이드 템플릿 (v1.1 재검토 전까지 숨김) */
 export const POLAROID_ENABLED = false;
 
+/**
+ * 벽걸이 A3, 탁상형 판형 (MVP는 A4 벽걸이만, templates.md 13절 15항).
+ * 꺼져 있으면 판형 칩이 안 보이고, 저장본의 A3·탁상형 값도 A4로 바꾼다.
+ * 켜기 전에 Swift Renderer.requireMvpPage를 풀어야 한다. 지금은 JS만 켜면 결제 뒤 렌더가 실패한다.
+ */
+export const OTHER_PRESETS_ENABLED = false;
+
 /** 명조 글꼴 (고운바탕 번들은 Gilbert 결정 전까지 넣지 않는다) */
 export const SERIF_ENABLED = false;

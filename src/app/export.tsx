@@ -6,16 +6,19 @@ import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core';
 import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
 import { failedMonthParam, koreanError } from '@/src/lib/errors';
+import { OTHER_PRESETS_ENABLED } from '@/src/lib/flags';
 import { isPaid, purchaseExport } from '@/src/lib/purchase';
-import { PAGE_COUNT, renderPayload } from '@/src/lib/render';
+import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { useProject } from '@/src/store/project';
 
-const PRESETS: { id: PageSpec['preset']; label: string }[] = [
+const ALL_PRESETS: { id: PageSpec['preset']; label: string }[] = [
   { id: 'wall-a4', label: '벽걸이 A4' },
   { id: 'wall-a3', label: '벽걸이 A3' },
   { id: 'desk', label: '탁상형' },
 ];
+/** A3, 탁상형은 플래그가 꺼져 있으면 칩을 숨긴다 (templates.md 13절 15항) */
+const PRESETS = ALL_PRESETS.filter((p) => OTHER_PRESETS_ENABLED || p.id === 'wall-a4');
 
 type Step =
   | { kind: 'idle' }
@@ -71,6 +74,11 @@ export default function ExportScreen() {
   }
 
   async function make() {
+    // 결제 전에 막는다. 결제 뒤 렌더가 실패하면 재시도도 같은 실패다(QA-012)
+    if (!isMvpPage(page)) {
+      Alert.alert('이 판형은 아직 만들 수 없어요', 'A4 벽걸이로 바꾼 뒤 다시 시도해 주세요. 결제는 하지 않았어요.');
+      return;
+    }
     if (!isPaid(project.id)) {
       const r = await purchaseExport(project.id);
       if (r === 'cancelled') return;
@@ -137,7 +145,7 @@ export default function ExportScreen() {
       <Text style={styles.spec}>
         {page.widthMm}×{page.heightMm}mm · 재단 여백 사방 {page.bleedMm}mm · 300dpi RGB PDF · {PAGE_COUNT}쪽
       </Text>
-      {page.preset !== 'wall-a4' ? <Note>A4 벽걸이 외 판형은 아직 실인쇄 검증 전이에요.</Note> : null}
+      {!isMvpPage(page) ? <Note tone="error">이 판형은 아직 만들 수 없어요. A4 벽걸이를 골라 주세요.</Note> : null}
 
       <Label>인쇄 전 확인</Label>
       <View style={styles.check}>
@@ -184,7 +192,7 @@ export default function ExportScreen() {
       <Button
         label={step.kind === 'failed-originals' ? '다시 시도' : isPaid(project.id) ? 'PDF 다시 만들기' : 'PDF 만들기'}
         onPress={make}
-        disabled={busy || empty.length > 0}
+        disabled={busy || empty.length > 0 || !isMvpPage(page)}
       />
       <Button label="인쇄소에 보낼 사양서 복사" kind="secondary" onPress={() => Share.share({ message: specText() })} />
     </Screen>

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { MonthPick, PageSpec, Pick, PrintCheck, ScanSummary, SubjectMode } from '@/modules/calendar-core';
-import { newProject, PAGE_PRESETS } from '@/src/lib/defaults';
+import { newProject, PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { saveProject } from '@/src/lib/storage';
 import type { CalendarEvent, CalendarProject, FontId, MonthSlot, TemplateId } from '@/src/types/project';
 
@@ -85,7 +85,8 @@ export const useProject = create<ProjectState>((set) => ({
     })),
   setCover: (patch) => set((s) => ({ project: touch({ ...s.project, cover: { ...s.project.cover, ...patch } }) })),
   setDesign: (patch) => set((s) => ({ project: touch({ ...s.project, ...patch }) })),
-  setPreset: (preset) => set((s) => ({ prints: {}, project: touch({ ...s.project, page: PAGE_PRESETS[preset] }) })),
+  setPreset: (preset) =>
+    set((s) => ({ prints: {}, project: touch({ ...s.project, page: PAGE_PRESETS[usablePreset(preset)] }) })),
   addEvent: (e) =>
     set((s) => ({
       project: touch({

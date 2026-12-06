@@ -24,18 +24,34 @@ export function effectiveFont(f: FontId): FontId {
   return f === 'serif' && !SERIF_ENABLED ? 'sans' : f;
 }
 
+/** 미니멀 월 사진 칸 (재단선 기준 x 15, y 15, 180 x 135). Swift MonthSpec.minimal과 같다 */
+export const MINIMAL_MONTH_FRAME_MM = { w: 180, h: 135 } as const;
+
+/** 미니멀 표지 사진 칸 (재단선 기준 x 15, y 15, 180 x 240, 3:4). Swift Layout.photoFrame(cover:)과 같다 */
+export const MINIMAL_COVER_FRAME_MM = { w: 180, h: 240 } as const;
+
 /**
- * 템플릿마다 사진이 차지하는 칸(mm, 재단선 기준).
- * Swift Layout.photoFrameMm와 같은 규칙이어야 크롭 비율·해상도 검사가 인쇄물과 맞는다.
+ * 템플릿과 페이지(표지/월)마다 사진이 차지하는 칸(mm, 재단선 기준). 크롭 화면과 해상도 검사가 모두 이 값을 쓴다.
+ * 표지·월 값은 Swift Layout.photoFrame과 같아야 한다. 풀블리드는 재단 전면(표지와 월 같음).
  */
 export function photoFrameMm(page: PageSpec, template: TemplateId, cover = false): { w: number; h: number } {
-  if (cover || template === 'fullbleed') return { w: page.widthMm, h: page.heightMm };
-  if (template === 'polaroid') {
+  const t = effectiveTemplate(template);
+  if (t === 'fullbleed') return { w: page.widthMm, h: page.heightMm };
+  if (t === 'polaroid') {
+    // 숨김 중인 옛 계산. POLAROID_ENABLED를 켜기 전까지는 effectiveTemplate이 여기로 보내지 않는다
     const inset = page.safeMm + 7;
     const w = page.photoWidthMm - inset * 2;
     return { w, h: (w * page.photoHeightMm) / page.photoWidthMm };
   }
-  return { w: page.photoWidthMm, h: page.photoHeightMm };
+  return cover ? { ...MINIMAL_COVER_FRAME_MM } : { ...MINIMAL_MONTH_FRAME_MM };
+}
+
+/**
+ * 인쇄할 수 있는 판형인지. Swift Renderer.requireMvpPage와 같은 조건이다.
+ * 결제 전에 이 값으로 막아야 결제 뒤 렌더 실패가 남지 않는다(QA-012).
+ */
+export function isMvpPage(page: PageSpec): boolean {
+  return page.preset === 'wall-a4' && page.widthMm === 210 && page.heightMm === 297;
 }
 
 /** checkPrint에 넘길 사양: 사진 칸을 템플릿 기준으로 바꾼다 */

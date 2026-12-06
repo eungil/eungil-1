@@ -1,7 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Pick } from '@/modules/calendar-core';
-import { PAGE_PRESETS } from '@/src/lib/defaults';
+import { PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
 import type { CalendarProject } from '@/src/types/project';
 
@@ -56,11 +56,14 @@ export function clearSession() {
   if (session.exists) session.delete();
 }
 
-/** 예전 버전에서 저장한 JSON에 없는 필드를 채운다. 사진 칸 치수(180x135)가 바뀐 판형 값도 다시 맞춘다 */
+/**
+ * 예전 버전에서 저장한 JSON에 없는 필드를 채운다. 사진 칸 치수가 바뀐 판형 값도 다시 맞춘다.
+ * A3, 탁상형 값은 출시 범위 밖이라 A4 벽걸이로 바꾼다(QA-012). 이 단계에서 막아 두면 결제 뒤 렌더가 실패하지 않는다.
+ */
 function migrate(p: CalendarProject): CalendarProject {
   return {
     ...p,
-    page: PAGE_PRESETS[p.page.preset],
+    page: PAGE_PRESETS[usablePreset(p.page?.preset)],
     template: effectiveTemplate(p.template),
     font: effectiveFont(p.font ?? 'sans'),
     events: p.events ?? [],

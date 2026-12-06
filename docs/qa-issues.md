@@ -14,7 +14,7 @@
 |---|---|---|
 | P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
 | P1 | 4 | QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일, QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음) |
-| P2 | 5 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인) |
+| P2 | 8 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정 |
 | P3 | 1 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침) |
 
 자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
@@ -121,6 +121,24 @@
 - 상태: 수정, 커밋 c422f23 (2026-12-06). `render.ts` `photoFrameMm`이 미니멀 표지 180x240을 돌려준다. 2026-12-06 재검사로 Swift 좌표(`Layout.photoFrame`, `effectiveDpi`)와 대조 통과. 기기 확인은 열림: S-18 (크롭 칸 모양과 인쇄 결과 비교)
 
 ## P2
+
+### QA-017. 오프라인이면 pro.json 캐시가 Pro를 계속 유지한다 (reviewer, 2026-12-06)
+- 등급: P2 (수용 가능한 절충, 출시 뒤 확인)
+- 위치: `src/store/pro.ts` `hydrate`의 catch 분기, `src/lib/purchase.ts` 캐시
+- 내용: StoreKit 조회가 실패하면 캐시 pro 상태를 그대로 둔다. 환불된 사용자나 백업으로 옮겨 온 pro.json이 오프라인에서는 계속 Pro다. 온라인이 되면 StoreKit 판정으로 바로잡힌다. 손해는 PDF 한 번 분량으로 작다
+- 상태: 열림. 정책 결정 필요 (캐시 유효 기간을 둘지)
+
+### QA-018. 구매 결과 리스너가 안 오면 구매 버튼이 앱 재시작 전까지 막힌다 (reviewer, 2026-12-06)
+- 등급: P2
+- 위치: `src/lib/purchase.ts` `buyPro`의 대기(`pendingBuy`), `src/store/pro.ts` `busy`
+- 내용: 구매 결과는 리스너로만 온다(expo-iap 6.x). 구매 시트가 비정상으로 닫히고 오류 이벤트가 없으면 `busy`가 풀리지 않는다. 실기기에서 시트를 강제로 닫는 경우를 확인한다
+- 상태: 열림. 기기 확인 항목
+
+### QA-019. 가격 로딩 전이나 실패 시 대체 문구 "9,900원"이 고정으로 나온다 (reviewer, 2026-12-06)
+- 등급: P2 (심사 전 확인)
+- 위치: `src/lib/purchase.ts` `FALLBACK_PRICE`, `src/app/export.tsx` `priceText`
+- 내용: 스토어 가격을 못 받으면 원화 고정 문구를 쓴다. 해외 스토어 계정이나 가격 조회 실패 시 실제 결제 금액과 다를 수 있다. 심사 자료에는 현지화 가격 노출을 확인했다고 적는다
+- 상태: 열림. 심사 전 가격 노출 확인
 
 ### QA-004. 취소 반영이 늦다
 - 등급: P2
@@ -231,5 +249,5 @@
 Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으로 판정할 수 없는 항목이다.
 - QA-002: 첫 EAS 빌드에서 확인
 - QA-003: 백업 복원 기기에서 확인
-- QA-001: RevenueCat 실연결 뒤 확인
+- QA-001: StoreKit 로컬 파일(`storekit/Hanhae.storekit`) 구매, 복원, 재시작 확인 (RevenueCat 아님)
 - 시나리오 N-01 ~ N-09 전부: `docs/qa/scenarios.md` 10절 참고

@@ -6,6 +6,7 @@ import {
   getAvailablePurchases,
   initConnection,
   type Purchase,
+  purchaseErrorListener,
   purchaseUpdatedListener,
   requestPurchase,
   restorePurchases as restoreNative,
@@ -23,14 +24,57 @@ export const FALLBACK_PRICE = '9,900원';
 export type BuyResult = 'paid' | 'pending' | 'cancelled' | 'failed';
 
 let connection: Promise<unknown> | null = null;
+let listening = false;
+/** 진행 중인 구매의 결과를 기다리는 쪽. 리스너가 결과를 보내면 한 번 풀고 비운다 */
+let pendingBuy: ((r: BuyResult) => void) | null = null;
+/** 앱이 떠 있는 동안 Pro가 새로 확인되면 부르는 콜백 (hydrate가 등록) */
+let onProChange: (() => void) | null = null;
 
-/** StoreKit 연결은 한 번만 연다. 실패하면 다음 호출 때 다시 연다 */
+function settleBuy(r: BuyResult) {
+  const f = pendingBuy;
+  pendingBuy = null;
+  f?.(r);
+}
+
+/**
+ * 구매 결과는 requestPurchase 반환값이 아니라 리스너로 온다(expo-iap 6.x: 반환은 dispatch 확인일 뿐).
+ * 리스너는 연결 뒤 한 번만 단다. 거래는 여기서 finish 해서 iOS가 매 실행마다 재전송하지 않게 한다.
+ */
+function ensureListeners() {
+  if (listening) return;
+  listening = true;
+  purchaseUpdatedListener((p) => {
+    if (p.productId !== PRO_LIFETIME_ID) return;
+    if (p.purchaseState === 'pending') {
+      settleBuy('pending');
+      return;
+    }
+    if (!isProPurchase(p)) return;
+    finishTransaction({ purchase: p, isConsumable: false })
+      .catch(() => {})
+      .finally(() => {
+        writeProCache(true).catch(() => {});
+        onProChange?.();
+        settleBuy('paid');
+      });
+  });
+  purchaseErrorListener((e) => {
+    settleBuy(e.code === ErrorCode.UserCancelled ? 'cancelled' : 'failed');
+  });
+}
+
+/** StoreKit 연결은 한 번만 열고, 열리면 구매 리스너를 단다. 실패하면 다음 호출 때 다시 연다 */
 function connect(): Promise<unknown> {
   if (!connection) {
-    connection = initConnection().catch((e: unknown) => {
-      connection = null;
-      throw e;
-    });
+    connection = initConnection()
+      .then((v) => {
+        ensureListeners();
+        return v;
+      })
+      .catch((e: unknown) => {
+        connection = null;
+        throw e;
+      });
   }
   return connection;
 }
@@ -59,24 +103,14 @@ export async function fetchProEntitlement(): Promise<boolean> {
 /** 구매 시트를 띄우고 결과를 돌려준다. 영수증은 서버로 보내지 않는다(서버 없음 원칙) */
 export async function buyPro(): Promise<BuyResult> {
   await connect();
-  try {
-    const result = await requestPurchase({
-      request: { apple: { sku: PRO_LIFETIME_ID } },
-      type: 'in-app',
+  return new Promise<BuyResult>((resolve, reject) => {
+    pendingBuy = resolve;
+    requestPurchase({ request: { apple: { sku: PRO_LIFETIME_ID } }, type: 'in-app' }).catch((e: unknown) => {
+      pendingBuy = null;
+      if ((e as { code?: string })?.code === ErrorCode.UserCancelled) resolve('cancelled');
+      else reject(e);
     });
-    const list = Array.isArray(result) ? result : result ? [result] : [];
-    const mine = list.find((p) => p.productId === PRO_LIFETIME_ID);
-    if (mine && mine.purchaseState === 'pending') return 'pending';
-    if (mine && isProPurchase(mine)) {
-      await finishTransaction({ purchase: mine, isConsumable: false });
-      return 'paid';
-    }
-    // 결과에 거래가 없으면 거래 내역을 한 번 더 확인한다
-    return (await fetchProEntitlement()) ? 'paid' : 'failed';
-  } catch (e) {
-    if ((e as { code?: string })?.code === ErrorCode.UserCancelled) return 'cancelled';
-    throw e;
-  }
+  });
 }
 
 /** '구매 복원'. Apple 계정의 구매 내역을 기기로 가져온 뒤 판정한다 */
@@ -91,16 +125,11 @@ export async function restorePro(): Promise<boolean> {
  * 반환값은 구독 해제 함수다.
  */
 export function listenPurchaseUpdates(onPro: () => void): () => void {
-  const sub = purchaseUpdatedListener((p) => {
-    if (!isProPurchase(p)) return;
-    finishTransaction({ purchase: p, isConsumable: false })
-      .catch(() => {})
-      .finally(() => {
-        writeProCache(true).catch(() => {});
-        onPro();
-      });
-  });
-  return () => sub.remove();
+  onProChange = onPro;
+  connect().catch(() => {});
+  return () => {
+    onProChange = null;
+  };
 }
 
 // MARK: 캐시 (빠른 첫 화면용. 정본은 항상 StoreKit 판정이다)

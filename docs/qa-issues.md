@@ -14,7 +14,7 @@
 |---|---|---|
 | P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
 | P1 | 5 | QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일, QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기) |
-| P2 | 8 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정 |
+| P2 | 12 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
 | P3 | 1 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침) |
 
 자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
@@ -31,6 +31,7 @@
 - QA-012 코드 추적: 칩(`export.tsx` PRESETS, `OTHER_PRESETS_ENABLED`=false면 A4만), `setPreset`(`usablePreset`), 저장본 `migrate`(`storage.ts`, `load` 경로가 이것 하나뿐), `newProject`(A4), `make()` 가드(`isMvpPage`, 결제보다 먼저), 버튼 `disabled`(`!isMvpPage`) 전부 A4만 통과. Swift `requireMvpPage`는 그대로 유지. 판정 통과
 - QA-013 대조: 미니멀 표지 JS `MINIMAL_COVER_FRAME_MM` 180x240 = Swift `photoFrame(cover:)` mmRect(15,15,180,240). 미니멀 월 180x135 = `MonthSpec.minimal`. 풀블리드 전면 = `trimRect`. dpi 식은 JS `checkPrint`와 Swift `effectiveDpi`가 같은 식(칸 pt/72 인치, 크롭 픽셀 기준 최소값)이고, 기준선(250/150)도 같다. 판정 통과
 - 회귀: PAGE_COUNT 14 (JS)와 pageCount 14, backCoverIndex 13 (Swift) 일치. 폴라로이드는 `POLAROID_ENABLED`=false로 `TEMPLATES`(design.tsx)에서 빠지고 `effectiveTemplate`과 Swift `template`이 미니멀로 보냄. 공휴일 `holidays.ts`는 4388030 뒤 바뀐 적 없음. 판정 통과
+- 결제 흐름 추적 (QA-020 수정 ab94f13, 5f32cec 기록 범위): `npx tsc --noEmit` 통과, `npx eslint .` 통과, `npx expo-doctor` 20/20 통과. B-12 통과: `buy()`는 `paid`일 때 status를 먼저 `pro`로 바꾸고, `saveCache`가 쓰기 실패를 삼켜 `make()`가 `makePdf()`로 이어진다. 복원(`restore()`)도 같은 헬퍼를 써서 캐시 실패로 "구매 내역을 가져오지 못했어요"가 뜨지 않는다. 무료에서 Pro가 되는 경로는 없다. `status: 'pro'`는 StoreKit 판정(`fetchProEntitlement`, 구매 리스너 `isProPurchase`, `restorePro`)과 캐시 읽기(`readProCache`, 캐시는 StoreKit 확인 뒤에만 씀)에서만 온다. 오프라인에서 옛 캐시가 Pro를 유지하는 것은 QA-017 그대로. B-01~B-11 회귀 없음 (`buy` 취소, 대기, 실패 분기와 `make()` 판형 가드, `restore` 실패 분기는 바뀌지 않음). 판정 통과. B-12 기기 확인(저장 공간 가득 찬 기기)은 남음
 
 ## P0
 

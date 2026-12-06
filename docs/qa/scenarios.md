@@ -171,3 +171,29 @@
 ### 10절 판정 요약
 - 자동으로 확인된 것 (2026-12-05): typecheck, eslint, expo-doctor 통과. 이 항목들의 런타임 동작은 아직 확인되지 않았다
 - 기기 판정: 전부 보류. Gilbert가 `docs/qa/device-test.md` 6절 아래 "시나리오 판정" 목록에 적는다
+
+## 11. 이번 변경(4388030, 09768f0, 698630a, 29d3dca)으로 생긴 시나리오
+
+작성 2026-12-06 (hanhae-qa). "코드 추적"은 코드 경로를 따라가 본 결과다. 기기 판정이 아니다. 기기 판정은 `docs/qa/device-test.md` 10절에서 한다.
+
+| ID | 시나리오 | 기대 결과 | 코드 추적 (2026-12-06) | 판정 |
+|---|---|---|---|---|
+| M-01 | 내보내기 문구와 사진 체크 | 사양 텍스트 "표지 1 + 월 12 + 뒷표지 1 = 14쪽". 사진 체크 "13장 모두 사진이 있어요". 사진 없는 달이 있으면 "사진이 없는 페이지: 3월"과 생성 버튼 비활성 | export.tsx `specText`, `PAGE_COUNT - 1`, `empty` 계산이 표지와 12개월만 본다. 뒷표지는 체크 대상이 아님 | 코드 통과, 기기 보류 |
+| M-02 | 폴라로이드 숨김 | 디자인 화면 템플릿 2종(미니멀, 꽉 찬 사진). 옛 저장본(template polaroid)을 열면 미니멀로 보인다 | `TEMPLATES` 필터, `migrate`의 `effectiveTemplate` 경유. 렌더 요청도 미니멀로 바뀜 | 코드 통과, 기기 보류 |
+| M-03 | 명조 숨김 | 글꼴 칩 "고딕" 하나. 옛 저장본(font serif)은 고딕으로 열리고 PDF도 고딕 | design.tsx `SERIF_ENABLED` 조건, `migrate`의 `effectiveFont`, `renderPayload` | 코드 통과, 기기 보류 |
+| M-04 | 미니멀 월 사진 칸 180x135 | 월 사진 칸 4:3, 재단 기준 x 15, y 15. 크롭 비율과 인쇄 칸이 같다 | JS `photoFrameMm` = 180x135, `defaults.ts` 180x135, Swift `MonthSpec.minimal` 180x135 (x 15, y 15). 세 값 일치 | 코드 통과, 기기 보류 |
+| M-05 | 미니멀 표지 칸 180x240 | 표지 사진 칸 3:4 | Swift는 180x240. JS `photoFrameMm(cover)`는 210x297을 돌려줌. 불일치 | **실패 (QA-013, P1)** |
+| M-06 | 2027년 5월 공휴일 라벨 | 5/1(토) 노동절, 5/3(월) 대체공휴일, 5/5 어린이날, 5/13 부처님오신날. 빨간색 라벨 | `holidays.ts` 2027 항목 일치. 라벨은 `drawCalendar`가 공휴일 색(red)으로 그림. 칸 폭은 말줄임 | 데이터 통과, 기기와 관보 대조 보류 (QA-010) |
+| M-07 | 2026년 노동절, 제헌절 | 5/1(금) 노동절, 7/17(금) 제헌절 표시 | `holidays.ts` 2026 항목 추가 확인 | 데이터 통과, 기기 보류 |
+| M-08 | 글꼴 없을 때 안내 | 글꼴 파일이 없는 빌드에서 PDF 만들기 시 "앱에 글꼴 파일이 없어요. 앱을 다시 설치한 뒤 시도해 주세요." | `Fonts.verify`가 `FontMissingException`(reason "FONT_MISSING: ..."), `errorCode`가 `ERR_FONT_MISSING`으로 매핑, `koreanError` 문구 있음. 정상 빌드에서는 발생하지 않는다 | 코드 통과. 재현은 글꼴을 뺀 빌드가 필요 (보류) |
+| M-09 | 판형 A3, 탁상형 | 결제 전에 선택할 수 없다 (MVP는 A4 벽걸이만) | 칩이 남아 있고, Swift `requireMvpPage`가 결제 후 실패시킨다 | **실패 (QA-012, P0)** |
+| M-10 | 뒷표지 (14쪽) | 14번째 페이지는 흰 종이에 연도가 가운데. 사진, 날짜 없음. 페이지 라벨 "뒷표지" | Swift `backCoverIndex` 13, `drawBackCover`. JS `pageLabel`이 `뒷표지` 반환. 진행률 총 14 | 코드 통과, 기기 보류 |
+| M-11 | 요일과 날짜 열 정렬 | 요일, 날짜, 공휴일·기념일 라벨이 같은 열 왼쪽 끝에 맞는다 | Swift `PrintStyle.cellAlignment = .leading`, `cellRect`가 열 x를 `colW * col`로 맞춤 | 코드 통과, 기기 보류 (렌더 결과 확인 필요) |
+| M-12 | 렌더 결과와 목업 | 미니멀 A4 PDF 한 장이 `docs/design/mockups/minimal.html`과 같은 배치 | 판단 불가 (그리기 결과는 기기에서만 나옴) | 보류 |
+| M-13 | 글꼴 등록 | PDF에 Pretendard가 임베드되고, 시스템 글꼴로 바뀌지 않는다 | `app.json` expo-font 경로 4개 존재 확인 (`npx expo config`). PostScript 이름 4개가 `FontNames`와 일치 (파일 name 테이블 확인) | 설정 통과, PDF 글꼴 확인 보류 |
+| M-14 | 미리보기 뒷표지 | 미리보기 14쪽 넘김이 되고 뒷표지가 보인다 | `renderPreview(index 13)` 지원. `preview.tsx`가 PAGE_COUNT(14)로 목록을 만들고 `pageLabel`로 "뒷표지 · 14/14"를 표시 | 코드 통과, 기기 보류 |
+
+### 11절 판정 요약 (2026-12-06)
+- 자동 검사: typecheck 통과, eslint 통과, swiftc -parse 8개 파일 통과, expo-doctor 20/20 통과, expo config 글꼴 4개 경로 확인
+- 코드 추적 실패: M-05 (P1, QA-013), M-09 (P0, QA-012)
+- 나머지는 기기 확인이 필요하다. 어느 것도 PASS가 아니다

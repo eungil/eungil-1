@@ -2,7 +2,7 @@
 
 어느 Claude 계정에서 작업하든 이 파일이 상태의 정본이다. 작업 전 읽고, 끝나면 고쳐서 커밋한다.
 
-마지막 갱신: 2026-12-05 (브랜치 병합, 1차 수정, reviewer와 qa 통과 후 push)
+마지막 갱신: 2026-12-06 (디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push)
 
 ## 지금
 - master: 스캐폴드 + 에이전트 팀 + 브랜치 병합(74d7cb1, reviewer "고친 뒤 병합") + 1차 수정
@@ -10,7 +10,10 @@
   - Swift(ecb8948, c340c99): IMAGE_DECODE_FAILED, 300장 청크와 autoreleasepool, 얼굴 데이터 백업 제외와 썸네일 캐시 이동, lock, Asia/Seoul 통일, 연사 필터, 임포트 누락 보완
   - 검사: typecheck, eslint, expo-doctor 통과. **Swift는 문법(swiftc -parse)만 확인, 컴파일 미확인**
 - 이슈: `docs/qa-issues.md` (P0 0, P1 3: 결제 상태 메모리, Swift 미컴파일, 기기 복원 시 주인공)
-- 디자인: `hanhae-designer` 추가(390a938), 인쇄 템플릿 스펙과 목업 작업 중(`docs/design/`)
+- 디자인(12/6): 목업 확정안 = 7열 같은 폭, 칸 안 왼쪽 정렬(가운데는 비교 토글로만, Gilbert 최종 확인 대기), 좌우 여백 15mm, 격자 상자 고정
+- 12/6 반영: Renderer 재작성(09768f0, 14쪽, 템플릿 2종, 폴라로이드와 명조 숨김), Pretendard 번들(698630a), 공휴일 노동절과 제헌절 추가(4388030), 사진 칸 계산 통일과 비A4 결제 전 차단(29d3dca, c422f23)
+- 이번 회차 검사: reviewer 통과(P0 1건 수정), qa 1차 실패(QA-012 P0) → 수정 후 재검 통과. 기기 확인 D-10, S-18 남음
+- Gilbert 결정 대기: 템플릿 2종 확정, 명조(고운바탕 약 8MB) 넣을지, 월 메모 입력(숨김 권장, QA-011), 2027 노동절 대체 관보 확인(QA-010)
 - 이 맥에 Xcode 없음. Gilbert가 설치 검토 중(시뮬레이터 제외 권장)
 - **Gilbert 할 일**: Apple 개발자 계정, `npx eas-cli@latest init`, 결정 목록(`docs/tasks.md` 맨 아래)
 - 일정: 12/7 착수, 12/10 얼굴 묶기 판단, 12/18 제출, 12/21 출시

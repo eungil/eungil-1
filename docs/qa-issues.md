@@ -192,6 +192,12 @@
 - 선택지: (a) 문구를 빼고 메모 칸을 숨긴다, (b) 메모 칸을 두되 "준비 중" 표시, (c) 미니멀에도 메모 한 줄을 넣는다. 셋 중 무엇인지 Gilbert 결정 필요
 - 상태: 기록만. 코드 변경 없음
 
+### QA-014. 죽은 코드 두 곳 (reviewer, 2026-12-06)
+- 등급: P2 (정리만, 동작 영향 없음)
+- 위치 1: `src/lib/render.ts` `photoFrameMm`의 polaroid 분기. `effectiveTemplate`이 플래그 꺼짐일 때 polaroid를 minimal로 바꿔서 이 분기에 도달하지 않는다. 폴라로이드를 켤 때 같이 살려야 한다
+- 위치 2: `modules/calendar-core/ios/CalendarCoreModule.swift` `PageSpecRecord`의 기본값(사진 210x160). JS가 항상 `printSpecFor` 값을 넘기므로 기본값이 쓰이지 않는다. 기본값을 A4 미니멀(180x135)로 맞추면 헷갈리지 않는다
+- 상태: 기록만. 코드 변경 없음
+
 ---
 
 ## 기기 판정 보류 항목 요약

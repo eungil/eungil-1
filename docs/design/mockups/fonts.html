@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한해달력 글꼴 비교 목업 (A4 벽걸이, 2027년 5월)</title>
+<!-- 글꼴은 공개 CDN에서 불러온다. 레포에 글꼴 파일을 넣지 않는다. 인터넷이 없으면 시스템 글꼴로 보인다. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@400..900&family=Gloock&family=Gowun+Dodum&family=Outfit:wght@100..900&family=Fraunces:wght@300..800&family=Gaegu:wght@300;400;700&family=Song+Myung&family=Bodoni+Moda:wght@400..900&family=Do+Hyeon&family=Syne:wght@400..800&family=Jua&family=Unbounded:wght@200..900&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=Space+Grotesk:wght@300..700&family=Kirang+Haerang&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
+<style>
+/*
+ * 단위는 전부 mm와 pt. 페이지 레이아웃은 minimal.html과 같다.
+ * 페이지 216 x 303mm(재단 전 크기, 재단 3mm 포함). 재단 210 x 297mm, 안전 영역은 재단선 안쪽 5mm.
+ * 이 파일은 비교용이라 각 페이지를 --s 배율로 줄여 보여준다. 줄인 상태에서도 mm 값은 그대로다.
+ */
+:root{--ink:#222222;--quiet:#6E6E73;--red:#C62828;--blue:#1C66BF;--accent:#B53B0B;--line:#9A9AA0;--ph:#BFC4CA;--s:0.36}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#3f434a;color:#fff;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:16px}
+.toolbar{position:sticky;top:0;z-index:10;background:#2b2e33;color:#fff;padding:10px 14px;border-radius:8px;display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:14px;margin-bottom:14px}
+.toolbar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.toolbar .note{color:#c9ccd1;font-size:12px}
+h1{font-size:18px;margin:4px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(700px,1fr));gap:18px}
+.card{background:#fff;color:var(--ink);border-radius:10px;padding:14px 16px 16px}
+.card h2{font-size:16px;margin-bottom:4px}
+.mood{font-size:13px;color:#4d5158;margin-bottom:8px}
+dl.meta{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px;margin-bottom:10px;color:#2b2e33}
+dl.meta dt{color:#6E6E73}
+dl.meta dd{margin:0}
+.pair{display:flex;gap:14px;align-items:flex-start;justify-content:flex-start}
+.cap{font-size:11px;color:#6E6E73;margin-bottom:4px}
+/* 축소 래퍼: 크기는 mm로 잡고, 안쪽 페이지를 scale로 줄인다 */
+.scale{width:calc(216mm * var(--s));height:calc(303mm * var(--s));position:relative;flex:0 0 auto}
+.page{position:absolute;left:0;top:0;width:216mm;height:303mm;background:#fff;overflow:hidden;transform:scale(var(--s));transform-origin:0 0;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.trim{position:absolute;left:3mm;top:3mm;width:210mm;height:297mm}
+.abs{position:absolute}
+/* 오버레이: 툴바에서 켠다 */
+.ov{position:absolute;display:none;pointer-events:none;z-index:5}
+.ov-trim{left:3mm;top:3mm;width:210mm;height:297mm;border:0.25pt solid #ff2d55}
+.ov-safe{left:8mm;top:8mm;width:200mm;height:287mm;border:0.25pt dashed #00a86b}
+body.show-trim .ov-trim,body.show-safe .ov-safe{display:block}
+/* 본문 요소: 글꼴은 카드마다 CSS 변수로 바뀐다 */
+.ph{background:var(--ph);color:#5b6068;font-size:9pt;display:flex;align-items:center;justify-content:center}
+.kr{font-family:var(--kr),"Pretendard",sans-serif}
+.en{font-family:var(--en),"Pretendard",sans-serif}
+.ttl{font-size:16pt;line-height:1.2;color:var(--ink);white-space:nowrap;font-weight:var(--w-title)}
+.yr{font-size:54pt;line-height:1;color:var(--ink);font-weight:var(--w-num)}
+.head{display:flex;align-items:baseline;gap:3mm}
+.num{font-size:40pt;line-height:1;color:var(--ink);font-weight:var(--w-num)}
+.mname{font-size:11pt;color:var(--quiet);letter-spacing:.04em;font-weight:var(--w-mname)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);font-size:7pt;color:var(--quiet);align-items:center;text-align:left;font-weight:var(--w-label)}
+.wk .sun{color:var(--red)}
+.wk .sat{color:var(--blue)}
+.rule{border-top:0.25pt solid var(--line)}
+.grid-m{display:grid;grid-template-columns:repeat(7,1fr)}
+.c{padding:1.2mm 0 0;min-width:0;overflow:hidden}
+.c .d{font-size:12pt;line-height:1;color:var(--ink);font-weight:var(--w-date)}
+.c.sat .d{color:var(--blue)}
+.c.sun .d{color:var(--red)}
+.h,.e{font-size:6.5pt;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:0.6mm;max-width:23.71mm;font-weight:var(--w-label)}
+.h{color:var(--red)}
+.e{color:var(--accent)}
+.bk-yr{font-size:18pt;color:var(--quiet);text-align:center;line-height:1;font-weight:var(--w-mname)}
+.bk-memo{font-size:10pt;line-height:1.5;color:var(--ink);text-align:center;font-weight:var(--w-label)}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <strong>글꼴 비교 (2027년 5월 월 페이지 + 표지)</strong>
+  <label><input type="checkbox" onchange="document.body.classList.toggle('show-trim',this.checked)"> 재단선</label>
+  <label><input type="checkbox" onchange="document.body.classList.toggle('show-safe',this.checked)"> 안전 영역</label>
+  <label>축소 배율
+    <select onchange="document.documentElement.style.setProperty('--s',this.value)">
+      <option value="0.30">0.30</option>
+      <option value="0.36" selected>0.36</option>
+      <option value="0.45">0.45</option>
+      <option value="0.60">0.60</option>
+    </select>
+  </label>
+  <span class="note">표지 제목 "지우의 2027". 숫자와 영문은 해당 글꼴, 요일과 공휴일과 제목 한글은 한글 글꼴. 사진 자리는 회색 박스.</span>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script>
+/* 목업 데이터. 2027 공휴일은 src/lib/holidays.ts 기준(관보 대조 전, templates.md 7절) */
+const HOLIDAYS = {'2027-05-05':'어린이날','2027-05-13':'부처님오신날'};
+const EVENTS = {'2027-05-14':'생일'};
+
+/*
+ * 글꼴 조합. kr은 한글, en은 숫자와 영문. w는 역할별 굵기.
+ * 단일 굵기 글꼴은 굵기를 400으로 두어 가짜 굵게가 생기지 않게 한다.
+ * size는 2,350자(KS X 1001 완성형) + ASCII로 자른 TTF 크기. 실제 측정값이다.
+ */
+const COMBOS = [
+  {id:'P', name:'기준: Pretendard (현재 기본)', mood:'지금 쓰는 고딕. 비교 기준', kr:'Pretendard', en:'Pretendard',
+   krNote:'Pretendard (OTF, 4웨이트)', enNote:'같은 파일', lic:'SIL OFL 1.1 (assets/fonts/OFL-Pretendard.txt)', size:'KR 1웨이트 서브셋 약 357KB, 4웨이트 약 1.4MB',
+   w:{title:600,num:700,mname:500,date:500,label:500}},
+  {id:'A', name:'A. 잡지 에디토리얼', mood:'잡지 표지처럼 굵고 가는 명조 대비. 숫자가 날카롭다', kr:'Hahmlet', en:'Gloock',
+   krNote:'Hahmlet 가변(wght 400 to 900)', enNote:'Gloock (400 한 굵기)', lic:'OFL 1.1, 원문 github.com/google/fonts/tree/main/ofl/hahmlet/OFL.txt, gloock/OFL.txt', size:'KR 2.69MB + EN 44KB = 약 2.74MB',
+   w:{title:700,num:400,mname:400,date:400,label:400}},
+  {id:'B', name:'B. 북유럽 미니멀', mood:'여백 많은 둥근 고딕에 기하 산세리프 숫자. 조용하고 따뜻하다', kr:'Gowun Dodum', en:'Outfit',
+   krNote:'Gowun Dodum (400 한 굵기)', enNote:'Outfit 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/gowundodum/OFL.txt, outfit/OFL.txt', size:'KR 1.19MB + EN 49KB = 약 1.24MB',
+   w:{title:400,num:600,mname:500,date:400,label:400}},
+  {id:'C', name:'C. 따뜻한 손글씨', mood:'손으로 쓴 메모 느낌. 선물 카드처럼 정감 있다. 숫자는 부드러운 세리프', kr:'Gaegu', en:'Fraunces',
+   krNote:'Gaegu (400, 700 두 굵기)', enNote:'Fraunces 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/gaegu/OFL.txt, fraunces/OFL.txt', size:'KR Regular 3.09MB + Bold 2.92MB + EN 123KB = 약 6.1MB (Regular만 쓰면 약 3.2MB)',
+   w:{title:700,num:600,mname:500,date:500,label:400}},
+  {id:'D', name:'D. 빈티지 활판', mood:'옛 활판 인쇄물 같은 명조와 고대비 보도니. 클래식한 선물용', kr:'Song Myung', en:'Bodoni Moda',
+   krNote:'Song Myung (400 한 굵기)', enNote:'Bodoni Moda 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/songmyung/OFL.txt, bodonimoda/OFL.txt', size:'KR 1.91MB + EN 78KB = 약 1.99MB',
+   w:{title:400,num:700,mname:500,date:500,label:400}},
+  {id:'E', name:'E. 굵은 포스터', mood:'굵은 고딕 제목과 기하 숫자. 벽에 걸면 멀리서도 읽힌다', kr:'Do Hyeon', en:'Syne',
+   krNote:'Do Hyeon (400 한 굵기, 이미 굵음)', enNote:'Syne 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/dohyeon/OFL.txt, syne/OFL.txt', size:'KR 678KB + EN 53KB = 약 0.73MB',
+   w:{title:400,num:700,mname:500,date:500,label:400}},
+  {id:'F', name:'F. 둥근 감성', mood:'둥근 굵은 글자와 넓은 숫자. 아이 사진이나 반려동물 달력에 어울린다', kr:'Jua', en:'Unbounded',
+   krNote:'Jua (400 한 굵기)', enNote:'Unbounded 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/jua/OFL.txt, unbounded/OFL.txt', size:'KR 2.03MB + EN 99KB = 약 2.13MB',
+   w:{title:400,num:700,mname:500,date:400,label:400}},
+  {id:'G', name:'G. 테크 모던', mood:'정돈된 고딕과 그로테스크 숫자. 가장 깔끔하고 현대적이다', kr:'IBM Plex Sans KR', en:'Space Grotesk',
+   krNote:'IBM Plex Sans KR (Regular, Medium 사용 가정)', enNote:'Space Grotesk 가변', lic:'OFL 1.1, 원문 google/fonts/ofl/ibmplexsanskr/OFL.txt (Reserved Font Name "Plex"), spacegrotesk/OFL.txt', size:'KR Regular 741KB + Medium 806KB + EN 49KB = 약 1.6MB',
+   w:{title:600,num:600,mname:500,date:500,label:400}},
+  {id:'H', name:'H. 미술관 캡션', mood:'붓으로 쓴 제목 질감과 가는 세리프 숫자. 전시 도록 느낌', kr:'Kirang Haerang', en:'Instrument Serif',
+   krNote:'Kirang Haerang (400 한 굵기, 제목과 본문 모두에 씀)', enNote:'Instrument Serif (400 한 굵기)', lic:'OFL 1.1, 원문 google/fonts/ofl/kiranghaerang/OFL.txt, instrumentserif/OFL.txt', size:'KR 5.08MB + EN 35KB = 약 5.11MB (본문용 글꼴로는 무겁다)',
+   w:{title:400,num:400,mname:400,date:400,label:400}}
+];
+
+function calendarHTML(year, month){
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const offset = first.getUTCDay();
+  const days = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const rows = Math.ceil((offset + days) / 7);
+  const labels = ['일','월','화','수','목','금','토'];
+  let wk = labels.map((l, i) => `<div class="${i === 0 ? 'sun' : i === 6 ? 'sat' : ''}">${l}</div>`).join('');
+  let cells = '';
+  for (let i = 0; i < rows * 7; i++){
+    const d = i - offset + 1;
+    if (d < 1 || d > days){ cells += '<div class="c"></div>'; continue; }
+    const col = i % 7;
+    const key = `${year}-${String(month).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const hol = HOLIDAYS[key], evt = EVENTS[key];
+    const cls = (col === 0 || hol) ? 'sun' : (col === 6 ? 'sat' : '');
+    cells += `<div class="c ${cls}"><div class="d en">${d}</div>` +
+      (hol ? `<div class="h kr">${hol}</div>` : '') +
+      (evt ? `<div class="e kr">${evt}</div>` : '') + `</div>`;
+  }
+  return {wk, cells, rows};
+}
+
+function overlays(){ return '<div class="ov ov-trim"></div><div class="ov ov-safe"></div>'; }
+
+function coverHTML(){
+  return `<div class="page"><div class="trim">
+    <div class="abs ph" style="left:15mm;top:15mm;width:180mm;height:240mm">사진 자리 180 x 240 mm</div>
+    <div class="abs ttl kr" style="left:15mm;top:259mm">지우의 2027</div>
+    <div class="abs yr en" style="left:15mm;top:268mm">2027</div>
+  </div>${overlays()}</div>`;
+}
+
+function monthHTML(){
+  const cal = calendarHTML(2027, 5);
+  return `<div class="page"><div class="trim">
+    <div class="abs ph" style="left:15mm;top:15mm;width:180mm;height:135mm">사진 자리 180 x 135 mm</div>
+    <div class="abs head" style="left:15mm;top:158mm;width:180mm;height:18mm"><span class="num en">5</span><span class="mname en">MAY 2027</span></div>
+    <div class="abs wk kr" style="left:15mm;top:176mm;width:180mm;height:6mm">${cal.wk}</div>
+    <div class="abs rule" style="left:15mm;top:183mm;width:180mm"></div>
+    <div class="abs grid-m" style="left:15mm;top:186mm;width:180mm;height:101mm;grid-template-rows:repeat(${cal.rows},1fr)">${cal.cells}</div>
+  </div>${overlays()}</div>`;
+}
+
+function backHTML(){
+  return `<div class="page"><div class="trim">
+    <div class="abs bk-yr en" style="left:0;top:138mm;width:210mm">2027</div>
+    <div class="abs bk-memo kr" style="left:45mm;top:152mm;width:120mm">가족 모두 건강하고 행복한 한 해</div>
+  </div>${overlays()}</div>`;
+}
+
+function cardHTML(c){
+  const style = `--kr:'${c.kr}';--en:'${c.en}';--w-title:${c.w.title};--w-num:${c.w.num};--w-mname:${c.w.mname};--w-date:${c.w.date};--w-label:${c.w.label}`;
+  return `<section class="card" style="${style}">
+    <h2>${c.name}</h2>
+    <p class="mood">${c.mood}</p>
+    <dl class="meta">
+      <dt>한글</dt><dd>${c.krNote}</dd>
+      <dt>숫자, 영문</dt><dd>${c.enNote}</dd>
+      <dt>라이선스</dt><dd>${c.lic}</dd>
+      <dt>용량</dt><dd>${c.size}</dd>
+    </dl>
+    <div class="pair">
+      <div><div class="cap">표지</div><div class="scale">${coverHTML()}</div></div>
+      <div><div class="cap">2027년 5월</div><div class="scale">${monthHTML()}</div></div>
+    </div>
+  </section>`;
+}
+
+document.getElementById('grid').innerHTML = COMBOS.map(cardHTML).join('');
+</script>
+</body>
+</html>

@@ -17,6 +17,12 @@ final class InvalidProjectException: GenericException<String> {
   override var reason: String { "Invalid project JSON: \(param)" }
 }
 
+/// 글꼴 파일이 앱에 없다. 시스템 글꼴로 조용히 바꾸지 않고 멈춘다(templates.md 13절 6항).
+/// 오류 코드는 4개로 통일하는 규칙이라 reason 앞머리에만 FONT_MISSING을 붙인다.
+final class FontMissingException: GenericException<String> {
+  override var reason: String { "FONT_MISSING: font '\(param)' is not bundled in the app" }
+}
+
 // MARK: - JS에서 넘어오는 프로젝트 (src/lib/render.ts renderPayload)
 
 struct RenderProject: Decodable {
@@ -65,18 +71,136 @@ struct RenderProject: Decodable {
     }
   }
 
-  /// 0 = 표지, 1~12 = 달
+  /// 0 = 표지, 1~12 = 달, 13 = 뒷표지(사진 없음)
   func photo(at index: Int) -> (assetId: String?, crop: [Double]) {
     if index == 0 { return (cover.assetId, cover.crop) }
+    if index > 12 { return (nil, [0, 0, 1, 1]) }
     let m = months.first { $0.month == index }
     return (m?.assetId, m?.crop ?? [0, 0, 1, 1])
   }
 }
 
+// MARK: - 설정 한곳 모음
+
+/// 기능 플래그. false면 폴라로이드 요청을 미니멀로 그린다. 폴라로이드 코드는 v1.1을 위해 남긴다(templates.md 10절).
+enum TemplateFlags {
+  static let polaroidEnabled = false
+}
+
+/// 칸 안 정렬. 요일, 날짜 숫자, 공휴일·기념일 라벨이 모두 이 값을 따른다(templates.md 2-1).
+/// 확정 전 비교용으로 .center를 쓸 수 있다. 셋을 따로 바꾸지 않는다.
+enum CellAlignment { case leading, center }
+
+enum PrintStyle {
+  static let cellAlignment: CellAlignment = .leading
+  /// 라벨 말줄임 폭 = 열 폭 - 이 값(mm). 다음 열 시작 전에 2mm를 남긴다.
+  static let labelGapBeforeNextColumnMm: Double = 2
+  static let dayPadTopMm: Double = 1.2
+  static let dayToLabelGapMm: Double = 0.4
+  static let labelLineSpacing: CGFloat = 1.25
+  static let weekdayRowHeightMm: Double = 6
+  /// 월 머리의 숫자와 영문 이름 사이 간격(mm)
+  static let monthNameGapMm: Double = 3
+
+  static var textAlignment: NSTextAlignment { cellAlignment == .center ? .center : .left }
+}
+
+/// 글꼴 이름은 여기 한 곳에만 있다. 바꾸면 PDF와 미리보기가 같이 바뀐다.
+/// 값은 글꼴 파일의 PostScript 이름(name ID 6)으로 확인했다(templates.md 3절).
+enum FontNames {
+  static let sansRegular = "Pretendard-Regular"
+  static let sansMedium = "Pretendard-Medium"
+  static let sansSemiBold = "Pretendard-SemiBold"
+  static let sansBold = "Pretendard-Bold"
+  static let serifRegular = "GowunBatang-Regular"
+  static let serifBold = "GowunBatang-Bold"
+
+  static let sans: [String] = [sansRegular, sansMedium, sansSemiBold, sansBold]
+  static let serif: [String] = [serifRegular, serifBold]
+}
+
+/// 색 (templates.md 2절). 순수 검정 금지, 본문은 #222222.
+enum Palette {
+  static let ink = UIColor(hex: 0x222222)
+  static let quiet = UIColor(hex: 0x6E6E73)
+  static let red = UIColor(hex: 0xC62828)
+  static let blue = UIColor(hex: 0x1C66BF)
+  static let accent = UIColor(hex: 0xB53B0B)
+  static let line = UIColor(hex: 0x9A9AA0)
+  static let photoMissing = UIColor(hex: 0xE9EBEE)
+  /// 폴라로이드(숨김) 전용
+  static let paper = UIColor(hex: 0xFAF7F2)
+}
+
+extension UIColor {
+  convenience init(hex: UInt32) {
+    self.init(
+      red: CGFloat((hex >> 16) & 0xFF) / 255,
+      green: CGFloat((hex >> 8) & 0xFF) / 255,
+      blue: CGFloat(hex & 0xFF) / 255,
+      alpha: 1
+    )
+  }
+}
+
 // MARK: - 레이아웃
 
+/// 월 페이지 고정 좌표 (재단선 기준 mm, A4 세로). templates.md 8, 9, 2-1, 2-2절.
+/// 격자 상자(gridTop~gridBottom)는 모든 달에서 같고, 행높이는 격자 높이 / 행 수로 정한다.
+struct MonthSpec {
+  let photoX: Double, photoY: Double, photoW: Double, photoH: Double
+  /// 흰 패널(풀블리드). nil이면 패널 없음
+  let panelX: Double?, panelY: Double?, panelW: Double?, panelH: Double?
+  let left: Double, right: Double
+  let numberBaseline: Double
+  let weekdayTop: Double
+  let ruleY: Double
+  let gridTop: Double, gridBottom: Double
+  let numberSize: CGFloat
+  let daySize: CGFloat
+
+  /// 8-A2 미니멀: 사진 180 x 135, 격자 x 15~195, y 186~287
+  static let minimal = MonthSpec(
+    photoX: 15, photoY: 15, photoW: 180, photoH: 135,
+    panelX: nil, panelY: nil, panelW: nil, panelH: nil,
+    left: 15, right: 195,
+    numberBaseline: 168, weekdayTop: 176, ruleY: 183,
+    gridTop: 186, gridBottom: 287,
+    numberSize: 40, daySize: 12
+  )
+
+  /// 9-B2 풀블리드: 사진 재단 전면, 흰 패널 x 10~200 y 170~287, 격자 x 18~192, y 203~279
+  static let fullbleed = MonthSpec(
+    photoX: 0, photoY: 0, photoW: 210, photoH: 297,
+    panelX: 10, panelY: 170, panelW: 190, panelH: 117,
+    left: 18, right: 192,
+    numberBaseline: 190, weekdayTop: 194, ruleY: 201,
+    gridTop: 203, gridBottom: 279,
+    numberSize: 36, daySize: 11
+  )
+}
+
+/// 월 격자 하나의 좌표(페이지 pt)와 글자 크기. 미니멀·풀블리드 고정값과 v1.1 폴라로이드 임시값이 같은 모양을 쓴다.
+struct MonthGrid {
+  let left: CGFloat
+  let width: CGFloat
+  let numberBaseline: CGFloat
+  let numberSize: CGFloat
+  let weekdayTop: CGFloat
+  let weekdayHeight: CGFloat
+  let weekSize: CGFloat
+  let ruleY: CGFloat
+  let top: CGFloat
+  let bottom: CGFloat
+  let daySize: CGFloat
+  let nameSize: CGFloat
+  let labelSize: CGFloat
+
+  var colW: CGFloat { width / 7 }
+}
+
 /// 화면 미리보기와 인쇄 PDF가 같은 코드로 그려진다. 단위는 pt(1mm = 72/25.4pt).
-/// 페이지 좌표는 재단 여백을 포함한 전체 크기 기준이다.
+/// 페이지 좌표는 재단 여백을 포함한 전체 크기 기준이다. 고정 좌표 함수(mmRect)는 재단선 기준 mm를 받는다.
 struct Layout {
   static let ptPerMm: CGFloat = 72 / 25.4
   static let printDpi: Double = 300
@@ -84,40 +208,42 @@ struct Layout {
   let project: RenderProject
   let page: RenderProject.Page
 
-  var template: String { project.template ?? "minimal" }
+  /// 미니멀, 풀블리드, (숨김 중) 폴라로이드 중 하나. 알 수 없는 값은 미니멀이다.
+  var template: String {
+    switch project.template ?? "minimal" {
+    case "fullbleed": return "fullbleed"
+    case "polaroid": return TemplateFlags.polaroidEnabled ? "polaroid" : "minimal"
+    default: return "minimal"
+    }
+  }
   var bleed: CGFloat { mm(page.bleedMm) }
-  var safe: CGFloat { mm(page.safeMm) }
   var trimW: CGFloat { mm(page.widthMm) }
   var trimH: CGFloat { mm(page.heightMm) }
   var pageSize: CGSize { CGSize(width: trimW + bleed * 2, height: trimH + bleed * 2) }
   var trimRect: CGRect { CGRect(x: bleed, y: bleed, width: trimW, height: trimH) }
-  var safeRect: CGRect { trimRect.insetBy(dx: safe, dy: safe) }
   var landscape: Bool { page.widthMm > page.heightMm }
 
   func mm(_ v: Double) -> CGFloat { CGFloat(v) * Self.ptPerMm }
 
-  /// 사진 칸(재단선 기준). JS photoFrameMm와 같은 규칙.
+  /// 재단선 기준 mm 좌표를 페이지 pt 좌표로
+  func px(_ x: Double) -> CGFloat { bleed + mm(x) }
+  func py(_ y: Double) -> CGFloat { bleed + mm(y) }
+  func mmRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> CGRect {
+    CGRect(x: px(x), y: py(y), width: mm(w), height: mm(h))
+  }
+
+  /// 사진 칸(페이지 pt). 미니멀 표지는 3:4, 미니멀 월은 4:3, 풀블리드는 재단 전면.
   func photoFrame(cover: Bool) -> CGRect {
-    if cover || template == "fullbleed" { return trimRect }
-    let w: CGFloat, h: CGFloat
-    if template == "polaroid" {
-      let inset = mm(page.safeMm + 7)
-      w = mm(page.photoWidthMm) - inset * 2
-      h = w * CGFloat(page.photoHeightMm / page.photoWidthMm)
-    } else {
-      w = mm(page.photoWidthMm)
-      h = mm(page.photoHeightMm)
+    switch template {
+    case "fullbleed":
+      return trimRect
+    case "polaroid":
+      return legacyPolaroidFrame(cover: cover)
+    default:
+      if cover { return mmRect(15, 15, 180, 240) }
+      let s = MonthSpec.minimal
+      return mmRect(s.photoX, s.photoY, s.photoW, s.photoH)
     }
-    if landscape {
-      // 탁상형: 왼쪽에 사진, 위아래 가운데
-      let margin = (trimH - h) / 2
-      return CGRect(x: bleed + margin, y: bleed + margin, width: w, height: h)
-    }
-    if template == "polaroid" {
-      let inset = mm(page.safeMm + 7)
-      return CGRect(x: bleed + (trimW - w) / 2, y: bleed + inset, width: w, height: h)
-    }
-    return CGRect(x: bleed, y: bleed, width: w, height: h)
   }
 
   /// 사진을 재단 여백까지 늘려 그릴 영역. 종이 가장자리에 닿는 변만 늘린다
@@ -129,6 +255,25 @@ struct Layout {
     if abs(r.minY - t.minY) < 0.5 { r.origin.y -= bleed; r.size.height += bleed }
     if abs(r.maxY - t.maxY) < 0.5 { r.size.height += bleed }
     return r
+  }
+
+  /// 월 격자 좌표. 격자 상자는 고정이고 행높이만 행 수에 따라 정해진다(2-2)
+  func grid(_ s: MonthSpec) -> MonthGrid {
+    MonthGrid(
+      left: px(s.left),
+      width: mm(s.right - s.left),
+      numberBaseline: py(s.numberBaseline),
+      numberSize: s.numberSize,
+      weekdayTop: py(s.weekdayTop),
+      weekdayHeight: mm(PrintStyle.weekdayRowHeightMm),
+      weekSize: 7,
+      ruleY: py(s.ruleY),
+      top: py(s.gridTop),
+      bottom: py(s.gridBottom),
+      daySize: s.daySize,
+      nameSize: 11,
+      labelSize: 6.5
+    )
   }
 
   /// 이 칸을 300dpi로 채우는 데 필요한 원본 긴 변 픽셀 수
@@ -154,6 +299,63 @@ struct Layout {
     guard crop.count == 4, crop[2] > 0, crop[3] > 0 else { return [0, 0, 1, 1] }
     return crop
   }
+
+  // MARK: 폴라로이드 (숨김, v1.1 재검토 전까지 옛 계산 유지)
+
+  private func legacyPolaroidFrame(cover: Bool) -> CGRect {
+    let inset = mm(page.safeMm + 7)
+    let w = mm(page.photoWidthMm) - inset * 2
+    let h = w * CGFloat(page.photoHeightMm / page.photoWidthMm)
+    if landscape {
+      let margin = (trimH - h) / 2
+      return CGRect(x: bleed + margin, y: bleed + margin, width: w, height: h)
+    }
+    return CGRect(x: bleed + (trimW - w) / 2, y: bleed + inset, width: w, height: h)
+  }
+}
+
+// MARK: - 글꼴
+
+/// 글꼴 로딩. 필요한 글꼴이 모두 있는지 먼저 확인한다. 확인 뒤에는 이름이 있다고 보고 바로 쓴다.
+struct Fonts {
+  let serif: Bool
+
+  enum SansWeight {
+    case regular, medium, semiBold, bold
+    var name: String {
+      switch self {
+      case .regular: return FontNames.sansRegular
+      case .medium: return FontNames.sansMedium
+      case .semiBold: return FontNames.sansSemiBold
+      case .bold: return FontNames.sansBold
+      }
+    }
+  }
+
+  /// 쓸 글꼴이 앱에 없으면 FontMissingException. 렌더 시작 전에 부른다.
+  static func verify(serif: Bool) throws {
+    let names = FontNames.sans + (serif ? FontNames.serif : [])
+    for n in names where UIFont(name: n, size: 10) == nil {
+      throw FontMissingException(n)
+    }
+  }
+
+  func sans(_ size: CGFloat, _ weight: SansWeight) -> UIFont { named(weight.name, size) }
+
+  /// 표지 제목. 명조 옵션이면 Gowun Batang Bold
+  func title(_ size: CGFloat) -> UIFont {
+    serif ? named(FontNames.serifBold, size) : named(FontNames.sansSemiBold, size)
+  }
+
+  /// 영문 월 이름. 명조 옵션이면 Gowun Batang Regular
+  func monthName(_ size: CGFloat) -> UIFont {
+    serif ? named(FontNames.serifRegular, size) : named(FontNames.sansMedium, size)
+  }
+
+  /// verify()를 먼저 거쳐서 여기서 nil이 나오지 않는다. 시스템 글꼴 값은 형식상의 기본값이다.
+  private func named(_ name: String, _ size: CGFloat) -> UIFont {
+    UIFont(name: name, size: size) ?? UIFont.systemFont(ofSize: size)
+  }
 }
 
 // MARK: - 그리기
@@ -168,95 +370,90 @@ struct PageDrawer {
     self.fonts = Fonts(serif: layout.project.font == "serif")
   }
 
-  static let ink = UIColor(red: 0.11, green: 0.11, blue: 0.12, alpha: 1)
-  static let quiet = UIColor(red: 0.42, green: 0.42, blue: 0.44, alpha: 1)
-  static let red = UIColor(red: 0.85, green: 0.19, blue: 0.19, alpha: 1)
-  static let blue = UIColor(red: 0.11, green: 0.40, blue: 0.75, alpha: 1)
-  static let accent = UIColor(red: 0.85, green: 0.28, blue: 0.06, alpha: 1)
-  static let paper = UIColor(red: 0.98, green: 0.97, blue: 0.95, alpha: 1)
+  private static let monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
 
-  func draw(index: Int, image: CGImage?, in ctx: CGContext) {
-    let size = layout.pageSize
+  /// 한 페이지를 그리고, 이 페이지에서 생긴 경고 문구를 돌려준다.
+  @discardableResult
+  func draw(index: Int, image: CGImage?, in ctx: CGContext) -> [String] {
     UIColor.white.setFill()
-    ctx.fill(CGRect(origin: .zero, size: size))
+    ctx.fill(CGRect(origin: .zero, size: layout.pageSize))
     if index == 0 {
       drawCover(image: image, ctx: ctx)
-      return
+      return []
+    }
+    if index >= Renderer.backCoverIndex {
+      drawBackCover(ctx: ctx)
+      return []
     }
     switch layout.template {
-    case "fullbleed": drawFullbleed(month: index, image: image, ctx: ctx)
-    case "polaroid": drawPolaroid(month: index, image: image, ctx: ctx)
-    default: drawMinimal(month: index, image: image, ctx: ctx)
+    case "fullbleed": return drawMonth(month: index, image: image, spec: .fullbleed, ctx: ctx)
+    case "polaroid": return drawPolaroid(month: index, image: image, ctx: ctx)
+    default: return drawMonth(month: index, image: image, spec: .minimal, ctx: ctx)
     }
   }
 
-  // MARK: 템플릿
+  // MARK: 표지, 뒷표지
 
   private func drawCover(image: CGImage?, ctx: CGContext) {
     let frame = layout.photoFrame(cover: true)
     drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
-    // 아래쪽을 어둡게 해 제목이 읽히게
-    let full = CGRect(origin: .zero, size: layout.pageSize)
-    let gradientRect = CGRect(x: 0, y: full.height * 0.55, width: full.width, height: full.height * 0.45)
-    if let g = CGGradient(
-      colorsSpace: CGColorSpaceCreateDeviceRGB(),
-      colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.55).cgColor] as CFArray,
-      locations: [0, 1]
-    ) {
-      ctx.saveGState()
-      ctx.clip(to: gradientRect)
-      ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: gradientRect.minY), end: CGPoint(x: 0, y: gradientRect.maxY), options: [])
-      ctx.restoreGState()
-    }
-    let safe = layout.safeRect
-    let unit = min(safe.width, safe.height)
-    let year = "\(layout.project.calendarYear)"
     let title = (layout.project.title?.isEmpty == false ? layout.project.title! : nil)
       ?? layout.project.subject?.name.flatMap { $0.isEmpty ? nil : "\($0)의 한 해" }
       ?? "한 해"
-    let yearFont = fonts.bold(unit * 0.16)
-    let titleFont = fonts.bold(unit * 0.075)
-    let yearH = yearFont.lineHeight
-    let titleH = titleFont.lineHeight * 2.2
-    text(title, in: CGRect(x: safe.minX, y: safe.maxY - yearH - titleH, width: safe.width, height: titleH),
-         font: titleFont, color: .white, lines: 2, align: .left, bottom: true)
-    text(year, in: CGRect(x: safe.minX, y: safe.maxY - yearH, width: safe.width, height: yearH),
-         font: yearFont, color: .white, align: .left)
+    let year = "\(layout.project.calendarYear)"
+
+    if layout.template == "fullbleed" {
+      // 재단 y 140에서 투명, y 230에서 검정 60%, 그 아래는 60% 유지
+      let pageH = layout.pageSize.height
+      let y140 = layout.py(140), y230 = layout.py(230)
+      if let g = CGGradient(
+        colorsSpace: CGColorSpaceCreateDeviceRGB(),
+        colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.6).cgColor] as CFArray,
+        locations: [0, 1]
+      ) {
+        ctx.saveGState()
+        ctx.clip(to: CGRect(x: 0, y: y140, width: layout.pageSize.width, height: y230 - y140))
+        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: y140), end: CGPoint(x: 0, y: y230), options: [])
+        ctx.restoreGState()
+      }
+      UIColor(white: 0, alpha: 0.6).setFill()
+      ctx.fill(CGRect(x: 0, y: y230, width: layout.pageSize.width, height: pageH - y230))
+
+      let titleFont = fonts.title(20)
+      let yearFont = fonts.sans(60, .bold)
+      // 제목은 아래 끝 재단 y 262에 맞추고, 2줄이면 위로 자란다
+      text(title, in: layout.mmRect(15, 200, 180, 62), font: titleFont, color: .white,
+           lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
+      text(year, in: layout.mmRect(15, 266, 180, 21), font: yearFont, color: .white, align: .left)
+    } else {
+      text(title, in: layout.mmRect(15, 259, 180, 8), font: fonts.title(16), color: Palette.ink, align: .left)
+      text(year, in: layout.mmRect(15, 268, 180, 19), font: fonts.sans(54, .bold), color: Palette.ink, align: .left)
+    }
   }
 
-  private func drawMinimal(month: Int, image: CGImage?, ctx: CGContext) {
+  /// 뒷표지: 흰 종이, 연도 가운데. 선택 메모는 MVP에서 넣지 않는다(templates.md 12절 5항)
+  private func drawBackCover(ctx: CGContext) {
+    let year = "\(layout.project.calendarYear)"
+    text(year, in: layout.mmRect(15, 138, 180, 8), font: fonts.sans(18, .medium), color: Palette.quiet, align: .center)
+  }
+
+  // MARK: 월 페이지
+
+  private func drawMonth(month: Int, image: CGImage?, spec: MonthSpec, ctx: CGContext) -> [String] {
     let frame = layout.photoFrame(cover: false)
     drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx)
-    let safe = layout.safeRect
-    let gap = layout.mm(6)
-    let area: CGRect
-    if layout.landscape {
-      area = CGRect(x: frame.maxX + gap, y: safe.minY, width: safe.maxX - frame.maxX - gap, height: safe.height)
-    } else {
-      area = CGRect(x: safe.minX, y: frame.maxY + gap, width: safe.width, height: safe.maxY - frame.maxY - gap)
+    if let px = spec.panelX, let py = spec.panelY, let pw = spec.panelW, let ph = spec.panelH {
+      // 불투명 흰 패널(직사각형). 투명도를 쓰지 않아 PDF 평탄화 위험을 없앤다
+      UIColor.white.setFill()
+      ctx.fill(layout.mmRect(px, py, pw, ph))
     }
-    drawCalendar(month: month, in: area, ctx: ctx)
+    return drawCalendar(month: month, grid: layout.grid(spec), ctx: ctx)
   }
 
-  private func drawFullbleed(month: Int, image: CGImage?, ctx: CGContext) {
-    let frame = layout.photoFrame(cover: false)
-    drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx)
-    let safe = layout.safeRect
-    let panel: CGRect
-    if layout.landscape {
-      panel = CGRect(x: safe.midX + layout.mm(4), y: safe.minY, width: safe.width / 2 - layout.mm(4), height: safe.height)
-    } else {
-      let h = safe.height * 0.42
-      panel = CGRect(x: safe.minX, y: safe.maxY - h, width: safe.width, height: h)
-    }
-    let path = UIBezierPath(roundedRect: panel, cornerRadius: layout.mm(3))
-    UIColor(white: 1, alpha: 0.9).setFill()
-    path.fill()
-    drawCalendar(month: month, in: panel.insetBy(dx: layout.mm(4), dy: layout.mm(4)), ctx: ctx)
-  }
+  // MARK: 폴라로이드 (숨김, 기능 플래그 꺼짐)
 
-  private func drawPolaroid(month: Int, image: CGImage?, ctx: CGContext) {
-    Self.paper.setFill()
+  private func drawPolaroid(month: Int, image: CGImage?, ctx: CGContext) -> [String] {
+    Palette.paper.setFill()
     ctx.fill(CGRect(origin: .zero, size: layout.pageSize))
     let frame = layout.photoFrame(cover: false)
     let border = layout.mm(4)
@@ -271,9 +468,9 @@ struct PageDrawer {
     drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx, extendToBleed: false)
     if !memo.isEmpty {
       text(memo, in: CGRect(x: frame.minX, y: frame.maxY + layout.mm(2), width: frame.width, height: memoH - layout.mm(3)),
-           font: fonts.memo(layout.mm(5)), color: Self.quiet, align: .center)
+           font: fonts.sans(layout.mm(5), .regular), color: Palette.quiet, align: .center)
     }
-    let safe = layout.safeRect
+    let safe = layout.mmRect(5, 5, 200, 287)
     let gap = layout.mm(7)
     let area: CGRect
     if layout.landscape {
@@ -281,7 +478,30 @@ struct PageDrawer {
     } else {
       area = CGRect(x: safe.minX, y: card.maxY + gap, width: safe.width, height: safe.maxY - card.maxY - gap)
     }
-    drawCalendar(month: month, in: area, ctx: ctx)
+    return drawCalendar(month: month, grid: legacyPolaroidGrid(area), ctx: ctx)
+  }
+
+  /// 폴라로이드 임시 격자(옛 비례 계산). v1.1에서 다시 정한다.
+  private func legacyPolaroidGrid(_ area: CGRect) -> MonthGrid {
+    let unit = min(area.width / 7, area.height / 8)
+    let headerH = unit * 1.5
+    let weekY = area.minY + headerH + unit * 0.25
+    let weekH = unit * 0.5
+    return MonthGrid(
+      left: area.minX,
+      width: area.width,
+      numberBaseline: area.minY + headerH * 0.85,
+      numberSize: headerH * 0.85,
+      weekdayTop: weekY,
+      weekdayHeight: weekH,
+      weekSize: unit * 0.28,
+      ruleY: weekY + weekH,
+      top: weekY + weekH + unit * 0.15,
+      bottom: area.maxY,
+      daySize: unit * 0.36,
+      nameSize: unit * 0.32,
+      labelSize: unit * 0.2
+    )
   }
 
   // MARK: 사진
@@ -290,7 +510,7 @@ struct PageDrawer {
   private func drawPhoto(_ image: CGImage?, crop: [Double], frame: CGRect, ctx: CGContext, extendToBleed: Bool = true) {
     let target = extendToBleed ? layout.photoBleedRect(frame) : frame
     guard let image else {
-      UIColor(white: 0.93, alpha: 1).setFill()
+      Palette.photoMissing.setFill()
       ctx.fill(target)
       return
     }
@@ -339,79 +559,112 @@ struct PageDrawer {
 
   // MARK: 달력
 
-  private static let monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
-
-  private func drawCalendar(month: Int, in area: CGRect, ctx: CGContext) {
-    guard area.width > 20, area.height > 20 else { return }
+  /// 격자 하나를 그린다. 머리(월 숫자, 영문 이름), 요일 줄과 선, 날짜 칸.
+  /// 칸 안 요소는 모두 PrintStyle.cellAlignment 하나를 따른다.
+  private func drawCalendar(month: Int, grid g: MonthGrid, ctx: CGContext) -> [String] {
+    var warnings: [String] = []
     let year = layout.project.calendarYear
     let mondayFirst = layout.project.weekStart == "mon"
-    let unit = min(area.width / 7, area.height / 8)
+    let colW = g.colW
+    // 라벨 말줄임 폭: 열 폭 - 2mm (다음 열 시작 전 남김)
+    let labelCap = colW - layout.mm(PrintStyle.labelGapBeforeNextColumnMm)
 
-    // 머리: 큰 월 숫자 + 영문 이름·연도
-    let headerH = unit * 1.5
-    let numFont = fonts.bold(headerH * 0.85)
-    let num = "\(month)" as NSString
-    let numW = num.size(withAttributes: [.font: numFont]).width
-    text("\(month)", in: CGRect(x: area.minX, y: area.minY, width: numW + 2, height: headerH), font: numFont, color: PageDrawer.ink)
-    text("\(Self.monthNames[month - 1])  \(year)",
-         in: CGRect(x: area.minX + numW + unit * 0.3, y: area.minY + headerH - unit * 0.65, width: area.width - numW, height: unit * 0.6),
-         font: fonts.regular(unit * 0.32), color: PageDrawer.quiet)
+    // 머리: 큰 월 숫자와 영문 이름. 두 글자의 기준선을 같게 맞춘다.
+    let numFont = fonts.sans(g.numberSize, .bold)
+    let nameFont = fonts.monthName(g.nameSize)
+    let numW = ("\(month)" as NSString).size(withAttributes: [.font: numFont]).width
+    text("\(month)", in: CGRect(x: g.left, y: g.numberBaseline - numFont.ascender, width: numW + 2, height: numFont.lineHeight),
+         font: numFont, color: Palette.ink)
+    let nameX = g.left + numW + layout.mm(PrintStyle.monthNameGapMm)
+    text("\(Self.monthNames[month - 1]) \(year)",
+         in: CGRect(x: nameX, y: g.numberBaseline - nameFont.ascender, width: g.width - (nameX - g.left), height: nameFont.lineHeight),
+         font: nameFont, color: Palette.quiet)
 
-    // 요일
+    // 요일 줄
     let labels = mondayFirst ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"]
-    let colW = area.width / 7
-    let weekY = area.minY + headerH + unit * 0.25
-    let weekH = unit * 0.5
+    let weekFont = fonts.sans(g.weekSize, .medium)
     for (i, l) in labels.enumerated() {
-      let color = l == "일" ? PageDrawer.red : l == "토" ? PageDrawer.blue : PageDrawer.quiet
-      text(l, in: CGRect(x: area.minX + colW * CGFloat(i), y: weekY, width: colW, height: weekH),
-           font: fonts.regular(unit * 0.28), color: color, align: .center)
+      let color = l == "일" ? Palette.red : l == "토" ? Palette.blue : Palette.quiet
+      text(l, in: cellRect(g, col: i, y: g.weekdayTop, height: g.weekdayHeight), font: weekFont, color: color, align: PrintStyle.textAlignment)
     }
-    ctx.setStrokeColor(UIColor(white: 0.85, alpha: 1).cgColor)
-    ctx.setLineWidth(0.5)
-    ctx.move(to: CGPoint(x: area.minX, y: weekY + weekH))
-    ctx.addLine(to: CGPoint(x: area.maxX, y: weekY + weekH))
+    // 요일 구분선: 격자 L부터 R까지, 0.25pt
+    ctx.setStrokeColor(Palette.line.cgColor)
+    ctx.setLineWidth(0.25)
+    ctx.move(to: CGPoint(x: g.left, y: g.ruleY))
+    ctx.addLine(to: CGPoint(x: g.left + g.width, y: g.ruleY))
     ctx.strokePath()
 
-    // 날짜
+    // 날짜. 행 수는 월마다 4~6, 행높이 = 격자 높이 / 행 수
     let cal = CalendarRules.calendar // Asia/Seoul, Ranker와 같은 기준
     guard let first = cal.date(from: DateComponents(year: year, month: month, day: 1)),
-          let days = cal.range(of: .day, in: .month, for: first)?.count else { return }
+          let days = cal.range(of: .day, in: .month, for: first)?.count else { return warnings }
     let weekday = cal.component(.weekday, from: first) // 1 = 일요일
     let offset = mondayFirst ? (weekday + 5) % 7 : weekday - 1
     let rows = Int(ceil(Double(offset + days) / 7))
-    let gridY = weekY + weekH + unit * 0.15
-    let rowH = (area.maxY - gridY) / CGFloat(rows)
+    let rowH = (g.bottom - g.top) / CGFloat(rows)
 
     let holidays = Dictionary((layout.project.holidays ?? []).map { ($0.date, $0.label) }, uniquingKeysWith: { a, _ in a })
     let events = Dictionary(grouping: layout.project.events ?? [], by: { $0.date }).mapValues { $0.map(\.label).joined(separator: ", ") }
-    let dayFont = fonts.medium(min(rowH * 0.36, unit * 0.42))
-    let smallFont = fonts.regular(min(rowH * 0.17, unit * 0.2))
+    let dayFont = fonts.sans(g.daySize, .medium)
+    let labelFont = fonts.sans(g.labelSize, .regular)
+    let labelStep = max(labelFont.lineHeight, g.labelSize * PrintStyle.labelLineSpacing)
+    let padTop = layout.mm(PrintStyle.dayPadTopMm)
+    let gap = layout.mm(PrintStyle.dayToLabelGapMm)
+    var truncated = 0
+    var dropped = 0
 
     for d in 1...days {
       let idx = offset + d - 1
       let col = idx % 7, row = idx / 7
-      let cell = CGRect(x: area.minX + colW * CGFloat(col), y: gridY + rowH * CGFloat(row), width: colW, height: rowH)
+      let cellY = g.top + rowH * CGFloat(row)
+      let cellBottom = cellY + rowH
       let key = String(format: "%04d-%02d-%02d", year, month, d)
       let isSunday = mondayFirst ? col == 6 : col == 0
       let isSaturday = mondayFirst ? col == 5 : col == 6
       let holiday = holidays[key]
-      let color = (isSunday || holiday != nil) ? PageDrawer.red : isSaturday ? PageDrawer.blue : PageDrawer.ink
-      let pad = colW * 0.08
-      text("\(d)", in: CGRect(x: cell.minX + pad, y: cell.minY + pad * 0.5, width: cell.width - pad * 2, height: dayFont.lineHeight),
-           font: dayFont, color: color, align: .left)
-      var labelY = cell.minY + pad * 0.5 + dayFont.lineHeight
-      // 칸을 넘는 이름은 말줄임
-      if let h = holiday {
-        text(h, in: CGRect(x: cell.minX + pad, y: labelY, width: cell.width - pad * 2, height: smallFont.lineHeight),
-             font: smallFont, color: PageDrawer.red, align: .left)
-        labelY += smallFont.lineHeight
+      let color = (isSunday || holiday != nil) ? Palette.red : isSaturday ? Palette.blue : Palette.ink
+
+      text("\(d)", in: cellRect(g, col: col, y: cellY + padTop, height: dayFont.lineHeight),
+           font: dayFont, color: color, align: PrintStyle.textAlignment)
+
+      var labelY = cellY + padTop + dayFont.lineHeight + gap
+      // 라벨 한 줄을 그린다. 말줄임이 일어났으면 true
+      func drawLabel(_ s: String, color: UIColor) -> Bool {
+        let w = (s as NSString).size(withAttributes: [.font: labelFont]).width
+        text(s, in: cellRect(g, col: col, y: labelY, height: labelStep, labelWidth: labelCap),
+             font: labelFont, color: color, align: PrintStyle.textAlignment)
+        return w > labelCap
       }
-      if let e = events[key], labelY + smallFont.lineHeight <= cell.maxY {
-        text(e, in: CGRect(x: cell.minX + pad, y: labelY, width: cell.width - pad * 2, height: smallFont.lineHeight),
-             font: smallFont, color: PageDrawer.accent, align: .left)
+      // 공휴일이 첫 줄, 기념일이 둘째 줄. 칸에 자리가 없으면 뺀다
+      if let h = holiday {
+        if labelY + labelStep <= cellBottom {
+          if drawLabel(h, color: Palette.red) { truncated += 1 }
+          labelY += labelStep
+        } else {
+          dropped += 1
+        }
+      }
+      if let e = events[key] {
+        if labelY + labelStep <= cellBottom {
+          if drawLabel(e, color: Palette.accent) { truncated += 1 }
+        } else {
+          dropped += 1
+        }
       }
     }
+
+    if truncated > 0 { warnings.append("\(month)월: 긴 이름 \(truncated)개를 칸에 맞게 줄였어요") }
+    if dropped > 0 { warnings.append("\(month)월: 칸에 자리가 없어 이름 \(dropped)개를 뺐어요") }
+    return warnings
+  }
+
+  /// 열 x 위치. 정렬이 .leading이면 열 시작에 붙이고, .center이면 열 가운데에 맞춘다.
+  /// labelWidth가 있으면 라벨 폭(열 폭 - 2mm)을 쓰되 중심은 같다.
+  private func cellRect(_ g: MonthGrid, col: Int, y: CGFloat, height: CGFloat, labelWidth: CGFloat? = nil) -> CGRect {
+    let w = labelWidth ?? g.colW
+    let x = g.left + g.colW * CGFloat(col)
+    let inset = PrintStyle.cellAlignment == .center ? (g.colW - w) / 2 : 0
+    return CGRect(x: x + inset, y: y, width: w, height: height)
   }
 
   // MARK: 글자
@@ -423,11 +676,13 @@ struct PageDrawer {
     color: UIColor,
     lines: Int = 1,
     align: NSTextAlignment = .left,
-    bottom: Bool = false
+    bottom: Bool = false,
+    lineMultiple: CGFloat = 1
   ) {
     let style = NSMutableParagraphStyle()
     style.alignment = align
     style.lineBreakMode = lines == 1 ? .byTruncatingTail : .byWordWrapping
+    style.lineHeightMultiple = lineMultiple
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: style]
     let str = NSAttributedString(string: s, attributes: attrs)
     var r = rect
@@ -437,41 +692,6 @@ struct PageDrawer {
       r.size.height = ceil(h)
     }
     str.draw(with: r, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
-  }
-}
-
-/// 글꼴 2종: 고딕(Apple SD 산돌고딕 Neo), 명조(나눔명조 → 애플명조 → 시스템 세리프)
-struct Fonts {
-  let serif: Bool
-
-  func regular(_ size: CGFloat) -> UIFont { font(size, weight: .regular) }
-  func medium(_ size: CGFloat) -> UIFont { font(size, weight: .medium) }
-  func bold(_ size: CGFloat) -> UIFont { font(size, weight: .bold) }
-  func memo(_ size: CGFloat) -> UIFont {
-    UIFont(name: "NanumPen", size: size * 1.3) ?? font(size, weight: .regular)
-  }
-
-  private func font(_ size: CGFloat, weight: UIFont.Weight) -> UIFont {
-    let names: [String]
-    if serif {
-      names = weight == .bold
-        ? ["NanumMyeongjoExtraBold", "NanumMyeongjoBold", "AppleMyungjo"]
-        : ["NanumMyeongjo", "AppleMyungjo"]
-    } else {
-      switch weight {
-      case .bold: names = ["AppleSDGothicNeo-Bold"]
-      case .medium: names = ["AppleSDGothicNeo-Medium"]
-      default: names = ["AppleSDGothicNeo-Regular"]
-      }
-    }
-    for n in names {
-      if let f = UIFont(name: n, size: size) { return f }
-    }
-    let base = UIFont.systemFont(ofSize: size, weight: weight)
-    if serif, let d = base.fontDescriptor.withDesign(.serif) {
-      return UIFont(descriptor: d, size: size)
-    }
-    return base
   }
 }
 
@@ -492,7 +712,16 @@ enum Renderer {
     return dir
   }
 
-  static let pageCount = 13
+  /// 표지 + 12개월 + 뒷표지
+  static let pageCount = 14
+  static let backCoverIndex = 13
+
+  /// MVP는 A4 세로만. 고정 mm 좌표가 이 크기를 가정한다.
+  private static func requireMvpPage(_ p: RenderProject.Page) throws {
+    guard p.preset == "wall-a4", p.widthMm == 210, p.heightMm == 297 else {
+      throw InvalidProjectException("MVP는 A4 세로(wall-a4)만 지원해요: \(p.preset) \(p.widthMm)x\(p.heightMm)")
+    }
+  }
 
   /// 300dpi 인쇄용 PDF. 페이지마다 원본을 필요한 크기로만 풀어 그리고 바로 놓아 메모리를 아낀다.
   static func renderPdf(
@@ -501,13 +730,18 @@ enum Renderer {
     progress: (Int, Int) -> Void,
     isCancelled: () -> Bool
   ) async throws -> [String: Any] {
+    try requireMvpPage(page)
+    try Fonts.verify(serif: project.font == "serif")
     let layout = Layout(project: project, page: page)
     let drawer = PageDrawer(layout: layout)
     var warnings: [String] = []
+    if (project.holidays ?? []).isEmpty {
+      warnings.append("\(project.calendarYear)년 공휴일 목록이 없어 공휴일 표시가 없어요")
+    }
 
     // 원본을 먼저 모두 받아 둔다(이미 받았으면 캐시). PDF 그리기는 동기라 그 안에서 기다릴 수 없다.
     var files: [Int: (URL, PHAsset)] = [:]
-    for i in 0..<pageCount {
+    for i in 0..<backCoverIndex {
       if isCancelled() { throw CancelledException() }
       let (assetId, crop) = project.photo(at: i)
       guard let assetId else {
@@ -521,10 +755,13 @@ enum Renderer {
       let file = try await PhotoLoader.prepareOriginal(asset)
       files[i] = (file, asset)
       let dpi = layout.effectiveDpi(frame: layout.photoFrame(cover: i == 0), crop: crop, asset: asset)
+      // 풀블리드에서 가로 원본이 해상도를 못 채우면 세로 사진을 권한다(templates.md 6절)
+      let landscapeHint = layout.template == "fullbleed" && asset.pixelWidth > asset.pixelHeight
+        ? " 세로 사진을 고르면 더 선명하게 인쇄돼요" : ""
       if dpi < 150 {
-        warnings.append("\(label(i)): 해상도가 많이 낮아요 (\(dpi)dpi)")
+        warnings.append("\(label(i)): 해상도가 많이 낮아요 (\(dpi)dpi)\(landscapeHint)")
       } else if dpi < 250 {
-        warnings.append("\(label(i)): 해상도가 조금 낮아요 (\(dpi)dpi)")
+        warnings.append("\(label(i)): 해상도가 조금 낮아요 (\(dpi)dpi)\(landscapeHint)")
       }
     }
 
@@ -553,7 +790,7 @@ enum Renderer {
             if image == nil && decodeFailedAt == nil { decodeFailedAt = label(i) }
           }
           ctx.beginPage()
-          drawer.draw(index: i, image: image, in: ctx.cgContext)
+          warnings.append(contentsOf: drawer.draw(index: i, image: image, in: ctx.cgContext))
         }
         progress(i + 1, pageCount)
       }
@@ -572,6 +809,8 @@ enum Renderer {
 
   /// 미리보기 PNG(가로 약 1000px). 썸네일 해상도의 사진으로 같은 레이아웃을 그린다.
   static func renderPreview(project: RenderProject, index: Int) async throws -> String {
+    try requireMvpPage(project.page)
+    try Fonts.verify(serif: project.font == "serif")
     let layout = Layout(project: project, page: project.page)
     let drawer = PageDrawer(layout: layout)
     var image: CGImage?

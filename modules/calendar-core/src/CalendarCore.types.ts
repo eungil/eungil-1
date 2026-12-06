@@ -98,6 +98,7 @@ export type CalendarCoreErrorCode =
   | 'OUT_OF_MEMORY'
   | 'CANCELLED'
   | 'IMAGE_DECODE_FAILED'
+  | 'ERR_FONT_MISSING'
   | 'NOT_IMPLEMENTED';
 
 /** Swift 예외의 code(예: 'ERR_CANCELLED')를 명세의 오류 코드로 바꾼다 */
@@ -108,6 +109,7 @@ export function errorCode(e: unknown): CalendarCoreErrorCode | null {
   if (raw.includes('CLOUD')) return 'ICLOUD_DOWNLOAD_FAILED';
   if (raw.includes('MEMORY')) return 'OUT_OF_MEMORY';
   if (raw.includes('IMAGE_DECODE')) return 'IMAGE_DECODE_FAILED';
+  if (raw.includes('FONT_MISSING')) return 'ERR_FONT_MISSING';
   if (raw.includes('NOT_IMPLEMENTED') || raw.includes('NOT IMPLEMENTED')) return 'NOT_IMPLEMENTED';
   return null;
 }

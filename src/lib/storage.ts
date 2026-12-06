@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Pick } from '@/modules/calendar-core';
+import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
 import type { CalendarProject } from '@/src/types/project';
 
 /**
@@ -56,5 +57,10 @@ export function clearSession() {
 
 /** 예전 버전에서 저장한 JSON에 없는 필드를 채운다 */
 function migrate(p: CalendarProject): CalendarProject {
-  return { ...p, font: p.font ?? 'sans', events: p.events ?? [] };
+  return {
+    ...p,
+    template: effectiveTemplate(p.template),
+    font: effectiveFont(p.font ?? 'sans'),
+    events: p.events ?? [],
+  };
 }

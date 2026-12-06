@@ -121,7 +121,7 @@ export default function ExportScreen() {
       `[달력 인쇄 사양] ${project.title || `${project.calendarYear} 달력`}`,
       `판형: ${name} ${page.widthMm}×${page.heightMm}mm (재단 전 ${page.widthMm + page.bleedMm * 2}×${page.heightMm + page.bleedMm * 2}mm)`,
       `재단 여백: 사방 ${page.bleedMm}mm · 안전 영역: 재단선 안쪽 ${page.safeMm}mm`,
-      `페이지: 표지 1 + 월 12 = ${PAGE_COUNT}쪽, 단면`,
+      `페이지: 표지 1 + 월 12 + 뒷표지 1 = ${PAGE_COUNT}쪽, 단면`,
       `해상도: 300dpi · 색상: RGB PDF`,
     ].join('\n');
   }
@@ -141,7 +141,7 @@ export default function ExportScreen() {
 
       <Label>인쇄 전 확인</Label>
       <View style={styles.check}>
-        <CheckLine ok={empty.length === 0} text={empty.length ? `사진이 없는 페이지: ${empty.join(', ')}` : '13쪽 모두 사진이 있어요'} />
+        <CheckLine ok={empty.length === 0} text={empty.length ? `사진이 없는 페이지: ${empty.join(', ')}` : `${PAGE_COUNT - 1}장 모두 사진이 있어요`} />
         <CheckLine
           ok={low.length === 0}
           warn={low.every((l) => l.level === 'warn')}

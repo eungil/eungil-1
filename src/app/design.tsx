@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
 import { isRealDate } from '@/src/lib/dates';
+import { SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
@@ -54,7 +55,9 @@ export default function DesignScreen() {
       <Label>글꼴</Label>
       <Row>
         <Chip label="고딕" on={project.font === 'sans'} onPress={() => setDesign({ font: 'sans' })} />
-        <Chip label="명조" on={project.font === 'serif'} onPress={() => setDesign({ font: 'serif' })} />
+        {SERIF_ENABLED ? (
+          <Chip label="명조" on={project.font === 'serif'} onPress={() => setDesign({ font: 'serif' })} />
+        ) : null}
       </Row>
 
       <Label>한 주의 시작</Label>

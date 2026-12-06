@@ -11,7 +11,7 @@ export const PAGE_PRESETS: Record<PageSpec['preset'], PageSpec> = {
     bleedMm: 3,
     safeMm: 5,
     photoWidthMm: 210,
-    photoHeightMm: 160,
+    photoHeightMm: 135,
   },
   'wall-a3': {
     preset: 'wall-a3',

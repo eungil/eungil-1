@@ -5,6 +5,7 @@ const MESSAGES = {
   ICLOUD_DOWNLOAD_FAILED: 'iCloud에서 사진을 받지 못했어요. 와이파이 연결을 확인하고 다시 시도해 주세요.',
   OUT_OF_MEMORY: '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요.',
   IMAGE_DECODE_FAILED: '사진 파일을 열 수 없어요. 다른 사진으로 바꿔 주세요.',
+  ERR_FONT_MISSING: '앱에 글꼴 파일이 없어요. 앱을 다시 설치한 뒤 시도해 주세요.',
   NOT_IMPLEMENTED: '이 기능은 아직 준비 중이에요.',
 } as const;
 

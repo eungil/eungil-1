@@ -7,6 +7,13 @@
 export const POLAROID_ENABLED = false;
 
 /**
+ * 월 메모 입력 칸과 "폴라로이드 템플릿에 들어가요" 문구 (QA-011, Gilbert 결정 12/6).
+ * 메모는 폴라로이드에서만 그려진다(Renderer.drawPolaroid). 그래서 폴라로이드 플래그와 같이 켠다.
+ * 저장 구조(project.months[].memo)는 그대로 둔다.
+ */
+export const MEMO_ENABLED = POLAROID_ENABLED;
+
+/**
  * 벽걸이 A3, 탁상형 판형 (MVP는 A4 벽걸이만, templates.md 13절 15항).
  * 꺼져 있으면 판형 칩이 안 보이고, 저장본의 A3·탁상형 값도 A4로 바꾼다.
  * 켜기 전에 Swift Renderer.requireMvpPage를 풀어야 한다. 지금은 JS만 켜면 결제 뒤 렌더가 실패한다.

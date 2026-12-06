@@ -6,6 +6,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 import CalendarCore, { type Asset, type Crop, type PrintCheck } from '@/modules/calendar-core';
 import { CropEditor } from '@/src/components/CropEditor';
 import { Chip, colors, Label, Note, printColor, Row } from '@/src/components/ui';
+import { MEMO_ENABLED } from '@/src/lib/flags';
 import { photoFrameMm, photoMonthOf, printSpecFor } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
@@ -114,14 +115,18 @@ export default function MonthScreen() {
 
       {slot ? (
         <>
-          <Label>메모 (폴라로이드 템플릿에 들어가요)</Label>
-          <TextInput
-            value={slot.memo}
-            onChangeText={(memo) => updateMonth(m, { memo })}
-            placeholder="예: 첫 바다 여행"
-            maxLength={30}
-            style={styles.input}
-          />
+          {MEMO_ENABLED ? (
+            <>
+              <Label>메모 (폴라로이드 템플릿에 들어가요)</Label>
+              <TextInput
+                value={slot.memo}
+                onChangeText={(memo) => updateMonth(m, { memo })}
+                placeholder="예: 첫 바다 여행"
+                maxLength={30}
+                style={styles.input}
+              />
+            </>
+          ) : null}
           <Row>
             <Chip
               label={slot.locked ? '🔒 잠김 · 다시 추천에서 제외' : '잠그기'}

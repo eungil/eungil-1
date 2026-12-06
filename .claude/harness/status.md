@@ -5,6 +5,7 @@
 마지막 갱신: 2026-12-06 (디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
+- 12/6 결제 구조 교체(커밋 대기): RevenueCat 계획 → expo-iap(StoreKit 2). Pro 평생 1회 비소모성, 상품 ID `PRO_LIFETIME_ID`(`src/lib/purchase.ts`). 판정은 StoreKit 거래 내역, 로컬 `pro.json`은 캐시. 복원 버튼 있음. 무료는 미리보기만(워터마크 + 저해상도, Swift `renderPreview(..., watermark)`), PDF는 Pro만. QA-001 코드 수정. 기기 확인 대기: 구매, 재시작 뒤 유지, 복원, StoreKit 설정 파일 시험(`storekit/Hanhae.storekit`, Xcode 설치 후)
 - master: 스캐폴드 + 에이전트 팀 + 브랜치 병합(74d7cb1, reviewer "고친 뒤 병합") + 1차 수정
   - 앱(374e6a0, 5ef98ad): npm install 충돌 해결, eas.json과 expo-dev-client, 공유 실패 분리, 분석 재시작, 한국어 오류 문구, 페이징, Asia/Seoul 날짜, 썸네일 대체 표시
   - Swift(ecb8948, c340c99): IMAGE_DECODE_FAILED, 300장 청크와 autoreleasepool, 얼굴 데이터 백업 제외와 썸네일 캐시 이동, lock, Asia/Seoul 통일, 연사 필터, 임포트 누락 보완

@@ -1,0 +1,38 @@
+{
+  "identifier" : "hanhae-local-storekit",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "9900",
+      "familyShareable" : false,
+      "internalID" : "000000000",
+      "localizations" : [
+        {
+          "description" : "PDF 워터마크 없이 내보내기, 한 번 결제로 모든 달력에 적용",
+          "displayName" : "Pro 평생 이용",
+          "locale" : "ko_KR"
+        }
+      ],
+      "productID" : "com.eungil.hanhae.pro.lifetime",
+      "referenceName" : "Pro 평생 이용",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ko_KR",
+    "_storefront" : "KOR",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

@@ -57,7 +57,7 @@ modules/calendar-core/   Swift 모듈
 
 ### 아직 남은 일
 
-- 결제: `src/lib/purchase.ts`는 지금 결제 없이 통과한다. RevenueCat 상품·가격이 정해지면 이 파일만 바꾼다.
+- 결제: `src/lib/purchase.ts`(expo-iap, StoreKit 2)가 Pro 평생 1회 구매, 복원, 거래 내역 판정을 맡는다. 상품 ID는 `PRO_LIFETIME_ID` 상수 하나. 로컬 시험은 `storekit/Hanhae.storekit`을 Xcode 스킴에 연결해서 한다.
 - 공휴일: `src/lib/holidays.ts`(2026·2027)는 관보와 대조 검수가 필요하다.
 - 글꼴: 명조는 기기에 나눔명조·애플명조가 없으면 시스템 세리프로 대신한다. 출시 전 글꼴 파일을 앱에 넣을지 정한다.
 - 발열·저전력 모드에서 분석 속도 낮추기, Sentry 연결.

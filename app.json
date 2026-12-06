@@ -33,7 +33,8 @@
             "./assets/fonts/Pretendard-Bold.otf"
           ]
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true

@@ -186,10 +186,14 @@ public class CalendarCoreModule: Module {
       )
     }
 
-    AsyncFunction("renderPreview") { (projectJson: String, pageIndex: Int) async throws -> String in
+    AsyncFunction("renderPreview") { (projectJson: String, pageIndex: Int, watermark: Bool) async throws -> String in
       try self.ensureAccess()
       let project = try RenderProject.decode(projectJson)
-      return try await Renderer.renderPreview(project: project, index: min(max(0, pageIndex), Renderer.pageCount - 1))
+      return try await Renderer.renderPreview(
+        project: project,
+        index: min(max(0, pageIndex), Renderer.pageCount - 1),
+        watermark: watermark
+      )
     }
 
     AsyncFunction("clearCache") { () -> Void in

@@ -8,9 +8,13 @@ import CalendarCore, { errorCode } from '@/modules/calendar-core';
 import { Button, Chip, colors, Note, Row } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { PAGE_COUNT, pageLabel, renderPayload } from '@/src/lib/render';
+import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
-/** 미리보기: Swift renderPreview로 그린 페이지를 넘겨 본다. PDF와 같은 레이아웃 코드다 */
+/**
+ * 미리보기: Swift renderPreview로 그린 페이지를 넘겨 본다. PDF와 같은 레이아웃 코드다.
+ * Pro가 아니면 저해상도 + 대각선 워터마크로 그린다(Gilbert 결정 12/6). 파일로 저장하지 않는다.
+ */
 export default function PreviewScreen() {
   const project = useProject((s) => s.project);
   const { width } = useWindowDimensions();
@@ -19,6 +23,8 @@ export default function PreviewScreen() {
   const [uris, setUris] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const payload = useMemo(() => renderPayload(project), [project]);
+  const proStatus = usePro((s) => s.status);
+  const watermark = proStatus !== 'pro';
   const requested = useRef(new Set<string>());
 
   const { page } = project;
@@ -28,13 +34,13 @@ export default function PreviewScreen() {
   const ph = (pw * fullH) / fullW;
 
   // 보고 있는 페이지와 양옆만 그린다. 프로젝트가 바뀌면(updatedAt) 다시 그린다
-  const version = project.updatedAt;
+  const version = `${project.updatedAt}|${watermark ? 'free' : 'pro'}`;
   useEffect(() => {
     for (const i of [index, index + 1, index - 1]) {
       const key = `${version}|${i}`;
       if (i < 0 || i >= PAGE_COUNT || requested.current.has(key)) continue;
       requested.current.add(key);
-      CalendarCore.renderPreview(payload, i)
+      CalendarCore.renderPreview(payload, i, watermark)
         .then((uri) => setUris((u) => ({ ...u, [key]: uri })))
         .catch((e) => {
           requested.current.delete(key);
@@ -43,7 +49,7 @@ export default function PreviewScreen() {
           setError(koreanError(e, '미리보기를 그리지 못했어요. 잠시 후 다시 시도해 주세요.'));
         });
     }
-  }, [index, payload, version]);
+  }, [index, payload, version, watermark]);
 
   const b = page.bleedMm / fullW;
   const bh = page.bleedMm / fullH;
@@ -98,6 +104,7 @@ export default function PreviewScreen() {
         ) : (
           <Note>화면보다 인쇄물이 조금 어둡게 나올 수 있어요.</Note>
         )}
+        {watermark && proStatus === 'free' ? <Note>무료 미리보기라 흐리고 워터마크가 있어요. 워터마크 없는 PDF는 Pro에서 열려요.</Note> : null}
         {error ? <Note tone="error">{error}</Note> : null}
         <Button label="인쇄 파일 만들기" onPress={() => router.push('/export')} />
       </View>

@@ -7,9 +7,10 @@ import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core'
 import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
 import { failedMonthParam, koreanError } from '@/src/lib/errors';
 import { OTHER_PRESETS_ENABLED } from '@/src/lib/flags';
-import { isPaid, purchaseExport } from '@/src/lib/purchase';
+import { FALLBACK_PRICE } from '@/src/lib/purchase';
 import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
+import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
 const ALL_PRESETS: { id: PageSpec['preset']; label: string }[] = [
@@ -27,12 +28,20 @@ type Step =
   | { kind: 'failed-originals'; ids: { key: string; label: string; assetId: string }[] }
   | { kind: 'done'; uri: string; warnings: string[] };
 
-/** 7~8단계: 인쇄 사양 선택, 프리플라이트, 결제, PDF 내보내기 */
+/** 7~8단계: 인쇄 사양 선택, 프리플라이트, Pro 구매(평생 1회), PDF 내보내기 */
 export default function ExportScreen() {
   const project = useProject((s) => s.project);
   const prints = useProject((s) => s.prints);
   const setPreset = useProject((s) => s.setPreset);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
+  const proStatus = usePro((s) => s.status);
+  const price = usePro((s) => s.price);
+  const payBusy = usePro((s) => s.busy);
+  const payError = usePro((s) => s.error);
+  const buy = usePro((s) => s.buy);
+  const restore = usePro((s) => s.restore);
+  const isPro = proStatus === 'pro';
+  const priceText = `Pro 평생 이용 ${price ?? FALLBACK_PRICE}`;
   usePrintChecks();
 
   const { page, months, cover } = project;
@@ -41,7 +50,7 @@ export default function ExportScreen() {
   const low = Object.entries(prints)
     .filter(([, p]) => p.level !== 'ok')
     .map(([k, p]) => ({ label: k === 'cover' ? '표지' : `${k}월`, ...p }));
-  const busy = step.kind === 'originals' || step.kind === 'render';
+  const busy = step.kind === 'originals' || step.kind === 'render' || payBusy;
 
   useEffect(() => {
     const sub = CalendarCore.addListener('onRenderProgress', (e) => {
@@ -73,16 +82,25 @@ export default function ExportScreen() {
     return true;
   }
 
+  /** 버튼 하나: Pro가 아니면 구매 뒤 바로 만들고, Pro면 바로 만든다 */
   async function make() {
-    // 결제 전에 막는다. 결제 뒤 렌더가 실패하면 재시도도 같은 실패다(QA-012)
+    // 구매 전에 막는다. 판형이 안 맞으면 구매 뒤 렌더가 실패하게 된다(QA-012)
     if (!isMvpPage(page)) {
-      Alert.alert('이 판형은 아직 만들 수 없어요', 'A4 벽걸이로 바꾼 뒤 다시 시도해 주세요. 결제는 하지 않았어요.');
+      Alert.alert('이 판형은 아직 만들 수 없어요', 'A4 벽걸이로 바꾼 뒤 다시 시도해 주세요.');
       return;
     }
-    if (!isPaid(project.id)) {
-      const r = await purchaseExport(project.id);
-      if (r === 'cancelled') return;
+    if (!isPro) {
+      const r = await buy();
+      if (r !== 'paid') return;
     }
+    await makePdf();
+  }
+
+  async function onRestore() {
+    await restore();
+  }
+
+  async function makePdf() {
     if (!(await prepareOriginals())) return;
     const jobId = `render-${Date.now()}`;
     setStep({ kind: 'render', done: 0, total: PAGE_COUNT });
@@ -96,7 +114,7 @@ export default function ExportScreen() {
       const month = failedMonthParam(e);
       if (code === 'IMAGE_DECODE_FAILED') {
         // 어느 달 사진인지 알려 주고, 그 달 화면으로 바로 갈 수 있게 한다
-        Alert.alert('사진을 열지 못했어요', `${koreanError(e)}\n결제는 다시 하지 않아요.`, [
+        Alert.alert('사진을 열지 못했어요', koreanError(e), [
           { text: '닫기', style: 'cancel' },
           ...(month ? [{ text: '그 달 고치기', onPress: () => router.push({ pathname: '/month/[month]', params: { month } }) }] : []),
         ]);
@@ -105,8 +123,8 @@ export default function ExportScreen() {
       Alert.alert(
         'PDF를 만들지 못했어요',
         code === 'OUT_OF_MEMORY'
-          ? '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요. 결제는 다시 하지 않아요.'
-          : `${koreanError(e, '다시 시도해 주세요.')}\n결제는 다시 하지 않아요.`,
+          ? '메모리가 부족해요. 다른 앱을 닫고 다시 시도해 주세요.'
+          : koreanError(e, '다시 시도해 주세요.'),
       );
       return;
     }
@@ -183,17 +201,25 @@ export default function ExportScreen() {
       ) : null}
       {step.kind === 'done' ? (
         <>
-          <Note>PDF를 만들었어요. 인쇄소 앱이나 메일, 파일 앱으로 보내세요.</Note>
+          <Note>PDF를 만들었어요. 공유 시트로 인쇄소 앱이나 메일, 파일 앱에 보낼 수 있어요.</Note>
           {step.warnings.length ? <Note tone="error">{step.warnings.join('\n')}</Note> : null}
           <Button label="다시 보내기" kind="secondary" onPress={() => share(step.uri)} />
         </>
       ) : null}
 
+      {proStatus === 'checking' ? <Note>구매 상태를 확인하고 있어요</Note> : null}
+      {!isPro && proStatus === 'free' ? (
+        <Note>
+          무료 버전은 미리보기까지예요. 워터마크 없는 300dpi PDF는 Pro 평생 이용(한 번 결제, 구독 아님) 뒤에 공유 시트로 내보낼 수 있어요.
+        </Note>
+      ) : null}
+      {payError ? <Note tone="error">{payError}</Note> : null}
       <Button
-        label={step.kind === 'failed-originals' ? '다시 시도' : isPaid(project.id) ? 'PDF 다시 만들기' : 'PDF 만들기'}
+        label={step.kind === 'failed-originals' ? '다시 시도' : isPro ? 'PDF 만들기' : priceText}
         onPress={make}
-        disabled={busy || empty.length > 0 || !isMvpPage(page)}
+        disabled={busy || proStatus === 'checking' || empty.length > 0 || !isMvpPage(page)}
       />
+      {!isPro ? <Button label="구매 복원" kind="secondary" onPress={onRestore} disabled={busy || proStatus === 'checking'} /> : null}
       <Button label="인쇄소에 보낼 사양서 복사" kind="secondary" onPress={() => Share.share({ message: specText() })} />
     </Screen>
   );

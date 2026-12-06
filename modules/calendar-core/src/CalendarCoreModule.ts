@@ -37,8 +37,12 @@ declare class CalendarCoreModule extends NativeModule<CalendarCoreModuleEvents> 
    * (CalendarProject + 공휴일). 0번 페이지가 표지, 1~12번이 달.
    */
   renderPdf(projectJson: string, page: PageSpec, jobId: string): Promise<RenderResult>;
-  /** 같은 레이아웃 코드로 그린 저해상도 PNG (file://) */
-  renderPreview(projectJson: string, pageIndex: number): Promise<string>;
+  /**
+   * 같은 레이아웃 코드로 그린 미리보기 PNG (file://).
+   * watermark가 true면 무료 미리보기: 가로 720px + 대각선 "한해달력 미리보기" 워터마크.
+   * false면 가로 1000px, 워터마크 없음 (Pro).
+   */
+  renderPreview(projectJson: string, pageIndex: number, watermark: boolean): Promise<string>;
   /** 분석 캐시(얼굴 벡터, 점수, 주인공)와 썸네일을 지운다 */
   clearCache(): Promise<void>;
   cancel(jobId: string): Promise<void>;

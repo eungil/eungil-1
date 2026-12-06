@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { saveSession } from '@/src/lib/storage';
+import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
 /** 앱을 나갔다 와도 마지막 화면으로 돌아올 수 있게 지금 화면을 기록한다 */
@@ -11,6 +12,11 @@ const RESUMABLE = ['/grid', '/design', '/preview', '/export'];
 export default function RootLayout() {
   const pathname = usePathname();
   const projectId = useProject((s) => s.project.id);
+
+  // Pro 상태는 앱을 켤 때 StoreKit에 한 번 묻는다(캐시로 먼저 보여 준다)
+  useEffect(() => {
+    usePro.getState().hydrate();
+  }, []);
 
   useEffect(() => {
     if (RESUMABLE.includes(pathname)) saveSession(projectId, pathname).catch(() => {});

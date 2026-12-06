@@ -12,8 +12,8 @@
 
 | 등급 | 개수 | 내용 |
 |---|---|---|
-| P0 | 1 | QA-012 A3·탁상형 선택 시 결제 후 PDF 실패 (push 막음, 2026-12-06 추가) |
-| P1 | 4 | QA-001 결제 상태 메모리 전용, QA-002 Swift 미컴파일, QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 불일치 (2026-12-06 추가) |
+| P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
+| P1 | 4 | QA-001 결제 상태 메모리 전용, QA-002 Swift 미컴파일, QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음) |
 | P2 | 5 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인) |
 | P3 | 1 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침) |
 
@@ -22,6 +22,15 @@
 - `npx eslint .`: 통과 (경고, 오류 0)
 - `npx expo-doctor`: 20/20 통과
 - 키, 토큰 패턴 검색 (추적 파일과 최근 커밋 diff): 검출 없음
+
+재검사 (2026-12-06, master 33799f8 기준, c422f23 수정 뒤)
+- `npx tsc --noEmit`: 통과 (종료 코드 0)
+- `npx eslint .`: 통과 (종료 코드 0)
+- `swiftc -parse modules/calendar-core/ios/*.swift`: 파일 전부 통과 (문법만, 타입 검사는 iOS SDK 필요)
+- `npx expo-doctor`: 20/20 통과
+- QA-012 코드 추적: 칩(`export.tsx` PRESETS, `OTHER_PRESETS_ENABLED`=false면 A4만), `setPreset`(`usablePreset`), 저장본 `migrate`(`storage.ts`, `load` 경로가 이것 하나뿐), `newProject`(A4), `make()` 가드(`isMvpPage`, 결제보다 먼저), 버튼 `disabled`(`!isMvpPage`) 전부 A4만 통과. Swift `requireMvpPage`는 그대로 유지. 판정 통과
+- QA-013 대조: 미니멀 표지 JS `MINIMAL_COVER_FRAME_MM` 180x240 = Swift `photoFrame(cover:)` mmRect(15,15,180,240). 미니멀 월 180x135 = `MonthSpec.minimal`. 풀블리드 전면 = `trimRect`. dpi 식은 JS `checkPrint`와 Swift `effectiveDpi`가 같은 식(칸 pt/72 인치, 크롭 픽셀 기준 최소값)이고, 기준선(250/150)도 같다. 판정 통과
+- 회귀: PAGE_COUNT 14 (JS)와 pageCount 14, backCoverIndex 13 (Swift) 일치. 폴라로이드는 `POLAROID_ENABLED`=false로 `TEMPLATES`(design.tsx)에서 빠지고 `effectiveTemplate`과 Swift `template`이 미니멀로 보냄. 공휴일 `holidays.ts`는 4388030 뒤 바뀐 적 없음. 판정 통과
 
 ## P0
 
@@ -45,7 +54,7 @@
 - 실제: 칩이 보이고 선택되며, 결제 후 렌더에서 실패하고 재시도도 같은 실패다
 - 수정 방향 (hanhae-app, 작은 변경): `PRESETS`를 `wall-a4` 한 개로 줄이거나, `make()`의 결제 전에 `page.preset !== 'wall-a4'`이면 막는다. `defaults.ts`에서 A3, 탁상형 프리셋을 숨기는 것과 같이 한다. 판형 칩을 지우면 `specText`의 판형 줄은 그대로 둬도 된다
 - 담당: hanhae-app (칩과 결제 전 가드), hanhae-swift (`requireMvpPage`는 유지)
-- 상태: 수정, 커밋 c422f23 (2026-12-06). 칩 숨김(`OTHER_PRESETS_ENABLED`), 결제 전 `isMvpPage` 가드, 저장본 migrate와 setPreset에서 A4로 바꿈. 기기에서 D-10 다시 본다
+- 상태: 수정, 커밋 c422f23 (2026-12-06). 칩 숨김(`OTHER_PRESETS_ENABLED`), 결제 전 `isMvpPage` 가드, 저장본 migrate와 setPreset에서 A4로 바꿈. 2026-12-06 재검사 통과(코드 추적, 위 재검사 항목). 기기 확인은 열림: D-10 (칩 안 보임, A3 저장본을 불러와도 A4로 열림, 결제 전 막힘)
 
 ## P1
 
@@ -109,7 +118,7 @@
 - 실제: 미니멀 표지도 전면 비율로 계산한다
 - 수정 방향 (hanhae-app): `photoFrameMm`에서 `cover && template === 'minimal'`이면 `{ w: 180, h: 240 }`을 돌려준다 (미니멀 표지 칸은 `page.photoWidthMm`과 무관하게 고정이므로 상수로 두거나 `templates.md` 값으로 맞춘다). Swift는 바꾸지 않는다
 - 담당: hanhae-app
-- 상태: 수정, 커밋 c422f23 (2026-12-06). `render.ts` `photoFrameMm`이 미니멀 표지 180x240을 돌려준다. 크롭과 dpi 검사가 같은 값을 쓴다. Swift 좌표와 대조 결과는 커밋 메시지 참고. 기기에서 S-18 다시 본다
+- 상태: 수정, 커밋 c422f23 (2026-12-06). `render.ts` `photoFrameMm`이 미니멀 표지 180x240을 돌려준다. 2026-12-06 재검사로 Swift 좌표(`Layout.photoFrame`, `effectiveDpi`)와 대조 통과. 기기 확인은 열림: S-18 (크롭 칸 모양과 인쇄 결과 비교)
 
 ## P2
 

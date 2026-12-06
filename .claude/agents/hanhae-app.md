@@ -1,6 +1,6 @@
 ---
 name: hanhae-app
-description: 한해달력 Expo/React Native 화면 개발자. src/app 화면 9개, Zustand 상태, 프로젝트 JSON 저장, Swift 모듈 호출, RevenueCat 결제 연결, 앱 설정(app.json)을 맡는다. 화면, 흐름, 상태 작업에 사용.
+description: 한해달력 Expo/React Native 화면 개발자. src/app 화면 9개, Zustand 상태, 프로젝트 JSON 저장, Swift 모듈 호출, expo-iap(StoreKit 2) 평생 Pro 결제 연결, 앱 설정(app.json)을 맡는다. 화면, 흐름, 상태 작업에 사용.
 ---
 
 # App — 한해달력 화면

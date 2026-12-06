@@ -5,7 +5,7 @@
 마지막 갱신: 2026-12-06 (디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
-- 12/6 결제 구조 교체(커밋 대기): RevenueCat 계획 → expo-iap(StoreKit 2). Pro 평생 1회 비소모성, 상품 ID `PRO_LIFETIME_ID`(`src/lib/purchase.ts`). 판정은 StoreKit 거래 내역, 로컬 `pro.json`은 캐시. 복원 버튼 있음. 무료는 미리보기만(워터마크 + 저해상도, Swift `renderPreview(..., watermark)`), PDF는 Pro만. QA-001 코드 수정. 기기 확인 대기: 구매, 재시작 뒤 유지, 복원, StoreKit 설정 파일 시험(`storekit/Hanhae.storekit`, Xcode 설치 후)
+- 12/6 결제 구조 교체(f95f10d, 리뷰어 P0 수정 4efde30, qa 통과 9ab9e2c, push): RevenueCat 계획 → expo-iap(StoreKit 2). Pro 평생 1회 비소모성, 상품 ID `PRO_LIFETIME_ID`(`src/lib/purchase.ts`). 판정은 StoreKit 거래 내역, 로컬 `pro.json`은 캐시. 복원 버튼 있음. 무료는 미리보기만(워터마크 + 저해상도, Swift `renderPreview(..., watermark)`), PDF는 Pro만. QA-001 코드 수정. 기기 확인 대기: 구매, 재시작 뒤 유지, 복원, StoreKit 설정 파일 시험(`storekit/Hanhae.storekit`, Xcode 설치 후)
 - master: 스캐폴드 + 에이전트 팀 + 브랜치 병합(74d7cb1, reviewer "고친 뒤 병합") + 1차 수정
   - 앱(374e6a0, 5ef98ad): npm install 충돌 해결, eas.json과 expo-dev-client, 공유 실패 분리, 분석 재시작, 한국어 오류 문구, 페이징, Asia/Seoul 날짜, 썸네일 대체 표시
   - Swift(ecb8948, c340c99): IMAGE_DECODE_FAILED, 300장 청크와 autoreleasepool, 얼굴 데이터 백업 제외와 썸네일 캐시 이동, lock, Asia/Seoul 통일, 연사 필터, 임포트 누락 보완
@@ -25,6 +25,6 @@
 ## 다음 할 일
 1. 완료: 브랜치 병합 판단(T-01), QA 시나리오(T-03)
 2. Gilbert: Xcode 설치와 Apple 개발자 계정, 번들 ID 확정, 12/7까지 (T-04). 나머지 결정 목록은 `docs/tasks.md` 맨 아래
-3. hanhae-app, hanhae-pm: 무료 미리보기 문구 일치 (T-32, 12/9)와 RevenueCat 상품을 비소모성 1종 ₩9,900으로 맞추는 준비 (T-18, T-19)
+3. hanhae-app, hanhae-pm: 무료 미리보기 문구 일치 (T-32, 12/9)와 App Store Connect에 비소모성 상품 1종 ₩9,900 등록 (T-19, 유료 계정 뒤). QA-020(P1) 구매 뒤 캐시 저장 실패 시 문구 오류 수정
 4. hanhae-designer: 템플릿 스펙과 목업, 최소 글자 크기 (T-33) → 템플릿 수와 컷라인 결정(Gilbert)
 5. 12/7 착수: 병합됨 → EAS 개발 빌드(T-05)로 Swift 첫 컴파일

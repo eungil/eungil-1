@@ -45,7 +45,7 @@
 - 실제: 칩이 보이고 선택되며, 결제 후 렌더에서 실패하고 재시도도 같은 실패다
 - 수정 방향 (hanhae-app, 작은 변경): `PRESETS`를 `wall-a4` 한 개로 줄이거나, `make()`의 결제 전에 `page.preset !== 'wall-a4'`이면 막는다. `defaults.ts`에서 A3, 탁상형 프리셋을 숨기는 것과 같이 한다. 판형 칩을 지우면 `specText`의 판형 줄은 그대로 둬도 된다
 - 담당: hanhae-app (칩과 결제 전 가드), hanhae-swift (`requireMvpPage`는 유지)
-- 상태: 열림. 수정 후 이 시나리오를 다시 본다 (device-test.md 10절 D-10)
+- 상태: 수정, 커밋 c422f23 (2026-12-06). 칩 숨김(`OTHER_PRESETS_ENABLED`), 결제 전 `isMvpPage` 가드, 저장본 migrate와 setPreset에서 A4로 바꿈. 기기에서 D-10 다시 본다
 
 ## P1
 
@@ -109,7 +109,7 @@
 - 실제: 미니멀 표지도 전면 비율로 계산한다
 - 수정 방향 (hanhae-app): `photoFrameMm`에서 `cover && template === 'minimal'`이면 `{ w: 180, h: 240 }`을 돌려준다 (미니멀 표지 칸은 `page.photoWidthMm`과 무관하게 고정이므로 상수로 두거나 `templates.md` 값으로 맞춘다). Swift는 바꾸지 않는다
 - 담당: hanhae-app
-- 상태: 열림. P0 아님 (PDF가 깨지지 않고, 크롭 감각과 경고만 어긋남). A4 MVP 출시 전 고친다
+- 상태: 수정, 커밋 c422f23 (2026-12-06). `render.ts` `photoFrameMm`이 미니멀 표지 180x240을 돌려준다. 크롭과 dpi 검사가 같은 값을 쓴다. Swift 좌표와 대조 결과는 커밋 메시지 참고. 기기에서 S-18 다시 본다
 
 ## P2
 

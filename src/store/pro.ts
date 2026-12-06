@@ -28,6 +28,12 @@ type ProState = {
 
 let started = false;
 
+/**
+ * 캐시 저장 실패(저장 공간 부족 등)는 결제 결과를 바꾸지 않는다.
+ * 구매, 복원 성공 뒤의 부수 작업이라 실패해도 status는 그대로 두고, 다음 실행 때 StoreKit 판정으로 다시 맞춘다.
+ */
+const saveCache = (pro: boolean) => writeProCache(pro).catch(() => {});
+
 export const usePro = create<ProState>((set, get) => ({
   status: 'checking',
   price: null,
@@ -43,7 +49,7 @@ export const usePro = create<ProState>((set, get) => ({
     try {
       const pro = await fetchProEntitlement();
       set({ status: pro ? 'pro' : 'free' });
-      await writeProCache(pro);
+      await saveCache(pro);
     } catch {
       // 스토어 조회 실패: 캐시가 pro였으면 그대로 두고, 아니면 무료로 본다
       set((s) => ({ status: s.status === 'checking' ? 'free' : s.status }));
@@ -59,8 +65,9 @@ export const usePro = create<ProState>((set, get) => ({
     try {
       const result = await buyPro();
       if (result === 'paid') {
-        await writeProCache(true);
+        // 구매는 이미 성공했다. 캐시 저장이 실패해도 'paid'로 돌려 PDF 생성을 이어 간다
         set({ status: 'pro' });
+        await saveCache(true);
       } else if (result === 'pending') {
         set({ error: '구매 승인을 기다리고 있어요. 승인되면 자동으로 열려요.' });
       } else if (result === 'failed') {
@@ -80,7 +87,7 @@ export const usePro = create<ProState>((set, get) => ({
     set({ busy: true, error: null });
     try {
       const pro = await restorePro();
-      await writeProCache(pro);
+      await saveCache(pro);
       set({ status: pro ? 'pro' : 'free', error: pro ? null : '복원할 구매를 찾지 못했어요.' });
       return pro;
     } catch {

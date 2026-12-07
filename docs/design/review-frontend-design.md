@@ -20,7 +20,7 @@
 
 | # | 화면/파일 | 무엇이 문제인가 | 왜 | 고칠 안 |
 |---|---|---|---|---|
-| P0-1 | `modules/calendar-core/ios/Renderer.swift` (글꼴 목록), `templates.md` 1절 2번 | 고딕은 `AppleSDGothicNeo-*`, 명조는 `NanumMyeongjo` 후 시스템 글꼴로 떨어진다. 번들 글꼴 파일이 없다. | 같은 프로젝트를 iOS 버전이나 기기마다 다른 글꼴로 인쇄하게 된다. 인쇄물 정체성이 기기에 따라 바뀌고, 시스템 글꼴의 PDF 임베드 라이선스도 확인되지 않았다. | 확정한 글꼴 한 조합(1안 참고)을 앱 번들에 넣고 PDF에 임베드한다. 이 조합이 확정되기 전에는 Swift 하드코딩 글꼴 목록을 지운다. (hanhae-swift, S) |
+| P0-1 (정정: 해당 없음) | `Renderer.swift` `FontNames` | 점검 때 옛 문서(templates.md)를 보고 "번들 글꼴 없음"으로 판단했으나, 실제로는 Pretendard 4종이 698630a에서 번들, `FontNames`가 Pretendard를 가리킨다. 남은 일은 글꼴 조합 선택(Gilbert)뿐 | - | 선택 뒤 그 글꼴로 번들 교체 (hanhae-swift, hanhae-app) |
 
 ### P1
 
@@ -141,7 +141,7 @@
 
 | 순위 | 내용 | 크기 | 담당 | 근거 |
 |---|---|---|---|---|
-| 1 | 글꼴 한 조합을 확정해 앱과 PDF에 번들하고, Swift의 기기 글꼴 목록을 지운다 | M | hanhae-swift, hanhae-designer | P0-1 |
+| 1 | 글꼴 한 조합을 확정해(Gilbert) 지금 번들된 Pretendard와 교체 | M | hanhae-swift, hanhae-app | P0-1 정정 |
 | 2 | 결제 버튼을 행동과 가격으로 바꾸고, "사양서 복사" 이름을 실제 동작에 맞춘다 | S | hanhae-app | P1-6, P2-9 |
 | 3 | 사진 위 글자와 노란 배지의 대비를 고친다(흰 띠, 잉크 글자) | S | hanhae-app | P1-3, P1-4 |
 | 4 | 터치 44pt(앞뒤 달 가져오기, 칩), 자물쇠 이모지를 아이콘과 "잠김" 텍스트로 바꾼다 | S | hanhae-app | P1-5, P2-3, P2-4 |

@@ -1,6 +1,7 @@
 # 한해달력 할 일 (2026-12-06 기준)
 
 ## 요약
+- 메모 (2026-12-07): `patches/expo-modules-jsi+58.0.24.patch`는 expo/expo#52754(Xcode 26.2+, Swift 6.2의 `JavaScriptObject.swift:946` "sending 'slot' risks causing data races") 임시 패치다. 업스트림이 고치면 패치 파일을 지우고 `patch-package` 의존성과 `postinstall` 스크립트도 함께 뺀다. expo-modules-jsi 버전을 올릴 때는 패치가 맞는지 먼저 확인한다 (`npm install`이 실패하거나 패치가 안 맞으면 `patch-package` 경고가 뜬다).
 - 오늘(12/6) 가격 확정: 무료로 끝까지 만들고, PDF 내보내기는 Pro 평생 1회 ₩9,900 (비소모성, 출시 할인 없음). 상세는 "확정된 결정".
 - 12/7 Gilbert가 Xcode를 설치하고 무료 Apple ID로 기기 빌드를 시도한다. 막힘: Apple 개발자 계정과 번들 ID(T-04), 인앱 구매 상품 등록(T-19, App Store Connect. 외부 결제 계정 없음).
 - 일정은 12/18 제출 유지. 12/16 앞당김은 Gilbert 미결정(메모만). 시장조사에서 나온 P1 작은 할 일 4개를 T-31~T-34로 추가했다.

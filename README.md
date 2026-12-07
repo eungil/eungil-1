@@ -64,6 +64,8 @@ modules/calendar-core/   Swift 모듈
 
 ## 개발 환경
 
+`npm install`이 끝나면 `postinstall`에서 `patch-package`가 `patches/`의 패치를 `node_modules`에 적용한다. 지금 패치는 expo-modules-jsi 58.0.24의 `JavaScriptObject.swift`(Xcode 26.2+ 데이터 레이스 오류, expo/expo#52754)다. 업스트림이 고치면 패치 파일과 `patch-package` 의존성, `postinstall`을 함께 지운다.
+
 Swift 모듈이 있어서 Expo Go로는 실행되지 않는다. 개발용 빌드가 필요하다.
 
 ```bash

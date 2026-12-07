@@ -22,6 +22,8 @@
 - **Gilbert 할 일**: Apple 개발자 계정, `npx eas-cli@latest init`, 결정 목록(`docs/tasks.md` 맨 아래)
 - 일정: 12/7 착수, 12/10 얼굴 묶기 판단, 12/18 제출, 12/21 출시
 
+- 12/7: Xcode 26.3 설치. 회사 맥(Jamf)이라 아이폰 USB 연결과 앱 전체 로컬 빌드(React.framework rsync)는 차단 → TestFlight(EAS)로 간다, 유료 개발자 계정 필요. CalendarCore Swift 첫 실제 컴파일 성공(오류 0, 경고 11 QA-022). expo-modules-jsi Xcode 26.2+ 오류(expo #52754)는 patch-package 패치(2c31ddc), EAS 첫 빌드 로그에서 적용 확인할 것
+
 ## 다음 할 일
 1. 완료: 브랜치 병합 판단(T-01), QA 시나리오(T-03)
 2. Gilbert: Xcode 설치와 Apple 개발자 계정, 번들 ID 확정, 12/7까지 (T-04). 나머지 결정 목록은 `docs/tasks.md` 맨 아래

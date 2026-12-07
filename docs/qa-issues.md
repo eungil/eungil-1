@@ -13,8 +13,8 @@
 | 등급 | 개수 | 내용 |
 |---|---|---|
 | P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
-| P1 | 7 | QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일 → CalendarCore 컴파일 성공 (2026-12-07, 앱 타깃 전체 빌드는 EAS에서 확인), QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기), QA-010 공휴일 관보 대조 (데이터 처리 완료, 관보 확인 남음), QA-015 시나리오 5/3 기대값 (해결) |
-| P2 | 12 | QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
+| P1 | 9 | QA-023 expo-modules-jsi 패치 postinstall EAS 설치 확인 (미확인), QA-024 패치된 expo-modules-jsi Swift 컴파일 확인 (미확인), QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일 → CalendarCore 컴파일 성공 (2026-12-07, 앱 타깃 전체 빌드는 EAS에서 확인), QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기), QA-010 공휴일 관보 대조 (데이터 처리 완료, 관보 확인 남음), QA-015 시나리오 5/3 기대값 (해결) |
+| P2 | 13 | QA-025 expo-modules-jsi 패치 본문 정리 (동작 영향 없음), QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
 | P3 | 2 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침), QA-022 Swift 컴파일 경고 11건 |
 
 자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
@@ -274,6 +274,21 @@
 - 등급: P3 (경고, 오류 아님)
 - 내용: `@unchecked Sendable` 10건, `var` range 1건 (Xcode 26.3, Swift 5 모드 컴파일에서 나옴)
 - 상태: 기록만. 출시 전에 고치지 않는다. 동시성 경고는 Swift 6 모드로 올릴 때 같이 본다
+
+### QA-023. expo-modules-jsi 패치의 postinstall이 EAS 설치 단계에서 안 돌아갈 수 있음 (2026-12-07)
+- 등급: P1
+- 내용: `patch-package`가 devDependency라, devDependencies를 빼고 설치하는 환경(`NODE_ENV=production`, `npm ci --omit=dev`)에서는 postinstall이 `patch-package: not found`로 실패하고 설치 전체가 멈춘다. 실패는 드러나지만 빌드가 막힌다. 이 맥에서는 `npm install` 기준 패치 적용(`expo-modules-jsi@58.0.24 ✔`)과 typecheck, eslint 통과를 확인했다. EAS 설치 환경은 확인하지 못했다
+- 상태: 첫 EAS 빌드 로그에서 patch 적용 줄과 설치 성공을 확인한다. 막히면 `patch-package`를 dependencies로 옮긴다
+
+### QA-024. 패치된 expo-modules-jsi의 Swift 컴파일 미확인 (2026-12-07)
+- 등급: P1
+- 내용: 패치는 `JavaScriptObject.swift:946` 오류를 막으려는 것이지만, 이 맥에서 expo-modules-jsi 타깃을 직접 컴파일하지 않았다. QA-002의 컴파일 성공 기록은 CalendarCore 타깃 기준이다
+- 상태: 첫 EAS 빌드에서 expo-modules-jsi 컴파일 통과를 확인한다
+
+### QA-025. 패치 본문 정리 (2026-12-07)
+- 등급: P2
+- 내용: 패치 안에서 바깥 `let slot`과 클로저 안 `let slot`이 같은 이름으로 섀도잉된다. 주석 두 줄의 순서도 어색하다. 포인터를 `UInt`로 넘기는 방식은 컴파일러 Sendable 검사를 우회하는 것이다. 호출이 동기라 수명은 유지되지만, 업스트림이 고칠 때까지만 쓰는 임시 코드다
+- 상태: 동작 영향 없음. 다음에 패치를 손볼 때 이름과 주석을 정리한다
 
 ## 기기 판정 보류 항목 요약
 

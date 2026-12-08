@@ -131,7 +131,7 @@
 
 ## 8. 결제와 복원
 
-기준 (2026-12-06 Gilbert 결정): 무료는 달력 제작 전체와 앱 안 미리보기(저해상도, 워터마크, 파일 저장 없음)까지. 파일 내보내기는 Pro 평생 1회 비소모성 ₩9,900(expo-iap, StoreKit 2, 서버 없음). Pro 여부는 StoreKit 거래 내역으로 판정하고 `pro.json`은 첫 화면용 캐시다. 상품 ID `com.eungil.hanhae.pro.lifetime`.
+기준 (2026-12-06 Gilbert 결정): 무료는 달력 제작 전체와 앱 안 미리보기(저해상도, 워터마크, 파일 저장 없음)까지. 파일 내보내기는 Pro 평생 1회 비소모성 ₩9,900(expo-iap, StoreKit 2, 서버 없음). Pro 여부는 StoreKit 거래 내역으로 판정하고 `pro.json`은 첫 화면용 캐시다. 상품 ID `com.eungil.calendar.pro.lifetime`.
 
 판정 방법 두 가지 (절차는 `docs/qa/device-test.md` 11절)
 - **StoreKit 로컬 파일** (`storekit/Hanhae.storekit`): Xcode 설치 뒤, Xcode에서 직접 실행할 때만. 샌드박스 계정과 App Store Connect 등록 없이 된다. Xcode 실행 빌드는 EAS 빌드와 다르다.

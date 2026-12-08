@@ -16,7 +16,7 @@ import {
  * Pro 평생 이용 상품 ID. App Store Connect에 같은 값으로 등록하고, 번들 ID가 확정되면 함께 확인한다.
  * 비소모성(평생 1회) 상품이라 구독이 아니다. 서버 없이 StoreKit 거래 내역으로만 판정한다.
  */
-export const PRO_LIFETIME_ID = 'com.eungil.hanhae.pro.lifetime';
+export const PRO_LIFETIME_ID = 'com.eungil.calendar.pro.lifetime';
 
 /** 스토어에서 가격을 못 받았을 때만 쓰는 대체 문구 */
 export const FALLBACK_PRICE = '9,900원';

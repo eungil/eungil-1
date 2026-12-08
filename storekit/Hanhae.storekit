@@ -15,7 +15,7 @@
           "locale" : "ko_KR"
         }
       ],
-      "productID" : "com.eungil.hanhae.pro.lifetime",
+      "productID" : "com.eungil.calendar.pro.lifetime",
       "referenceName" : "Pro 평생 이용",
       "type" : "NonConsumable"
     }

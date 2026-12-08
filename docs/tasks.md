@@ -1,6 +1,7 @@
 # 한해달력 할 일 (2026-12-06 기준)
 
 ## 요약
+- 오늘(12/8) 한 줄: Gilbert가 앱 이름을 "또 한 살"로 확정했다 (제목 "또 한 살: 아이 사진 달력 만들기"). 상표 키프리스 검색과 번들 ID 확정이 열려 있고, 인앱 상품 ID는 번들 ID와 같이 정해야 등록할 수 있다. 개발자 계정은 승인됐다 (T-04). 코드와 `app.json` 이름 반영은 T-35.
 - 메모 (2026-12-07): `patches/expo-modules-jsi+58.0.24.patch`는 expo/expo#52754(Xcode 26.2+, Swift 6.2의 `JavaScriptObject.swift:946` "sending 'slot' risks causing data races") 임시 패치다. 업스트림이 고치면 패치 파일을 지우고 `patch-package` 의존성과 `postinstall` 스크립트도 함께 뺀다. expo-modules-jsi 버전을 올릴 때는 패치가 맞는지 먼저 확인한다 (`npm install`이 실패하거나 패치가 안 맞으면 `patch-package` 경고가 뜬다).
 - 오늘(12/6) 가격 확정: 무료로 끝까지 만들고, PDF 내보내기는 Pro 평생 1회 ₩9,900 (비소모성, 출시 할인 없음). 상세는 "확정된 결정".
 - 12/7 Gilbert가 Xcode를 설치하고 무료 Apple ID로 기기 빌드를 시도한다. 막힘: Apple 개발자 계정과 번들 ID(T-04), 인앱 구매 상품 등록(T-19, App Store Connect. 외부 결제 계정 없음).
@@ -27,7 +28,7 @@
 | T-01 | `claude/affectionate-cannon-vvhkxg` 병합 판단과 충돌 정리. 브랜치는 `.claude/agents`, `.claude/harness`, `CLAUDE.md`를 삭제하므로 master 쪽 파일을 유지하고 코드만 가져온다 | reviewer | P0 | L | - | 12/6 | 진행 중 |
 | T-02 | 이 문서, `docs/store/draft.md`, `status.md` 다음 할 일 갱신 | hanhae-pm | P0 | S | - | 12/5 | 완료 (커밋 대기) |
 | T-03 | 시나리오와 기기 테스트 절차 작성 (`docs/qa/`) | hanhae-qa | P0 | M | T-01 | 12/7 | 진행 중 (다른 세션) |
-| T-04 | Apple 개발자 계정 가입, 번들 ID(`com.eungil.hanhae`) 확정, EAS 로그인 | Gilbert | P0 | S | - | 12/7 | 대기 |
+| T-04 | Apple 개발자 계정 가입, 번들 ID(`com.eungil.calendar`) 확정, EAS 로그인 | Gilbert | P0 | S | - | 12/7 | 계정 승인 완료 (12/8). 번들 ID 확정 대기 (후보 `com.eungil.ttohansal`, `com.eungil.calendar`, 추천) |
 | T-05 | EAS 개발 빌드 1회 성공, Gilbert 기기 설치 | hanhae-swift + Gilbert | P0 | S | T-01, T-04 | 12/8 | 대기 |
 | T-06 | 실기기 확인: `scanLibrary`, `listAssets`, `checkPrint`, 권한 흐름 | Gilbert (hanhae-qa 절차) | P0 | S | T-05 | 12/8 | 대기 |
 | T-07 | `detectSubjects` (얼굴·반려동물 후보 검출, 진행률 이벤트) | hanhae-swift | P0 | M | T-05 | 12/9 | 대기 |
@@ -42,7 +43,7 @@
 | T-16 | 2027 공휴일 데이터 검수, 템플릿 3종 값 확인 (`src/lib/holidays.ts`) | hanhae-app (초안), Gilbert (검수) | P1 | S | - | 12/10 | 대기 |
 | T-17 | `design`, `preview`, `export` 화면과 프리플라이트 결과 연결 | hanhae-app | P1 | M | T-15 | 12/14 | 대기 |
 | T-18 | expo-iap(StoreKit 2) 결제 연결 (`src/lib/purchase.ts`): 구매, 복원, 앱 실행 중 들어오는 거래 처리, 거래 완료 처리, 결제 후 PDF 실패 시 재생성. Pro 상태는 StoreKit 거래 내역으로 판정. 비소모성 1종 (₩9,900), 복원 버튼 필수 | hanhae-app | P0 | M | T-19 | 12/14 | 코드 연결 (f95f10d), 기기 확인 대기 (구매, 재시작 뒤 유지, 복원, `storekit/Hanhae.storekit` 시험) |
-| T-19 | App Store Connect 인앱 구매 상품 등록: 제품 ID `com.eungil.hanhae.pro.lifetime`, 비소모성, ₩9,900 (가격과 상품 종류 12/6 확정). 번들 ID 확정 시 ID 재확인. 샌드박스 테스트 계정 준비. 외부 결제 계정(RevenueCat)은 필요 없음 | Gilbert | P0 | S | T-04 | 12/9 | 진행 중 (가격, 상품 ID 확정) |
+| T-19 | App Store Connect 인앱 구매 상품 등록: 제품 ID `com.eungil.calendar.pro.lifetime`, 비소모성, ₩9,900 (가격과 상품 종류 12/6 확정). 번들 ID 확정 시 ID 재확인. 샌드박스 테스트 계정 준비. 외부 결제 계정(RevenueCat)은 필요 없음 | Gilbert | P0 | S | T-04 | 12/9 | 진행 중 (가격, 상품 ID 확정) |
 | T-20 | `prepareOriginal`: iCloud 원본 다운로드, 최종 선택 사진만 | hanhae-swift | P1 | S | T-15 | 12/14 | 대기 |
 | T-21 | 구현 묶음마다 리뷰 (P0 먼저) | reviewer | P0 | S (반복) | 각 구현 | 상시 | 대기 |
 | T-22 | 실인쇄 시료 발주 (A4 벽걸이, 제휴 또는 후보 인쇄소 1곳 이상) | Gilbert | P0 | S | T-15 (PDF 1차본) | 12/11 발주, 12/15 도착 | 대기 |
@@ -58,6 +59,9 @@
 | T-32 | 무료 범위 문구 일치 (12/6 결정): 무료는 사진 고르기, 템플릿, 기념일까지 전부 쓰고, 내보내기는 없다. 미리보기는 앱 안에서 저해상도 + 워터마크로만 보며 파일로 저장하지 않는다. 설명문, 결제 화면과 내보내기 화면 문구를 맞추고, `docs/qa/scenarios.md` B-06(현재 "워터마크 저해상도 JPG")은 QA가 고친다 | hanhae-pm (문구), hanhae-app (화면), hanhae-qa (B-06) | P1 | S | - | 12/9 | 대기 |
 | T-33 | 최소 글자 크기 명시: 메모, 기념일, 공휴일 표기의 최소 pt를 템플릿 스펙에 적고 실물 시료(T-22)에서 확인 (시장조사: PhotoCalendars "VERY small" 불만 대응) | hanhae-designer | P1 | S | T-22 (확인) | 12/10 | 대기 |
 | T-34 | 인쇄소 안내 문구 초안: PDF를 어디서 인쇄하는지, 재단 3mm와 안전 5mm 뜻, 인쇄소에 맡길 때 확인할 것. 시료 결과 반영 | hanhae-pm (초안), Gilbert (후보 인쇄소 확인) | P1 | S | T-22 | 12/14 | 대기 |
+| T-35 | 앱 이름 "또 한 살" 반영: `app.json`의 `name`(현재 "한해달력"), 홈 화면 이름, 워터마크 문구(`Renderer`, 미리보기), 화면 문구, `CLAUDE.md`와 `README.md` 제목, 설계 문서 표시 이름. 번들 ID는 T-04 결정 뒤에 바꾼다 | hanhae-app (`app.json`, 화면), hanhae-swift (워터마크 문구), hanhae-pm (문서) | P1 | S | Gilbert 이름 확정 (12/8 완료) | 12/10 | 일부 완료 (e30293f: `app.json` 이름, 화면 제목, 워터마크 문구, PDF 메타데이터). 남음: 문서 표시 이름, 번들 ID는 T-04 확정 뒤 |
+| T-36 | 상표 확인: 키프리스에서 "또 한 살" 9류, 16류 검색. 결과에 따라 이름 유지 또는 탈락 대안 결정. 식별력이 약하면 등록 불가 위험을 같이 판단 | Gilbert (결과 정리는 hanhae-pm) | P0 | S | - | 12/10 | 대기 |
+| T-37 | 제목 재검토: "또 한 살: 아이 사진 달력 만들기"는 경쟁 앱 "Itile - 아이 사진 달력"과 문구가 거의 같다. 대안 (a) "또 한 살: 벽걸이 사진 달력", (b) "또 한 살: 사진 달력 PDF 만들기"를 비교하고 Gilbert가 고른다 (`docs/market/appstore-research.md` 4절) | Gilbert (결정), hanhae-pm (정리) | P1 | S | T-36 | 12/14 | 대기 |
 
 ### 병합되면 / 안 되면 (12/7~12/8)
 - **병합되면** (T-01 12/6 완료): 12/7 아침 hanhae-qa가 `typecheck`, `eslint`를 돌리고, hanhae-swift가 EAS 개발 빌드를 건다(T-05). 12/7~8은 Gilbert의 계정 작업(T-04)과 빌드 대기를 맞춘다. 12/8 기기에서 T-06을 실행하고, 같은 날 T-07 검출 결과를 본다.
@@ -67,9 +71,9 @@
 긴 순서 없이 막는 순서대로 적는다.
 
 1. **Apple 개발자 계정** 가입과 결제 (T-04, 12/7). 빌드와 기기 설치가 여기에 막힌다.
-2. **번들 ID**: 현재 `com.eungil.hanhae` (app.json). 이 값으로 등록할지 확정.
-3. **앱 이름 '한해달력'** 상표와 앱스토어 중복 확인 (기획서 열린 질문).
-4. **인앱 구매 상품 등록** (T-19). 결제는 expo-iap라 RevenueCat 계정은 필요 없다. App Store Connect에 상품 ID `com.eungil.hanhae.pro.lifetime`을 등록한다 (가격 ₩9,900 확정). **Sentry**를 쓸지, DSN을 어디서 받을지도 같이 정한다. Sentry를 넣으면 개인정보 라벨이 "수집 없음"에서 바뀔 수 있다 (`docs/store/draft.md`). 서버 없음 원칙이면 Sentry를 빼는 쪽을 PM은 권한다.
+2. **번들 ID**: 현재 `com.eungil.calendar` (app.json). 이 값으로 등록할지 확정.
+3. **앱 이름 '또 한 살'** (12/8 확정) 상표 키프리스 검색 9류, 16류 (T-36). 앱스토어 이름 중복은 12/8 조사에서 0건. 제목 "아이 사진 달력 만들기"의 대안 비교 (T-37).
+4. **인앱 구매 상품 등록** (T-19). 결제는 expo-iap라 RevenueCat 계정은 필요 없다. App Store Connect에 상품 ID `com.eungil.calendar.pro.lifetime`을 등록한다 (가격 ₩9,900 확정). **Sentry**를 쓸지, DSN을 어디서 받을지도 같이 정한다. Sentry를 넣으면 개인정보 라벨이 "수집 없음"에서 바뀔 수 있다 (`docs/store/draft.md`). 서버 없음 원칙이면 Sentry를 빼는 쪽을 PM은 권한다.
 5. **공개 레포 유지 여부**: `CLAUDE.md`에 공개 레포라고 적혀 있다. 키가 노출될 위험과 `eungil/ddongski` 같은 다른 레포 방식을 비교해서 정한다.
 6. **인쇄소**: 출시 프리셋에 넣을 인쇄소 선택, 제휴 여부, 시료 발주 (T-22, 12/11). 안내 문구(T-34)에 들어갈 후보 이름도 같이.
 7. **CMYK 여부 충돌**: 기획서 개요 탭은 "CMYK 기본"이고, 세부 기획 탭은 "이번 출시는 RGB, CMYK는 v1.1"이다. 어느 쪽으로 출시할지 결정. 이 결정으로 인쇄소 확인 항목이 달라진다.

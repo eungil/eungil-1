@@ -9,7 +9,7 @@ import { isValidIsoDate } from '@/src/lib/dates';
 import { useProject } from '@/src/store/project';
 import { useSubjects } from '@/src/store/subjects';
 
-/** 자주 나오는 얼굴·반려동물 후보 최대 수 (Swift 상한과 맞춤) */
+/** 자주 나오는 얼굴과 반려동물 후보 최대 수 (Swift 상한과 맞춤) */
 const DETECT_LIMIT = 8;
 
 const MODES: { mode: SubjectMode; label: string }[] = [
@@ -31,7 +31,7 @@ export default function SubjectScreen() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
-  // 화면에 들어오면 바로 자주 나오는 얼굴·반려동물을 찾기 시작한다
+  // 화면에 들어오면 바로 자주 나오는 얼굴과 반려동물을 찾기 시작한다
   useEffect(() => {
     clear();
     const jobId = `detect-${Date.now()}`;

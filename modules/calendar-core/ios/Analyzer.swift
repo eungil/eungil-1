@@ -11,7 +11,7 @@ enum Analyzer {
   static let minFaceForPrint: Float = 0.06
   /// 가족 사진은 사람이 많아서 6명까지 특징 벡터를 만든다(크기 순)
   static let maxPrintedFaces = 6
-  /// 얼굴 특징 벡터의 여유 영역(얼굴 너비 대비). 넓으면 배경·옷이 섞여 같은 사람끼리도 멀어지고, 다른 사람끼리도 가까워진다
+  /// 얼굴 특징 벡터의 여유 영역(얼굴 너비 대비). 넓으면 배경과 옷이 섞여 같은 사람끼리도 멀어지고, 다른 사람끼리도 가까워진다
   static let faceMargin: Float = 0.12
 
   /// 캐시에 있으면 캐시, 없으면 분석. 썸네일을 못 얻으면 nil.

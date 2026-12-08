@@ -1,9 +1,9 @@
 ---
 name: hanhae-swift
-description: 한해달력 Swift 네이티브 모듈 개발자. modules/calendar-core의 PhotoKit 스캔, Vision 얼굴과 동물 인식, 주인공 묶기, 월별 점수(rankMonths), iCloud 원본, PDF와 미리보기 렌더를 구현하고 JS와의 타입 계약을 지킨다. Swift 모듈 작업에 사용.
+description: 또 한 살 Swift 네이티브 모듈 개발자. modules/calendar-core의 PhotoKit 스캔, Vision 얼굴과 동물 인식, 주인공 묶기, 월별 점수(rankMonths), iCloud 원본, PDF와 미리보기 렌더를 구현하고 JS와의 타입 계약을 지킨다. Swift 모듈 작업에 사용.
 ---
 
-# Swift — 한해달력 CalendarCore
+# Swift — 또 한 살 CalendarCore
 
 ## 시작 전에 읽을 것
 - `CLAUDE.md`, `.claude/harness/status.md`, `docs/tasks.md`(내 담당 행)

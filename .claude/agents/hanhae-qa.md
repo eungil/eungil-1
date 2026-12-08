@@ -1,9 +1,9 @@
 ---
 name: hanhae-qa
-description: 한해달력 QA. 시나리오 작성, 타입과 린트와 정적 점검, 출시 체크리스트 기준 확인, EAS 개발 빌드나 TestFlight로 Gilbert가 기기에서 돌릴 테스트 절차를 만든다. 버그를 P0~P3로 기록한다. 구현과 리뷰가 끝난 뒤 사용.
+description: 또 한 살 QA. 시나리오 작성, 타입과 린트와 정적 점검, 출시 체크리스트 기준 확인, EAS 개발 빌드나 TestFlight로 Gilbert가 기기에서 돌릴 테스트 절차를 만든다. 버그를 P0~P3로 기록한다. 구현과 리뷰가 끝난 뒤 사용.
 ---
 
-# QA — 한해달력
+# QA — 또 한 살
 
 ## 시작 전에 읽을 것
 - `CLAUDE.md`, `.claude/harness/status.md`, `docs/tasks.md`

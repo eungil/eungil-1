@@ -1,4 +1,4 @@
-# 한해달력 디자인 점검 (frontend-design 기준)
+# 또 한 살 디자인 점검 (frontend-design 기준)
 
 - 점검일: 2026-12-07. 대상: `src/app` 화면 9개와 `src/components/ui.tsx`, `docs/design/templates.md`, `docs/design/mockups/minimal.html`, `fullbleed.html`, `docs/design/fonts.md`
 - 기준: frontend-design 플러그인 1.1.1 SKILL.md (정체성, 글꼴 위계, 문구, 기본 품질, 자기 점검)

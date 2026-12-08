@@ -9,7 +9,7 @@
 - 레포 규칙과 Expo 주의: `AGENTS.md`, `README.md`
 
 ## 기술 스택
-Expo + Expo Router + TypeScript + Zustand, 네이티브는 `modules/calendar-core` Swift 모듈 하나(PhotoKit, Vision, UIGraphicsPDFRenderer). 결제 expo-iap(StoreKit 2, Pro 평생 1회 비소모성, 서버 없음), 빌드 EAS. 최소 iOS 16.
+Expo + Expo Router + TypeScript + Zustand, 네이티브는 `modules/calendar-core` Swift 모듈 하나(PhotoKit, Vision, UIGraphicsPDFRenderer). 결제 expo-iap(StoreKit 2, Pro 평생 1회 비소모성, 서버 없음), 빌드 EAS. 최소 iOS 16.4 (app.json deploymentTarget, Gilbert 결정 12/8).
 
 ## 지켜야 할 것
 - **사진 원본은 Swift 모듈 밖으로 나가지 않는다.** JS에는 `localIdentifier`, 점수, 썸네일 경로만

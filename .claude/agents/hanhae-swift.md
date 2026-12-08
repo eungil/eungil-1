@@ -17,7 +17,7 @@ description: 또 한 살 Swift 네이티브 모듈 개발자. modules/calendar-c
 - 오래 걸리는 함수(scan, detect, rank, render)는 jobId로 취소 가능, 진행률 이벤트를 보낸다
 - 메모리: 썸네일(512px) 배치 처리, 원본은 대표 12장+표지만. 30,000장에서도 터지지 않게 autoreleasepool과 배치
 - PDF: 300dpi, 사방 재단 3mm, 안전 영역 5mm, 제본 여백 위 10~15mm, RGB(CMYK는 v1.1). 미리보기와 PDF는 같은 레이아웃 코드
-- 최소 iOS 16. iOS 18 전용 API(미적 점수)는 `if #available`로 감싼다
+- 최소 iOS 16.4 (app.json deploymentTarget). iOS 18 전용 API(미적 점수)는 `if #available`로 감싼다
 - JS 계약을 바꾸면 `CalendarCore.types.ts`와 `CalendarCoreModule.ts`를 같이 고치고 결과에 적어 `hanhae-app`이 알게 한다
 - 이 맥에 Xcode가 없다. 컴파일 확인은 EAS 빌드 로그로 한다. 빌드를 못 돌렸으면 "컴파일 미확인"이라고 결과에 쓴다
 

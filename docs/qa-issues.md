@@ -13,8 +13,8 @@
 | 등급 | 개수 | 내용 |
 |---|---|---|
 | P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
-| P1 | 9 | QA-023 expo-modules-jsi 패치 postinstall EAS 설치 (판정: 위험 낮음, 첫 빌드 로그 확인 남음), QA-024 패치된 expo-modules-jsi Swift 컴파일 (해결, xcbuild5 기준), QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일 → CalendarCore 컴파일 성공 (2026-12-07, 앱 타깃 전체 빌드는 EAS에서 확인), QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기), QA-010 공휴일 관보 대조 (데이터 처리 완료, 관보 확인 남음), QA-015 시나리오 5/3 기대값 (해결) |
-| P2 | 13 | QA-025 expo-modules-jsi 패치 본문 정리 (동작 영향 없음), QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
+| P1 | 10 | QA-030 커밋 작성자 이메일 (해결 2026-12-08, 저장소 git config를 noreply로, 이력은 그대로), QA-023 expo-modules-jsi 패치 postinstall EAS 설치 (판정: 위험 낮음, 첫 빌드 로그 확인 남음), QA-024 패치된 expo-modules-jsi Swift 컴파일 (해결, xcbuild5 기준), QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일 → CalendarCore 컴파일 성공 (2026-12-07, 앱 타깃 전체 빌드는 EAS에서 확인), QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기), QA-010 공휴일 관보 대조 (데이터 처리 완료, 관보 확인 남음), QA-015 시나리오 5/3 기대값 (해결) |
+| P2 | 14 | QA-031 최소 iOS 16.4 확정, 문서 맞춤 (해결 2026-12-08), QA-025 expo-modules-jsi 패치 본문 정리 (동작 영향 없음), QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
 | P3 | 2 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침), QA-022 Swift 컴파일 경고 11건 |
 
 자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
@@ -322,13 +322,14 @@
 - 등급: P1
 - 내용: 전체 커밋 57개 중 55개의 작성자 이메일이 개인 Gmail이다. 479a927도 같은 주소다. 공개 레포 이력에 이미 남아 있어서, 이 커밋만 고쳐도 이력은 그대로 노출된다. 이력 재작성은 강제 푸시가 필요하므로 Gilbert 결정 사항이다
 - 수정 방향: (a) GitHub noreply 주소를 `git config user.email`에 설정해 앞으로 커밋부터 적용, (b) 이력 재작성 여부는 Gilbert가 정한다. 479a927은 push 전이라 amend는 가능하나 아직 하지 않았다
-- 상태: 결정 대기
+- 상태: 해결 (2026-12-08, 커밋 이메일이 noreply 주소로 설정됨 (`git config user.email`). 과거 커밋 이력은 재작성하지 않는다(Gilbert 결정). 이후 커밋부터 노출 없음)
 
 ### QA-031. 최소 iOS 버전 기록 불일치 (reviewer, 2026-12-08)
 - 등급: P2
 - 내용: `CLAUDE.md`는 "최소 iOS 16", `app.json`의 `ios.deploymentTarget`은 16.4다. `deploymentTarget`은 Expo 기본 플러그인(`@expo/config-plugins` DeploymentTarget)이 읽으므로 expo-build-properties는 필요 없다. 16.4로 올리면 iOS 16.0~16.3 기기는 설치가 안 된다. 16.4를 고른 근거(RN 0.88 또는 expo 요구)는 기록에 없다
-- 수정 방향: 근거를 확인해 값 하나로 맞추고 CLAUDE.md 또는 app.json을 고친다
-- 상태: 결정 대기
+- 수정 방향: 근거를 확인해 값 하나로 맞춘다
+- 결정 (Gilbert, 2026-12-08): 최소 iOS는 app.json 16.4 유지. CLAUDE.md, `.claude/agents/hanhae-swift.md`, `docs/qa/scenarios.md` C4 행을 16.4로 맞춤. `docs/qa/device-test.md`는 이미 16.4
+- 상태: 해결 (2026-12-08). 16.0~16.3 기기는 설치 불가라는 점은 결정에 반영됨
 
 ### QA-032. EAS 빌드 Node 버전 미확인 (reviewer, 2026-12-08)
 - 등급: P2

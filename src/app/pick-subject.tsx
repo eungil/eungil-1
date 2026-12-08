@@ -13,56 +13,88 @@ import { useSubjects } from '@/src/store/subjects';
 
 const MIN = 3;
 const MAX = 5;
+/** 한 번에 받는 사진 수. listAssets는 달 하나만 주므로 달이 비면 다음 달로 넘어가며 채운다 */
 const PAGE = 200;
+/** 0은 '전체 기간'. 1~12는 사진 범위의 달 번호(슬롯) */
+const ALL = 0;
+const SLOTS = 12;
+
+type Cursor = { slot: number; offset: number };
+
+/** 다음 읽을 위치. 달을 다 읽었으면 null(끝) */
+function advance(cur: Cursor, got: number, lastSlot: number): Cursor | null {
+  if (got === PAGE) return { slot: cur.slot, offset: cur.offset + PAGE };
+  if (cur.slot < lastSlot) return { slot: cur.slot + 1, offset: 0 };
+  return null;
+}
 
 /** 후보에 주인공이 없을 때: 주인공이 나온 사진 3~5장을 직접 골라 등록한다 */
 export default function PickSubjectScreen() {
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   const from = useProject((s) => s.project.photoRange.from);
   const addRegistered = useSubjects((s) => s.addRegistered);
-  const [slot, setSlot] = useState(1);
+  const [slot, setSlot] = useState<number>(ALL);
   const [assets, setAssets] = useState<Asset[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // 달을 바꾸면 이전 달의 늦은 응답이 섞이지 않도록 요청 번호로 거른다
+  // 다음에 읽을 위치. null이면 더 읽을 사진이 없다
+  const nextRef = useRef<Cursor | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const loadingRef = useRef(false);
+  // 달이나 범위를 바꾸면 이전 요청의 늦은 응답이 섞이지 않도록 요청 번호로 거른다
   const reqRef = useRef(0);
 
-  const loadPage = useCallback(
-    (offset: number) => {
-      const req = offset === 0 ? ++reqRef.current : reqRef.current;
-      const { year, month } = photoMonthOf(from, slot);
-      if (offset === 0) {
-        setAssets([]);
-        setHasMore(true);
-      }
+  const firstSlot = slot === ALL ? 1 : slot;
+  const lastSlot = slot === ALL ? SLOTS : slot;
+
+  const loadMore = useCallback(
+    async (reset: boolean) => {
+      if (!reset && loadingRef.current) return;
+      const req = reset ? ++reqRef.current : reqRef.current;
+      let cur: Cursor | null = reset ? { slot: firstSlot, offset: 0 } : nextRef.current;
+      if (!cur) return;
+      loadingRef.current = true;
       setLoading(true);
-      CalendarCore.listAssets({ year, month, subjectOnly: false, offset, limit: PAGE })
-        .then((page) => {
+      if (reset) {
+        setAssets([]);
+        setError(null);
+      }
+      try {
+        const out: Asset[] = [];
+        // 빈 달은 건너뛰고, 사진이 하나라도 나오거나 끝날 때까지 읽는다
+        while (cur && out.length === 0) {
+          const { year, month } = photoMonthOf(from, cur.slot);
+          const page = await CalendarCore.listAssets({ year, month, subjectOnly: false, offset: cur.offset, limit: PAGE });
           if (req !== reqRef.current) return;
-          setAssets((prev) => (offset === 0 ? page : [...prev, ...page]));
-          setHasMore(page.length === PAGE);
-          setError(null);
-        })
-        .catch((e) => {
-          if (req !== reqRef.current || errorCode(e) === 'CANCELLED') return;
-          setError(koreanError(e, '사진 목록을 불러오지 못했어요.'));
-          setHasMore(false);
-        })
-        .finally(() => {
-          if (req === reqRef.current) setLoading(false);
-        });
+          out.push(...page);
+          cur = advance(cur, page.length, lastSlot);
+        }
+        if (req !== reqRef.current) return;
+        nextRef.current = cur;
+        setHasMore(cur !== null);
+        setAssets((prev) => (reset ? out : [...prev, ...out]));
+      } catch (e) {
+        if (req !== reqRef.current || errorCode(e) === 'CANCELLED') return;
+        nextRef.current = null;
+        setHasMore(false);
+        setError(koreanError(e, '사진 목록을 불러오지 못했어요.'));
+      } finally {
+        if (req === reqRef.current) {
+          loadingRef.current = false;
+          setLoading(false);
+        }
+      }
     },
-    [from, slot],
+    [from, firstSlot, lastSlot],
   );
 
   useEffect(() => {
-    // 달이 바뀔 때 로딩 표시를 먼저 켜는 동기 setState는 의도한 것 (한 번의 추가 렌더)
+    // 범위가 바뀔 때 로딩 표시를 먼저 켜는 동기 setState는 의도한 것 (한 번의 추가 렌더)
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadPage(0);
-  }, [loadPage]);
+    loadMore(true);
+  }, [loadMore]);
 
   function toggle(id: string) {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id]));
@@ -87,6 +119,8 @@ export default function PickSubjectScreen() {
     }
   }
 
+  const emptyText = slot === ALL ? '이 기간에는 사진이 없어요.' : '이 달에는 사진이 없어요.';
+
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={styles.head}>
@@ -94,7 +128,8 @@ export default function PickSubjectScreen() {
           {kind === 'pet' ? '반려동물' : '주인공'}이 크게 나온 사진을 {MIN}~{MAX}장 골라 주세요. ({picked.length}/{MAX})
         </Note>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {Array.from({ length: 12 }, (_, i) => {
+          <Chip label="전체" on={slot === ALL} onPress={() => setSlot(ALL)} />
+          {Array.from({ length: SLOTS }, (_, i) => {
             const { month } = photoMonthOf(from, i + 1);
             return <Chip key={i} label={`${month}월`} on={slot === i + 1} onPress={() => setSlot(i + 1)} />;
           })}
@@ -105,7 +140,7 @@ export default function PickSubjectScreen() {
         numColumns={4}
         keyExtractor={(a) => a.id}
         onEndReached={() => {
-          if (hasMore && !loading && assets.length > 0) loadPage(assets.length);
+          if (hasMore && !loading && assets.length > 0) loadMore(false);
         }}
         onEndReachedThreshold={0.5}
         ListFooterComponent={loading && assets.length ? <ActivityIndicator style={{ padding: 16 }} /> : undefined}
@@ -115,7 +150,7 @@ export default function PickSubjectScreen() {
           ) : error ? (
             <Text style={styles.empty}>{error}</Text>
           ) : (
-            <Text style={styles.empty}>이 달에는 사진이 없어요.</Text>
+            <Text style={styles.empty}>{emptyText}</Text>
           )
         }
         renderItem={({ item }) => {

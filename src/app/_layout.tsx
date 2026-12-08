@@ -24,7 +24,8 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false }}>
+      {/* iOS 26 Liquid Glass에서는 헤더가 기본으로 투명이라 내용이 헤더 밑으로 깔린다. 헤더 아래에서 시작하도록 끈다 */}
+      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false, headerTransparent: false }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="subject" options={{ title: '주인공' }} />
         <Stack.Screen name="pick-subject" options={{ title: '직접 고르기' }} />

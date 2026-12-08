@@ -5,6 +5,7 @@
 마지막 갱신: 2026-12-08 (첫 EAS production 빌드 성공과 TestFlight 업로드, 앱 이름 또 한 살, 제목 확정 T-37, 문서 표시 이름, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
+- 12/8 TestFlight 빌드 8 실기기 피드백 두 건 (로컬 커밋, push 안 함): (1) 헤더 겹침: iOS 26 Liquid Glass에서 `headerTransparent`가 기본 true라 내용이 헤더 밑으로 깔렸다. `_layout.tsx`에서 끄고 `Screen`에 `contentInsetAdjustmentBehavior="automatic"`. (2) 직접 고르기 사진 부족: `listAssets`가 달 하나만 받아서 한 달치만 나왔다. '전체' 칸을 추가해 12개월을 이어서 읽고, 빈 달은 건너뛴다. 주인공 후보는 상위 8명(`DETECT_LIMIT`)으로 4열 그리드. 기기 확인 대기.
 - 12/8 첫 EAS 빌드 성공: production 334ffbf0, FINISHED, 빌드 번호 8 (인증서 재시도로 번호가 먼저 올라감), 커밋 fd35948. Xcode 27.1 (27A9275), Node.js 22.23.4, eas-cli 28.2.0. 전체 아카이브와 내보내기 에러 0. patch-package 적용 확인 (QA-023, QA-024 해결), Node 확인 (QA-032 해결), Swift 컴파일 확인 (QA-002 해결). 경고는 남음 (QA-022)
 - 12/8 인증: Apple ID 로그인은 옛 eas-cli 18.8.1에서 "iTunes service key is empty" 뒤 Apple 500으로 실패. eas-cli 28.2.0과 App Store Connect API 키(관리자, 파일은 `~/.config/hanhae`, 환경 변수로 주입)로 해결. 팀 유형 개인. App Store Connect 앱 생성 (Apple ID 6844538072, 이름 "또 한 살", SKU `ttohansal`), `eas.json` ascAppId 커밋 3c5a482
 - 12/8 업로드: `eas submit`은 non-interactive에서 API 키를 못 써서 실패. IPA를 받아 `xcrun altool --upload-app`으로 올렸다. 절차는 `docs/qa/device-test.md` 13절 (키 값은 적지 않음). TestFlight 처리 대기, 기기 확인 TF-01 ~ TF-04 남음 (12절). 이 빌드는 기기 판정이 아니다

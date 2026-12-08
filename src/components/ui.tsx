@@ -17,7 +17,12 @@ export const colors = {
 
 export function Screen({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustsScrollIndicatorInsets
+    >
       <Text style={styles.title}>{title}</Text>
       {lead ? <Text style={styles.lead}>{lead}</Text> : null}
       <View style={styles.body}>{children}</View>

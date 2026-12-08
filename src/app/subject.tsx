@@ -9,6 +9,9 @@ import { isValidIsoDate } from '@/src/lib/dates';
 import { useProject } from '@/src/store/project';
 import { useSubjects } from '@/src/store/subjects';
 
+/** 자주 나오는 얼굴·반려동물 후보 최대 수 (Swift 상한과 맞춤) */
+const DETECT_LIMIT = 8;
+
 const MODES: { mode: SubjectMode; label: string }[] = [
   { mode: 'child', label: '아이' },
   { mode: 'family', label: '가족 전체' },
@@ -35,7 +38,7 @@ export default function SubjectScreen() {
     const sub = CalendarCore.addListener('onAnalyzeProgress', (e) => {
       if (e.jobId === jobId) setProgress({ done: e.done, total: e.total });
     });
-    CalendarCore.detectSubjects(photoRange, 10, jobId)
+    CalendarCore.detectSubjects(photoRange, DETECT_LIMIT, jobId)
       .then(setCandidates)
       .catch((e) => {
         if (errorCode(e) !== 'CANCELLED') setFailed(true);
@@ -127,10 +130,10 @@ export default function SubjectScreen() {
 }
 
 const styles = StyleSheet.create({
-  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  card: { width: 76, alignItems: 'center', borderRadius: 12, borderWidth: 2, borderColor: 'transparent', padding: 3 },
+  cards: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 },
+  card: { width: '25%', alignItems: 'center', borderRadius: 12, borderWidth: 2, borderColor: 'transparent', paddingVertical: 3 },
   cardOn: { borderColor: colors.accent },
-  face: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.soft },
+  face: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.soft },
   count: { fontSize: 12, color: colors.quiet, marginTop: 4 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 14, fontSize: 16 },
 });

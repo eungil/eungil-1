@@ -299,24 +299,24 @@
 - 등급: P1
 - 내용: 앱 이름 변경(e30293f)으로 미리보기 워터마크가 "또 한 살 미리보기"가 됐다. `docs/qa/scenarios.md` B-06은 아직 "한해달력 미리보기"라고 적혀 있어, 기기에서 그대로 확인하면 거짓 불합격이 난다
 - 수정 방향: hanhae-qa가 B-06 문구를 "또 한 살 미리보기"로 고친다 (T-32와 같이 처리)
-- 상태: 열림
+- 상태: 해결 (2026-12-08, `docs/qa/scenarios.md` B-06을 "또 한 살 미리보기"로 고침. 워터마크 문구 자체는 Renderer.swift 839행과 일치)
 
 ### QA-027. 이름 반영 남은 곳: CLAUDE.md 제목, 설계 문서 표시 이름 (reviewer, 2026-12-08)
 - 등급: P2
 - 내용: T-35의 남은 항목이다. `CLAUDE.md` 1행 "# 한해달력"(README는 이미 바꿈), `docs/design/fonts.md`, `templates.md`, `review-frontend-design.md`, `docs/design/mockups/*.html`의 `<title>`과 제목이 옛 이름이다. `templates.md` 227행의 "한해달력" 크레딧 표기 여부는 아직 열린 질문이다
 - 수정 방향: hanhae-pm이 CLAUDE.md와 설계 문서 제목을 고친다. 목업 `<title>`은 hanhae-designer가 같이 고친다
-- 상태: 열림 (T-35 남음)
+- 상태: 해결 (2026-12-08, PM 커밋 a410169. CLAUDE.md, docs/design 문서, 목업 title 반영. `review-frontend-design.md` 30행의 "한해달력"은 이력 문서라 남김)
 
 ### QA-028. 워터마크 줄바꿈과 크기가 기기에서 확인되지 않음 (reviewer, 2026-12-08)
 - 등급: P2
 - 내용: 문구 길이는 옛 것과 같은 10자(공백 포함)라 레이아웃이 달라질 이유는 코드상 없다. 폰트 크기는 페이지 폭 기준이고 줄바꿈 없이 한 줄로 그리므로 구조상 안전하다. 다만 실제 렌더 결과는 Xcode 빌드가 필요하다
 - 수정 방향: B-06 확인 때 무료 미리보기 페이지 가로 720px에서 워터마크가 잘리지 않는지 본다
-- 상태: 열림 (기기 확인)
+- 상태: 기기 확인 대기 (device-test.md 12절 3번, TestFlight 첫 설치 때)
 
 ### QA-029. 에이전트 설명문의 옛 이름 (reviewer, 2026-12-08)
 - 등급: P3
 - 내용: `.claude/agents/hanhae-*.md`의 설명과 제목에 "한해달력"이 남아 있다. 동작에는 영향이 없다
-- 상태: 열림 (다음 하네스 정리 때)
+- 상태: 해결 (2026-12-08, PM 커밋 a410169. `.claude/agents/hanhae-*.md` 제목과 설명 반영)
 
 ## 기기 판정 보류 항목 요약
 

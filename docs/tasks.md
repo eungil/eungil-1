@@ -1,4 +1,4 @@
-# 한해달력 할 일 (2026-12-06 기준)
+# 한해달력 할 일 (2026-12-08 기준)
 
 ## 요약
 - 오늘(12/8) 한 줄: Gilbert가 앱 이름을 "또 한 살"로 확정했다 (제목 "또 한 살: 아이 사진 달력 만들기"). 상표 키프리스 검색과 번들 ID 확정이 열려 있고, 인앱 상품 ID는 번들 ID와 같이 정해야 등록할 수 있다. 개발자 계정은 승인됐다 (T-04). 코드와 `app.json` 이름 반영은 T-35.
@@ -17,7 +17,7 @@
 | C2 | 12/13 | PDF 렌더링이 예정보다 늦을 때 | 템플릿 3종 → 1종(미니멀) | 템플릿은 `renderPdf` 한 곳이라 파일 수가 줄어든다 |
 | C3 | 12/14 | 여전히 늦을 때 | 드래그 크롭 제거, 자동 중앙 크롭과 판형 맞춤만 | 2일 |
 | C4 (제안) | 12/14 | 인쇄소 안내 화면이 늦을 때 | 안내 화면 대신 설명 페이지 텍스트로 대체 (T-34). 출시 뒤 화면으로 | 없음 |
-| 빼지 않음 | - | - | 300dpi 검사, 재단·안전 여백, 사진 기기 밖 전송 없음, 결제 후 재생성, 권한 거부·limited 흐름, 무료 미리보기와 문구 일치 (T-32) | - |
+| 빼지 않음 | - | - | 300dpi 검사, 재단과 안전 여백, 사진 기기 밖 전송 없음, 결제 후 재생성, 권한 거부와 limited 흐름, 무료 미리보기와 문구 일치 (T-32) | - |
 
 12/6 가격 결정은 컷라인을 바꾸지 않는다. 시장조사 P1 4개는 모두 S라서 일정 판단에 영향이 작다.
 
@@ -28,10 +28,10 @@
 | T-01 | `claude/affectionate-cannon-vvhkxg` 병합 판단과 충돌 정리. 브랜치는 `.claude/agents`, `.claude/harness`, `CLAUDE.md`를 삭제하므로 master 쪽 파일을 유지하고 코드만 가져온다 | reviewer | P0 | L | - | 12/6 | 진행 중 |
 | T-02 | 이 문서, `docs/store/draft.md`, `status.md` 다음 할 일 갱신 | hanhae-pm | P0 | S | - | 12/5 | 완료 (커밋 대기) |
 | T-03 | 시나리오와 기기 테스트 절차 작성 (`docs/qa/`) | hanhae-qa | P0 | M | T-01 | 12/7 | 진행 중 (다른 세션) |
-| T-04 | Apple 개발자 계정 가입, 번들 ID(`com.eungil.calendar`) 확정, EAS 로그인 | Gilbert | P0 | S | - | 12/7 | 계정 승인 완료 (12/8). 번들 ID 확정 대기 (후보 `com.eungil.ttohansal`, `com.eungil.calendar`, 추천) |
+| T-04 | Apple 개발자 계정 가입, 번들 ID(`com.eungil.calendar`) 확정, EAS 로그인 | Gilbert | P0 | S | - | 12/7 | 계정 승인과 번들 ID 확정 완료 (12/8). EAS 로그인 남음 |
 | T-05 | EAS 개발 빌드 1회 성공, Gilbert 기기 설치 | hanhae-swift + Gilbert | P0 | S | T-01, T-04 | 12/8 | 대기 |
 | T-06 | 실기기 확인: `scanLibrary`, `listAssets`, `checkPrint`, 권한 흐름 | Gilbert (hanhae-qa 절차) | P0 | S | T-05 | 12/8 | 대기 |
-| T-07 | `detectSubjects` (얼굴·반려동물 후보 검출, 진행률 이벤트) | hanhae-swift | P0 | M | T-05 | 12/9 | 대기 |
+| T-07 | `detectSubjects` (얼굴과 반려동물 후보 검출, 진행률 이벤트) | hanhae-swift | P0 | M | T-05 | 12/9 | 대기 |
 | T-08 | `registerSubject`와 얼굴 특징 벡터 묶기, SQLite 캐시 | hanhae-swift | P0 | M | T-07 | 12/10 | 대기 |
 | T-09 | 온보딩, 권한, 범위, 주인공 선택 화면을 Swift 함수에 연결 (`src/app/index`, `range`, `subject`, `pick-subject`) | hanhae-app | P0 | M | T-05 | 12/9 | 대기 |
 | T-10 | 얼굴 묶기 정확도 판단: 실사진 3개로 테스트 | Gilbert + hanhae-qa | P0 | S | T-08 | 12/10 | 대기 |
@@ -71,7 +71,7 @@
 긴 순서 없이 막는 순서대로 적는다.
 
 1. **Apple 개발자 계정** 가입과 결제 (T-04, 12/7). 빌드와 기기 설치가 여기에 막힌다.
-2. **번들 ID**: 현재 `com.eungil.calendar` (app.json). 이 값으로 등록할지 확정.
+2. **번들 ID**: 확정(12/8). `com.eungil.calendar`, 코드와 `app.json`에 반영 (커밋 850337f). 인앱 상품 ID도 `com.eungil.calendar.pro.lifetime`으로 확정, App Store Connect 등록 때 그대로 쓴다 (T-19).
 3. **앱 이름 '또 한 살'** (12/8 확정) 상표 키프리스 검색 9류, 16류 (T-36). 앱스토어 이름 중복은 12/8 조사에서 0건. 제목 "아이 사진 달력 만들기"의 대안 비교 (T-37).
 4. **인앱 구매 상품 등록** (T-19). 결제는 expo-iap라 RevenueCat 계정은 필요 없다. App Store Connect에 상품 ID `com.eungil.calendar.pro.lifetime`을 등록한다 (가격 ₩9,900 확정). **Sentry**를 쓸지, DSN을 어디서 받을지도 같이 정한다. Sentry를 넣으면 개인정보 라벨이 "수집 없음"에서 바뀔 수 있다 (`docs/store/draft.md`). 서버 없음 원칙이면 Sentry를 빼는 쪽을 PM은 권한다.
 5. **공개 레포 유지 여부**: `CLAUDE.md`에 공개 레포라고 적혀 있다. 키가 노출될 위험과 `eungil/ddongski` 같은 다른 레포 방식을 비교해서 정한다.

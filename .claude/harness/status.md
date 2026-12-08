@@ -2,7 +2,7 @@
 
 어느 Claude 계정에서 작업하든 이 파일이 상태의 정본이다. 작업 전 읽고, 끝나면 고쳐서 커밋한다.
 
-마지막 갱신: 2026-12-06 (디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
+마지막 갱신: 2026-12-08 (앱 이름 또 한 살, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
 - 12/6 결제 구조 교체(f95f10d, 리뷰어 P0 수정 4efde30, qa 통과 9ab9e2c, push): RevenueCat 계획 → expo-iap(StoreKit 2). Pro 평생 1회 비소모성, 상품 ID `PRO_LIFETIME_ID`(`src/lib/purchase.ts`). 판정은 StoreKit 거래 내역, 로컬 `pro.json`은 캐시. 복원 버튼 있음. 무료는 미리보기만(워터마크 + 저해상도, Swift `renderPreview(..., watermark)`), PDF는 Pro만. QA-001 코드 수정. 기기 확인 대기: 구매, 재시작 뒤 유지, 복원, StoreKit 설정 파일 시험(`storekit/Hanhae.storekit`, Xcode 설치 후)
@@ -22,11 +22,12 @@
 - **Gilbert 할 일**: Apple 개발자 계정, `npx eas-cli@latest init`, 결정 목록(`docs/tasks.md` 맨 아래)
 - 일정: 12/7 착수, 12/10 얼굴 묶기 판단, 12/18 제출, 12/21 출시
 
+- 12/8: 개발자 계정 승인 완료. 앱 이름 "또 한 살"(띄어 씀) 확정, 앱스토어 제목 "또 한 살: 아이 사진 달력 만들기", 부제 "우리 아이 한 해, 벽에 거는 달력". 번들 ID `com.eungil.calendar`와 인앱 상품 ID `com.eungil.calendar.pro.lifetime` 확정 (커밋 850337f 반영). 이름 코드 반영은 e30293f (app.json 이름, 화면 제목, 워터마크, PDF 메타데이터). 남음: 상표 키프리스 검색 (T-36), 제목 대안 비교 (T-37), 문서 표시 이름 (목록은 아래 보고). 타깃은 `docs/store/draft.md`
 - 12/7: Xcode 26.3 설치. 회사 맥(Jamf)이라 아이폰 USB 연결과 앱 전체 로컬 빌드(React.framework rsync)는 차단 → TestFlight(EAS)로 간다, 유료 개발자 계정 필요. CalendarCore Swift 첫 실제 컴파일 성공(오류 0, 경고 11 QA-022). expo-modules-jsi Xcode 26.2+ 오류(expo #52754)는 patch-package 패치(2c31ddc), EAS 첫 빌드 로그에서 적용 확인할 것
 
 ## 다음 할 일
 1. 완료: 브랜치 병합 판단(T-01), QA 시나리오(T-03)
-2. Gilbert: Xcode 설치와 Apple 개발자 계정, 번들 ID 확정, 12/7까지 (T-04). 나머지 결정 목록은 `docs/tasks.md` 맨 아래
+2. Gilbert: EAS 로그인 (T-04). 상표 키프리스 검색 "또 한 살" 9류, 16류 (T-36, 12/10). 나머지 결정 목록은 `docs/tasks.md` 맨 아래. 최우선은 T-36 (상표 결과에 따라 이름이 바뀌면 T-35 전체가 다시 열린다)
 3. hanhae-app, hanhae-pm: 무료 미리보기 문구 일치 (T-32, 12/9)와 App Store Connect에 비소모성 상품 1종 ₩9,900 등록 (T-19, 유료 계정 뒤). QA-020(P1) 구매 뒤 캐시 저장 실패 시 문구 오류 수정 → 코드 수정 완료(12/6, 복원 경로 포함), 기기 B-12 확인 대기
 4. hanhae-designer: 템플릿 스펙과 목업, 최소 글자 크기 (T-33) → 템플릿 수와 컷라인 결정(Gilbert)
 5. 12/7 착수: 병합됨 → EAS 개발 빌드(T-05)로 Swift 첫 컴파일

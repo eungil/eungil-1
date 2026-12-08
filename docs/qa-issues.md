@@ -318,6 +318,35 @@
 - 내용: `.claude/agents/hanhae-*.md`의 설명과 제목에 "한해달력"이 남아 있다. 동작에는 영향이 없다
 - 상태: 해결 (2026-12-08, PM 커밋 a410169. `.claude/agents/hanhae-*.md` 제목과 설명 반영)
 
+### QA-030. 공개 레포 커밋 작성자 이메일 (reviewer, 2026-12-08)
+- 등급: P1
+- 내용: 전체 커밋 57개 중 55개의 작성자 이메일이 개인 Gmail이다. 479a927도 같은 주소다. 공개 레포 이력에 이미 남아 있어서, 이 커밋만 고쳐도 이력은 그대로 노출된다. 이력 재작성은 강제 푸시가 필요하므로 Gilbert 결정 사항이다
+- 수정 방향: (a) GitHub noreply 주소를 `git config user.email`에 설정해 앞으로 커밋부터 적용, (b) 이력 재작성 여부는 Gilbert가 정한다. 479a927은 push 전이라 amend는 가능하나 아직 하지 않았다
+- 상태: 결정 대기
+
+### QA-031. 최소 iOS 버전 기록 불일치 (reviewer, 2026-12-08)
+- 등급: P2
+- 내용: `CLAUDE.md`는 "최소 iOS 16", `app.json`의 `ios.deploymentTarget`은 16.4다. `deploymentTarget`은 Expo 기본 플러그인(`@expo/config-plugins` DeploymentTarget)이 읽으므로 expo-build-properties는 필요 없다. 16.4로 올리면 iOS 16.0~16.3 기기는 설치가 안 된다. 16.4를 고른 근거(RN 0.88 또는 expo 요구)는 기록에 없다
+- 수정 방향: 근거를 확인해 값 하나로 맞추고 CLAUDE.md 또는 app.json을 고친다
+- 상태: 결정 대기
+
+### QA-032. EAS 빌드 Node 버전 미확인 (reviewer, 2026-12-08)
+- 등급: P2
+- 내용: `expo` 58.1.1의 engines는 `node ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`이다. EAS 기본 Node 버전은 이 맥에서 확인할 수 없다. `eas.json`에 Node 지정은 없다
+- 수정 방향: 첫 EAS 빌드 로그에서 `node -v` 줄을 확인한다. 범위 밖이면 빌드 프로필에 Node 버전을 고정한다 (키 이름은 EAS 문서로 확인 후)
+- 상태: 첫 빌드 로그 확인 대기
+
+### QA-033. 커밋 메시지와 diff 불일치 (reviewer, 2026-12-08)
+- 등급: P3
+- 내용: 479a927 메시지는 "extra.router.asyncRoutes 제거"라고 쓰지만, bb26c1c와 479a927 어느 쪽 app.json에도 asyncRoutes가 없어 diff에 제거 줄이 없다. 실제 변경은 extra.eas.projectId와 owner 추가뿐이다
+- 수정 방향: 메시지 정정은 push 전 amend로 가능하다. 동작 영향은 없다
+- 상태: 해결 (2026-12-08, push 전 amend로 커밋 479a927 → 886846c. asyncRoutes 줄을 빼고 eas.json 변경을 메시지에 맞춤. 이력에 asyncRoutes는 한 번도 없었다. `expo config`에 나오는 `{"web": true}`는 expo-router 플러그인 기본값이다)
+
+### QA-023 판정 갱신 (reviewer, 2026-12-08)
+- 내용: `eas.json`의 어떤 프로필에도 `env`나 `NODE_ENV`가 없다. production 프로필은 development와 같은 설치 환경이라 새 위험을 더하지 않는다. `patch-package`는 devDependencies에 그대로 둔다. 첫 빌드 로그에서 postinstall이 `patch-package`를 실행해 패치 줄을 찍는지 확인하면 끝난다
+- EXPO_USE_PRECOMPILED_MODULES: `expo-modules-autolinking` 코드상 opt-in(기본 꺼짐)이다. EAS에 넣으면 패치 안 된 미리 컴파일된 expo-modules-jsi가 링크되어 Xcode 26.2 오류가 되살아난다. eas.json에 넣지 않는다
+- 상태: 판정 유지 P1 (위험 낮음, 첫 빌드 로그 확인 남음)
+
 ## 기기 판정 보류 항목 요약
 
 Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으로 판정할 수 없는 항목이다.

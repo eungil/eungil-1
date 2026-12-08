@@ -256,13 +256,35 @@ StoreKit 로컬은 Apple 서버를 거치지 않는다. 출시 전에는 다음�
 2. 구매 버튼에 "Pro 평생 이용 ₩9,900"이 보이는지 본다. 이름이나 가격이 다르면 App Store Connect 상품 등록 값과 비교해 적는다.
 3. 구매 시트를 열면 같은 이름과 ₩9,900이 나오는지도 본다. 취소해서 결제는 하지 않는다.
 
-### 첫 EAS 빌드 로그에서 확인 (QA-023, QA-024, QA-032)
-빌드 로그는 expo.dev의 빌드 페이지에서 연다. 아래 4개를 찾아 본다.
-1. 설치 단계에 `patch-package` 줄이 나오는지 본다 (QA-023). 패치 적용 줄이 보이면 PASS.
-2. 로그에서 Node 버전 줄(`node -v` 결과)을 찾아 22.13 이상인지 본다 (QA-032). 미달이면 그 줄을 사진으로 찍어 보낸다.
-3. Swift 컴파일 단계가 오류 없이 끝나는지 본다 (QA-024). 오류가 있으면 빨간 줄을 복사해 보낸다.
-4. 빌드 번호가 1로 찍히는지 본다 (기대값 1, `appVersionSource: remote` 설정). 다르면 값을 적어 보낸다.
+### 첫 EAS 빌드 로그에서 확인 (QA-023, QA-024, QA-032): 12/8 로그 확인 완료
+빌드 334ffbf0-1ea0-4993-9bc9-55569b5b775d (production, 커밋 fd35948, 빌드 번호 8). 로그는 expo.dev의 빌드 페이지에서 연다.
+1. patch-package 줄: PASS. `patch-package 8.0.1`, `Applying patches...`, `expo-modules-jsi@58.0.24 ✔` (QA-023 해결)
+2. Node 버전: PASS. 22.23.4 (QA-032 해결)
+3. Swift 컴파일: PASS. CalendarCore 포함 전체 아카이브와 내보내기 성공, 에러 0. 경고는 남음 (`must restate inherited @unchecked Sendable` 4건 등, QA-022 P3) (QA-002, QA-024 해결)
+4. 빌드 번호: PASS. 기대값을 1에서 8로 고친다. 인증서 설정을 다시 하는 동안 번호가 먼저 올라갔고, `appVersionSource: remote` 자동 증가는 정상이다.
 
 ### 12절 판정 (TestFlight 설치 뒤 채운다)
 - TF-01 ~ TF-04: `ID: PASS / FAIL / 보류 (사유)` 형식으로 적는다
-- 빌드 로그 4개: `ID: PASS / FAIL / 보류 (사유)` 형식으로 적는다 (1~4 순서)
+- 빌드 로그 4개: `ID: PASS / FAIL / 보류 (사유)` 형식으로 적는다 (1~4 순서). 12/8 로그 판정은 위 항목에 적었다 (1~4 모두 PASS)
+- TF-01 ~ TF-04: 아직 기기에서 안 봤다 (TestFlight 처리 대기 중)
+
+## 13. 다음 빌드 업로드 방법 (2026-12-08, 첫 빌드 기준)
+
+첫 빌드는 `eas submit`이 실패해서 IPA를 받아 `xcrun altool`로 올렸다. 다음 빌드도 같은 방법을 쓴다. 성공 기록은 `docs/qa-issues.md`와 `.claude/harness/status.md`에 있다.
+
+왜 `eas submit`을 안 쓰나: `eas submit`은 "App Store Connect API Keys cannot be set up in --non-interactive mode"로 실패한다. 대화형 입력이 필요한 단계라 지금은 쓸 수 없다.
+
+준비 (보안):
+- 키 값, Key ID, Issuer ID, 팀 ID는 이 문서와 커밋에 적지 않는다. 값은 `~/.config/hanhae/asc.env`에 있다 (레포 밖).
+- `.p8` 키 파일은 `~/.config/hanhae/` 안에 둔다. 값을 `cat`, `echo`, 화면 출력으로 찍지 않는다.
+- eas-cli는 28.2.0 이상을 쓴다. 18.8.1에서는 Apple 로그인이 "iTunes service key is empty" 뒤 500 오류로 실패했다.
+
+절차:
+1. 빌드: `npx eas-cli@28.2.0 build --profile production --platform ios`. 빌드 번호는 `autoIncrement`로 자동 올라간다.
+2. 빌드가 `FINISHED`가 되면 expo.dev 빌드 페이지에서 IPA 파일을 내려받는다. 받은 경로를 `IPA`에 넣는다.
+3. 환경 변수 넣기: 먼저 변수 이름만 본다 (값은 안 나온다): `cut -d= -f1 ~/.config/hanhae/asc.env`. 이름이 아래 명령의 `ASC_KEY_ID`, `ASC_ISSUER_ID`와 다르면 명령 쪽을 맞춘다. 그다음 `set -a; source ~/.config/hanhae/asc.env; set +a`. `API_PRIVATE_KEYS_DIR`은 `.p8` 파일이 있는 폴더를 가리켜야 한다.
+4. 업로드: `xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"`
+5. App Store Connect의 TestFlight 빌드 목록에 올라와 처리가 끝날 때까지 기다린다. 처리 중에는 설치 버튼이 안 보인다.
+6. 처리가 끝나면 Gilbert 폰에서 TestFlight로 설치하고 TF-01 ~ TF-04를 본다.
+
+앱 정보: App Store Connect 앱 ID는 `eas.json`의 `ascAppId`(6844538072)에 있다. 앱 이름 "또 한 살", SKU `ttohansal`.

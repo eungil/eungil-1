@@ -1,6 +1,7 @@
 # 한해달력 QA 이슈
 
 작성 2026-12-05 (hanhae-qa). 대상: master 병합(74d7cb1) 뒤 수정 커밋 374e6a0, ecb8948, 5ef98ad. reviewer가 P0 없음으로 push 가능 판단함.
+갱신 2026-12-08: 첫 EAS 빌드(334ffbf0) 로그로 QA-002, QA-023, QA-024, QA-032 해결. 요약 표는 등급별 전체, 해결, 남음 수로 다시 셌다.
 
 등급 기준
 - P0: 출시를 막는다. 앱이 죽음, 사진 원본이 기기 밖으로 나감, 키 노출, 결제 후 PDF가 안 나옴, 원본 손실
@@ -10,12 +11,14 @@
 
 ## 요약
 
-| 등급 | 개수 | 내용 |
-|---|---|---|
-| P0 | 0 | QA-012 A3·탁상형 결제 후 PDF 실패 → 코드 재검사 통과 (2026-12-06, 기기 D-10 확인 남음) |
-| P1 | 10 | QA-030 커밋 작성자 이메일 (해결 2026-12-08, 저장소 git config를 noreply로, 이력은 그대로), QA-023 expo-modules-jsi 패치 postinstall EAS 설치 (판정: 위험 낮음, 첫 빌드 로그 확인 남음), QA-024 패치된 expo-modules-jsi Swift 컴파일 (해결, xcbuild5 기준), QA-001 결제 상태 메모리 전용 → 코드 수정 (expo-iap, StoreKit 거래 내역 판정, 기기 확인 대기), QA-002 Swift 미컴파일 → CalendarCore 컴파일 성공 (2026-12-07, 앱 타깃 전체 빌드는 EAS에서 확인), QA-003 기기 복원 후 주인공 없이 추천, QA-013 표지 사진 칸 비율 → 코드 재검사 통과 (기기 S-18 확인 남음), QA-020 구매 성공 뒤 저장 실패 시 "결제는 되지 않았어요" 문구 (코드 수정 완료, 기기 B-12 확인 대기), QA-010 공휴일 관보 대조 (데이터 처리 완료, 관보 확인 남음), QA-015 시나리오 5/3 기대값 (해결) |
-| P2 | 14 | QA-031 최소 iOS 16.4 확정, 문서 맞춤 (해결 2026-12-08), QA-025 expo-modules-jsi 패치 본문 정리 (동작 영향 없음), QA-004 취소 반영 지연, QA-005 decode nil 분류, QA-006 npm audit moderate 3건, QA-007 해외 사진 날짜 귀속 정책, QA-008 reviewer P2 나머지 (원문 미확인), QA-011 메모 칸 문구 (해결), QA-014 죽은 코드 두 곳 (기록), QA-016 설날 대체 설명 문서 (해결), QA-017 오프라인 캐시 Pro 유지, QA-018 구매 리스너 미수신 시 버튼 잠김, QA-019 대체 가격 고정, QA-021 캐시 쓰기 실패를 삼킴 (진단과 문서만) |
-| P3 | 2 | QA-009 device-test.md의 막힘 요인이 이미 해결된 내용 (이 커밋에서 고침), QA-022 Swift 컴파일 경고 11건 |
+| 등급 | 전체 | 해결 | 남음 | 내용 |
+|---|---|---|---|---|
+| P0 | 1 | 0 | 1 | QA-012 A3, 탁상형 판형 결제 후 PDF 실패 (코드 수정 c422f23, 재검사 통과. 기기 D-10 확인 남음, 확인 전까지 P0 유지) |
+| P1 | 11 | 6 | 5 | 해결: QA-002 (EAS 빌드에서 Swift 컴파일 성공), QA-015, QA-023 (EAS 로그에서 패치 적용 확인), QA-024 (EAS 로그), QA-026, QA-030. 남음: QA-001 (StoreKit 기기 확인), QA-003 (백업 복원 기기 확인 필요, 수정 방향 미정), QA-010 (관보 원문 대조), QA-013 (기기 S-18), QA-020 (기기 B-12) |
+| P2 | 17 | 5 | 12 | 해결: QA-011, QA-016, QA-027, QA-031, QA-032 (EAS 로그에서 Node 22.23.4 확인). 남음: QA-028 (기기 TF-03), QA-004, QA-005, QA-006, QA-007, QA-008 (원문 미확인), QA-014 (기록만), QA-017, QA-018, QA-019, QA-021, QA-025 |
+| P3 | 4 | 3 | 1 | 해결: QA-009, QA-029, QA-033. 남음: QA-022 (Swift 경고, 기록만) |
+
+EAS 첫 빌드 (2026-12-08) 요약: 빌드 334ffbf0-1ea0-4993-9bc9-55569b5b775d, production, FINISHED, 빌드 번호 8 (인증서 설정 재시도로 번호가 먼저 올라감), 커밋 fd35948. Xcode 27.1 (27A9275), Node.js 22.23.4, eas-cli 28.2.0. patch-package 8.0.1 적용 확인. CalendarCore 포함 전체 아카이브와 내보내기 성공, 에러 0. 경고: `must restate inherited @unchecked Sendable` 4건, `variable never mutated` 등 (QA-022에 합산 전 개수 미집계). 로컬 Xcode 26.3과 EAS Xcode 27.1이 다르므로, 컴파일 판정은 EAS 기준으로 본다. 이 빌드 자체는 기기 판정이 아니다 (TF-01 ~ TF-04 남음).
 
 자동 검사 결과 (2026-12-05, master 5ef98ad 기준)
 - `npm run typecheck`: 통과
@@ -85,7 +88,7 @@
 - 실제: 아직 확인 안 됨. 위 임포트 누락이 확인되면 첫 빌드에서 실패한다
 - 담당: hanhae-swift (CalendarRules.swift에 `import Photos` 추가 후 전체 타입 검사)
 - 확인 시점: 첫 EAS 빌드 또는 Xcode 설치 후
-- 상태: 부분 해결 (2026-12-07). 이 맥에서 Xcode 26.3으로 CalendarCore 타깃 컴파일 성공 (Swift 5 모드). 앱 타깃 전체 빌드는 회사 보안 도구 때문에 로컬에서 불가, EAS 빌드에서 확인한다. 임포트 수정은 c340c998cc0bd669b37a00612c99c894d1c3861d
+- 상태: 해결 (2026-12-08, EAS 빌드 334ffbf0에서 앱 타깃 전체 아카이브와 내보내기 성공, 에러 0). 이전 기록 (2026-12-07): 이 맥에서 Xcode 26.3으로 CalendarCore 타깃 컴파일 성공 (Swift 5 모드). 앱 타깃 전체 빌드는 회사 보안 도구 때문에 로컬에서 불가, EAS 빌드에서 확인한다. 임포트 수정은 c340c998cc0bd669b37a00612c99c894d1c3861d
 - 같이 처리: expo-modules-jsi 58.0.24 `JavaScriptObject.swift:946` "sending 'slot' risks causing data races" 오류는 `patches/expo-modules-jsi+58.0.24.patch`(patch-package, postinstall)로 막는다. 업스트림 이슈 expo/expo#52754 (열림). 패치 내용과 제거 조건은 `docs/tasks.md` 참고
 - 경고 11건(`@unchecked Sendable` 10, `var` range 1)은 QA-022 (P3)
 
@@ -273,14 +276,14 @@
 ### QA-022. CalendarCore Swift 컴파일 경고 11건 (2026-12-07)
 - 등급: P3 (경고, 오류 아님)
 - 내용: `@unchecked Sendable` 10건, `var` range 1건 (Xcode 26.3, Swift 5 모드 컴파일에서 나옴)
-- 상태: 기록만. 출시 전에 고치지 않는다. 동시성 경고는 Swift 6 모드로 올릴 때 같이 본다
+- 상태: 기록만. 출시 전에 고치지 않는다. 동시성 경고는 Swift 6 모드로 올릴 때 같이 본다. EAS 빌드(12/8, Xcode 27.1) 로그에는 `must restate inherited @unchecked Sendable` 4건과 `variable never mutated` 등이 찍혔다. 총수는 로그에서 세지 않았다 (Xcode 27.1과 26.3 경고 수가 다를 수 있다)
 
 ### QA-023. expo-modules-jsi 패치의 postinstall이 EAS 설치 단계에서 안 돌아갈 수 있음 (2026-12-07)
 - 등급: P1
 - 내용: `patch-package`가 devDependency라, devDependencies를 빼고 설치하는 환경(`NODE_ENV=production`, `npm ci --omit=dev`)에서는 postinstall이 `patch-package: not found`로 실패하고 설치 전체가 멈춘다. 실패는 드러나지만 빌드가 막힌다. 이 맥에서는 `npm install` 기준 패치 적용(`expo-modules-jsi@58.0.24 ✔`)과 typecheck, eslint 통과를 확인했다. EAS 설치 환경은 확인하지 못했다
 - 판정 (2026-12-07): 현재 설정에서는 위험 낮음. Expo 공식 문서는 EAS가 프로젝트 루트에서 `npm install`을 돌린다고 적는다(`eas-build-pre-install` 훅 문서가 "before Expo Build runs `npm install`"). `npm install`은 devDependencies를 기본으로 설치하므로 `patch-package`가 빠지지 않는다. 문서에는 "devDependencies를 설치한다"는 문장이 명시되어 있지 않아, 완전한 확인은 첫 EAS 빌드 로그다. `eas.json`에는 `NODE_ENV` 설정이 없다. 위험은 누군가 설치 환경에 `NODE_ENV=production`이나 `--omit=dev`를 넣을 때 생긴다
 - 권고 (옮기지 않음, Gilbert 결정): `patch-package`를 dependencies로 옮기면 런타임 번들에는 영향이 없고(postinstall에서만 쓰임) 설치 위험만 없앤다. 비용은 거의 없으니 다음 패치 작업 때 같이 옮기는 것을 권한다
-- 상태: 판정 완료 (위험 낮음, 첫 EAS 빌드 로그에서 patch 줄 확인은 남음)
+- 상태: 해결 (2026-12-08, EAS 빌드 334ffbf0 로그: `patch-package 8.0.1`, `Applying patches...`, `expo-modules-jsi@58.0.24 ✔`). devDependency여도 EAS 설치 단계에서 postinstall이 패치를 적용했다. 판정 시점의 위험 평가는 아래 판정 갱신 참고
 
 ### QA-024. 패치된 expo-modules-jsi의 Swift 컴파일 미확인 (2026-12-07)
 - 등급: P1
@@ -288,7 +291,7 @@
 - 확인 (2026-12-07, `scratchpad/xcbuild5.log`): 스킴 CalendarCore 빌드(`-configuration Debug -sdk iphoneos`)가 `BUILD SUCCEEDED`, 오류 0건. 의존성 그래프에 `CalendarCore → ExpoModulesCore → ExpoModulesJSI`가 있고, 'Build ExpoModulesJSI xcframework' 단계가 "Built xcframework successfully in 29s (ios-arm64 외 5개 슬라이스)"를 찍었다. 이 단계가 패치된 `apple/Sources`를 nested 프로젝트로 컴파일해 xcframework를 만든다. 패치 적용 시각(11:17)이 빌드(11:18~11:19)보다 앞선다
 - 한계: 로그에는 `JavaScriptObject.swift` 개별 컴파일 줄이 없다(nested xcodebuild 출력이 잘려 있음). 중간 산출물도 `npm install`로 지워져서 파일 단위 증거는 없다
 - 판정: 해결 (로컬 빌드 기준, 오류 0건과 xcframework 성공으로 확인). 첫 EAS 빌드에서 재확인은 계속 권장
-- 상태: 해결 (2026-12-07, xcbuild5.log 기준)
+- 상태: 해결 (2026-12-07, xcbuild5.log 기준). 2026-12-08 EAS 빌드 334ffbf0에서도 전체 아카이브 에러 0으로 재확인
 
 ### QA-025. 패치 본문 정리 (2026-12-07)
 - 등급: P2
@@ -335,7 +338,7 @@
 - 등급: P2
 - 내용: `expo` 58.1.1의 engines는 `node ^22.13.0 || ^24.3.0 || ^26.0.0 || >=27.0.0`이다. EAS 기본 Node 버전은 이 맥에서 확인할 수 없다. `eas.json`에 Node 지정은 없다
 - 수정 방향: 첫 EAS 빌드 로그에서 `node -v` 줄을 확인한다. 범위 밖이면 빌드 프로필에 Node 버전을 고정한다 (키 이름은 EAS 문서로 확인 후)
-- 상태: 첫 빌드 로그 확인 대기
+- 상태: 해결 (2026-12-08, EAS 빌드 334ffbf0 로그: Node.js 22.23.4. expo engines 조건 `^22.13.0` 충족)
 
 ### QA-033. 커밋 메시지와 diff 불일치 (reviewer, 2026-12-08)
 - 등급: P3
@@ -346,12 +349,13 @@
 ### QA-023 판정 갱신 (reviewer, 2026-12-08)
 - 내용: `eas.json`의 어떤 프로필에도 `env`나 `NODE_ENV`가 없다. production 프로필은 development와 같은 설치 환경이라 새 위험을 더하지 않는다. `patch-package`는 devDependencies에 그대로 둔다. 첫 빌드 로그에서 postinstall이 `patch-package`를 실행해 패치 줄을 찍는지 확인하면 끝난다
 - EXPO_USE_PRECOMPILED_MODULES: `expo-modules-autolinking` 코드상 opt-in(기본 꺼짐)이다. EAS에 넣으면 패치 안 된 미리 컴파일된 expo-modules-jsi가 링크되어 Xcode 26.2 오류가 되살아난다. eas.json에 넣지 않는다
-- 상태: 판정 유지 P1 (위험 낮음, 첫 빌드 로그 확인 남음)
+- 상태: 2026-12-08 해결 (EAS 빌드 334ffbf0 로그에서 postinstall과 패치 적용 확인). 등급 P1은 그대로 두고 상태만 해결로 바꿨다
+- 참고: `patch-package`를 dependencies로 옮기는 권고는 아직 하지 않았다 (Gilbert 결정 대기, 동작 영향 없음)
 
 ## 기기 판정 보류 항목 요약
 
 Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으로 판정할 수 없는 항목이다.
-- QA-002: 앱 타깃 전체 빌드는 첫 EAS 빌드에서 확인 (CalendarCore 컴파일은 2026-12-07 통과)
+- QA-002: 해결 (12/8 EAS 빌드 전체 아카이브 성공, CalendarCore 컴파일은 2026-12-07 통과). 기기 판정 대상 아님
 - QA-003: 백업 복원 기기에서 확인
 - QA-001: StoreKit 로컬 파일(`storekit/Hanhae.storekit`) 구매, 복원, 재시작 확인 (RevenueCat 아님). 절차는 `docs/qa/device-test.md` 11절
 - QA-020: 저장 공간 부족 상태의 구매 (재현 어려움, 코드 수정 뒤 확인)

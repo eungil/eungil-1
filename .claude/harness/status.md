@@ -2,9 +2,12 @@
 
 어느 Claude 계정에서 작업하든 이 파일이 상태의 정본이다. 작업 전 읽고, 끝나면 고쳐서 커밋한다.
 
-마지막 갱신: 2026-12-08 (앱 이름 또 한 살, 제목 확정 T-37, 문서 표시 이름, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
+마지막 갱신: 2026-12-08 (첫 EAS production 빌드 성공과 TestFlight 업로드, 앱 이름 또 한 살, 제목 확정 T-37, 문서 표시 이름, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
+- 12/8 첫 EAS 빌드 성공: production 334ffbf0, FINISHED, 빌드 번호 8 (인증서 재시도로 번호가 먼저 올라감), 커밋 fd35948. Xcode 27.1 (27A9275), Node.js 22.23.4, eas-cli 28.2.0. 전체 아카이브와 내보내기 에러 0. patch-package 적용 확인 (QA-023, QA-024 해결), Node 확인 (QA-032 해결), Swift 컴파일 확인 (QA-002 해결). 경고는 남음 (QA-022)
+- 12/8 인증: Apple ID 로그인은 옛 eas-cli 18.8.1에서 "iTunes service key is empty" 뒤 Apple 500으로 실패. eas-cli 28.2.0과 App Store Connect API 키(관리자, 파일은 `~/.config/hanhae`, 환경 변수로 주입)로 해결. 팀 유형 개인. App Store Connect 앱 생성 (Apple ID 6844538072, 이름 "또 한 살", SKU `ttohansal`), `eas.json` ascAppId 커밋 3c5a482
+- 12/8 업로드: `eas submit`은 non-interactive에서 API 키를 못 써서 실패. IPA를 받아 `xcrun altool --upload-app`으로 올렸다. 절차는 `docs/qa/device-test.md` 13절 (키 값은 적지 않음). TestFlight 처리 대기, 기기 확인 TF-01 ~ TF-04 남음 (12절). 이 빌드는 기기 판정이 아니다
 - 12/8: QA-030(커밋 이메일 noreply, 이력은 그대로), QA-031(최소 iOS 16.4 확정, 문서 맞춤) 해결. 이력 재작성 안 함
 - 12/6 결제 구조 교체(f95f10d, 리뷰어 P0 수정 4efde30, qa 통과 9ab9e2c, push): RevenueCat 계획 → expo-iap(StoreKit 2). Pro 평생 1회 비소모성, 상품 ID `PRO_LIFETIME_ID`(`src/lib/purchase.ts`). 판정은 StoreKit 거래 내역, 로컬 `pro.json`은 캐시. 복원 버튼 있음. 무료는 미리보기만(워터마크 + 저해상도, Swift `renderPreview(..., watermark)`), PDF는 Pro만. QA-001 코드 수정. 기기 확인 대기: 구매, 재시작 뒤 유지, 복원, StoreKit 설정 파일 시험(`storekit/Hanhae.storekit`, Xcode 설치 후)
 - master: 스캐폴드 + 에이전트 팀 + 브랜치 병합(74d7cb1, reviewer "고친 뒤 병합") + 1차 수정
@@ -28,7 +31,7 @@
 
 ## 다음 할 일
 1. 완료: 브랜치 병합 판단(T-01), QA 시나리오(T-03)
-2. Gilbert: EAS 로그인 (T-04). 상표 키프리스 검색 "또 한 살" 9류, 16류 (T-36, 12/10). 나머지 결정 목록은 `docs/tasks.md` 맨 아래. 최우선은 T-36 (상표 결과에 따라 이름이 바뀌면 T-35 전체가 다시 열린다)
+2. Gilbert: EAS 로그인 완료 (T-04, 12/8). TestFlight 처리 뒤 TF-01 ~ TF-04 확인. 상표 키프리스 검색 "또 한 살" 9류, 16류 (T-36, 12/10). 나머지 결정 목록은 `docs/tasks.md` 맨 아래. 최우선은 T-36 (상표 결과에 따라 이름이 바뀌면 T-35 전체가 다시 열린다)
 3. hanhae-app, hanhae-pm: 무료 미리보기 문구 일치 (T-32, 12/9)와 App Store Connect에 비소모성 상품 1종 ₩9,900 등록 (T-19, 유료 계정 뒤). QA-020(P1) 구매 뒤 캐시 저장 실패 시 문구 오류 수정 → 코드 수정 완료(12/6, 복원 경로 포함), 기기 B-12 확인 대기
 4. hanhae-designer: 템플릿 스펙과 목업, 최소 글자 크기 (T-33) → 템플릿 수와 컷라인 결정(Gilbert)
-5. 12/7 착수: 병합됨 → EAS 개발 빌드(T-05)로 Swift 첫 컴파일
+5. 12/8 완료: EAS 첫 빌드와 업로드 (T-05, T-26 진행 중). 다음은 TestFlight 처리 끝나면 기기에서 TF-01 ~ TF-04 (`docs/qa/device-test.md` 12절), 그다음 T-06. 다음 빌드 업로드는 13절

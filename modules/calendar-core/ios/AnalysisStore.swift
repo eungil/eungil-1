@@ -93,8 +93,14 @@ final class AnalysisStore {
     }
     Self.excludeFromBackup(dbURL)
     exec("PRAGMA journal_mode=WAL")
+    // 스키마 버전 2: 얼굴 특징 벡터 계산이 바뀌어 예전 분석과 예전 주인공 중심은 쓸 수 없다. 한 번만 버린다(주인공은 다시 고른다).
+    if userVersion() < 2 {
+      exec("DROP TABLE IF EXISTS analysis")
+      exec("DROP TABLE IF EXISTS subjects")
+      exec("PRAGMA user_version = 2")
+    }
     exec("""
-      CREATE TABLE IF NOT EXISTS analysis (
+      CREATE TABLE IF NOT EXISTS analysis_v2 (
         asset_id TEXT PRIMARY KEY,
         modified REAL NOT NULL,
         data BLOB NOT NULL
@@ -112,6 +118,13 @@ final class AnalysisStore {
       """)
   }
 
+  private func userVersion() -> Int32 {
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &stmt, nil) == SQLITE_OK else { return 0 }
+    defer { sqlite3_finalize(stmt) }
+    return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0
+  }
+
   @discardableResult
   private func exec(_ sql: String) -> Bool {
     sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
@@ -123,7 +136,7 @@ final class AnalysisStore {
   func analysis(for id: String, modified: Double) -> Analysis? {
     lock.lock(); defer { lock.unlock() }
     var stmt: OpaquePointer?
-    guard sqlite3_prepare_v2(db, "SELECT modified, data FROM analysis WHERE asset_id = ?", -1, &stmt, nil) == SQLITE_OK else {
+    guard sqlite3_prepare_v2(db, "SELECT modified, data FROM analysis_v2 WHERE asset_id = ?", -1, &stmt, nil) == SQLITE_OK else {
       return nil
     }
     defer { sqlite3_finalize(stmt) }
@@ -138,7 +151,7 @@ final class AnalysisStore {
     guard let data = try? encoder.encode(a) else { return }
     lock.lock(); defer { lock.unlock() }
     var stmt: OpaquePointer?
-    guard sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO analysis (asset_id, modified, data) VALUES (?, ?, ?)", -1, &stmt, nil) == SQLITE_OK else {
+    guard sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO analysis_v2 (asset_id, modified, data) VALUES (?, ?, ?)", -1, &stmt, nil) == SQLITE_OK else {
       return
     }
     defer { sqlite3_finalize(stmt) }
@@ -213,7 +226,7 @@ final class AnalysisStore {
       try? FileManager.default.removeItem(atPath: s.thumbPath)
     }
     lock.lock(); defer { lock.unlock() }
-    exec("DELETE FROM analysis")
+    exec("DELETE FROM analysis_v2")
     exec("DELETE FROM subjects")
     exec("VACUUM")
   }

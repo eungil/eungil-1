@@ -9,7 +9,9 @@ final class NoSubjectFoundException: Exception {
 }
 
 /// 주인공 묶기. Vision에는 '같은 사람' 판별 API가 없어 얼굴 영역 특징 벡터의 거리로 근사한다.
-/// 임계값은 12/10 실제 사진첩 테스트에서 조정한다.
+/// 특징 벡터는 얼굴 식별용이 아니라 일반 이미지 유사도(배경, 옷, 조명 포함)라서 거리가 부정확하다.
+/// 그래서 묶기는 품질 높은 얼굴부터 하고, 한 묶음이 전체의 40%를 넘게 삼키면(허브) 그 얼굴만 더 엄격하게 다시 묶는다.
+/// 임계값은 12/10 실제 사진첩 테스트에서 조정한다(기기 확인 필요).
 enum Subjects {
   /// 같은 사람으로 볼 얼굴 벡터 코사인 거리
   static let faceThreshold: Float = 0.32
@@ -17,8 +19,15 @@ enum Subjects {
   static let petThreshold: Float = 0.30
   /// 표본 사진 수 (detectSubjects는 범위 전체가 아니라 고르게 뽑아 빠르게 끝낸다)
   static let sampleSize = 1500
-  /// 후보로 보여 줄 최소 사진 수
+  /// 후보로 보여 줄 최소 사진 수 (표본 안에서)
   static let minCount = 3
+  /// 사람 후보 최대 수. JS가 더 큰 값을 줘도 이 수까지만 만든다
+  static let maxPeople = 8
+  /// 반려동물 후보 최대 수
+  static let maxPets = 3
+  /// 허브 판정: 전체 얼굴의 이 비율을 넘고, 이 수보다 많이 묶인 묶음을 다시 묶는다
+  static let hubShare = 0.4
+  static let hubMinCount = 50
 
   struct Member {
     let assetId: String
@@ -45,10 +54,26 @@ enum Subjects {
     }
   }
 
-  /// 탐욕적으로 묶은 뒤, 중심이 가까운 묶음끼리 한 번 더 합친다
-  static func cluster(_ members: [Member], threshold: Float) -> [Cluster] {
+  /// 품질 높은 얼굴부터 묶는다(첫 중심이 흐린 얼굴에 끌리지 않게). 합친 뒤 작은 묶음은 가장 가까운 큰 묶음에 붙인다.
+  /// 허브(전체의 40% 넘게 묶인 묶음)는 그 얼굴들만 임계값을 0.8배로 줄여 한 번 더 나눈다(최대 2단계).
+  static func cluster(_ members: [Member], threshold: Float, depth: Int = 0) -> [Cluster] {
+    let grouped = clusterOnce(members, threshold: threshold)
+    guard depth < 2 else { return grouped }
+    var out: [Cluster] = []
+    for c in grouped {
+      if Double(c.members.count) > hubShare * Double(members.count),
+         c.members.count > hubMinCount {
+        out += cluster(c.members, threshold: threshold * 0.8, depth: depth + 1)
+      } else {
+        out.append(c)
+      }
+    }
+    return out
+  }
+
+  private static func clusterOnce(_ members: [Member], threshold: Float) -> [Cluster] {
     var clusters: [Cluster] = []
-    for m in members {
+    for m in members.sorted(by: { $0.quality > $1.quality }) {
       var best: Cluster?
       var bestD = Float.greatestFiniteMagnitude
       for c in clusters {
@@ -65,7 +90,14 @@ enum Subjects {
     }
     var merged: [Cluster] = []
     for c in clusters.sorted(by: { $0.members.count > $1.members.count }) {
-      if let target = merged.first(where: { Vec.distance($0.centroid, c.centroid) < threshold * 0.8 }) {
+      // 여러 묶음 가운데 가장 가까운 곳에 합친다(처음 맞는 곳이 아니라)
+      var target: Cluster?
+      var targetD = Float.greatestFiniteMagnitude
+      for m in merged {
+        let d = Vec.distance(m.centroid, c.centroid)
+        if d < targetD { targetD = d; target = m }
+      }
+      if let target, targetD < threshold * 0.8 {
         c.members.forEach { target.add($0) }
       } else {
         merged.append(c)
@@ -106,18 +138,21 @@ enum Subjects {
     )
 
     AnalysisStore.shared.deleteUnpinnedSubjects()
-    let people = cluster(faces, threshold: faceThreshold).map { ($0, "person") }
-    let animals = cluster(pets, threshold: petThreshold).map { ($0, "pet") }
-    let ranked = (people + animals)
-      .filter { $0.0.assetIds.count >= minCount }
-      .sorted { $0.0.assetIds.count > $1.0.assetIds.count }
+    let personLimit = min(max(1, limit), maxPeople)
+    // 사람은 많이 나온 순으로 최대 personLimit명, 반려동물은 최대 maxPets마리
+    let people = cluster(faces, threshold: faceThreshold)
+      .filter { $0.assetIds.count >= minCount }
+      .sorted { $0.assetIds.count > $1.assetIds.count }
+      .prefix(personLimit)
+    let animals = cluster(pets, threshold: petThreshold)
+      .filter { $0.assetIds.count >= minCount }
+      .sorted { $0.assetIds.count > $1.assetIds.count }
+      .prefix(maxPets)
 
-    // 사람 후보는 limit개, 반려동물은 따로 최대 3개
-    let chosen = Array(ranked.filter { $0.1 == "person" }.prefix(limit)) + Array(ranked.filter { $0.1 == "pet" }.prefix(3))
     var out: [[String: Any]] = []
-    for (c, kind) in chosen {
-      // 전체 범위에서는 표본보다 많이 나오므로 표본 비율로 사진 수를 추정한다
-      let scale = Double(assets.count) / Double(max(1, sample.count))
+    // 전체 범위에서는 표본보다 많이 나오므로 표본 비율로 사진 수를 추정한다
+    let scale = Double(assets.count) / Double(max(1, sample.count))
+    for (c, kind) in people.map({ ($0, "person") }) + animals.map({ ($0, "pet") }) {
       let record = await save(cluster: c, kind: kind, estimatedCount: Int((Double(c.assetIds.count) * scale).rounded()))
       out.append(json(record))
     }
@@ -163,15 +198,24 @@ enum Subjects {
   private static func save(cluster c: Cluster, kind: String, estimatedCount: Int) async -> SubjectRecord {
     let id = "subj_" + UUID().uuidString.prefix(8).lowercased()
     let url = thumbsDirectory.appendingPathComponent("\(id).jpg")
-    // 얼굴이 가장 크고 잘 나온 사진으로 카드 썸네일을 만든다
-    if let best = c.members.max(by: { $0.quality * $0.box[2] < $1.quality * $1.box[2] }),
-       let asset = PhotoLoader.asset(best.assetId),
-       let image = await PhotoLoader.image(asset, side: 768, network: false),
-       let face = cropSquare(image, box: best.box),
-       let data = UIImage(cgImage: face).jpegData(compressionQuality: 0.85) {
+    // 얼굴이 크고 잘 나온 사진으로 카드 썸네일을 만든다. iCloud 원본만 있거나 실패하면 다음 후보로 넘어간다
+    let candidates = c.members.sorted { $0.quality * $0.box[2] > $1.quality * $1.box[2] }.prefix(3)
+    for best in candidates {
+      guard let asset = PhotoLoader.asset(best.assetId),
+            let image = await PhotoLoader.image(asset, side: 768, network: false),
+            let face = cropSquare(image, box: best.box),
+            let data = UIImage(cgImage: face).jpegData(compressionQuality: 0.85) else { continue }
       try? data.write(to: url, options: .atomic)
+      break
     }
-    let record = SubjectRecord(id: id, kind: kind, centroid: c.centroid, count: estimatedCount, thumbPath: url.path, pinned: false)
+    let record = SubjectRecord(
+      id: id,
+      kind: kind,
+      centroid: c.centroid,
+      count: estimatedCount,
+      thumbPath: url.path,
+      pinned: false
+    )
     AnalysisStore.shared.saveSubject(record)
     return record
   }

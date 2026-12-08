@@ -772,7 +772,7 @@ enum Renderer {
     let format = UIGraphicsPDFRendererFormat()
     format.documentInfo = [
       kCGPDFContextTitle as String: project.title ?? "\(project.calendarYear) 달력",
-      kCGPDFContextCreator as String: "한해달력",
+      kCGPDFContextCreator as String: "또 한 살",
     ]
     let renderer = UIGraphicsPDFRenderer(bounds: bounds, format: format)
     var cancelled = false
@@ -836,7 +836,7 @@ enum Renderer {
 
   /// 무료 미리보기 워터마크: 페이지 가운데에 대각선 글자, 반투명. 페이지 pt 좌표로 그린다.
   private static func drawWatermark(size: CGSize, in ctx: CGContext) {
-    let text = "한해달력 미리보기" as NSString
+    let text = "또 한 살 미리보기" as NSString
     let fontSize = size.width * 0.085
     let font = UIFont(name: FontNames.sansSemiBold, size: fontSize) ?? UIFont.systemFont(ofSize: fontSize, weight: .semibold)
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(white: 0, alpha: 0.16)]

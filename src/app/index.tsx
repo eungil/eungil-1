@@ -77,7 +77,7 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <Screen title="한해달력" lead="작년 사진에서 달마다 한 장씩 골라, 인쇄소에 바로 맡길 수 있는 달력 파일을 만들어요.">
+      <Screen title="또 한 살" lead="작년 사진에서 달마다 한 장씩 골라, 인쇄소에 바로 맡길 수 있는 달력 파일을 만들어요.">
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24 }}>
           {EXAMPLES.map((ex) => (
             <View key={ex.title} style={{ width, paddingHorizontal: 24 }}>

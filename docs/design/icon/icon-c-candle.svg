@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>또 한 살 시안 C: 생일 초 하나</title>
+  <rect width="1024" height="1024" fill="#2B4FD1"/>
+  <!-- 불꽃 -->
+  <path d="M512 214 C 548 262, 566 296, 566 324 C 566 352, 542 370, 512 370 C 482 370, 458 352, 458 324 C 458 296, 476 262, 512 214 Z" fill="#FF8A3D"/>
+  <path d="M512 282 C 528 304, 535 318, 535 332 C 535 344, 525 352, 512 352 C 499 352, 489 344, 489 332 C 489 318, 496 304, 512 282 Z" fill="#FFF1A8"/>
+  <!-- 초 -->
+  <rect x="482" y="384" width="60" height="206" rx="12" fill="#FFE46B"/>
+  <!-- 케이크 -->
+  <rect x="206" y="590" width="612" height="66" rx="22" fill="#FFFFFF"/>
+  <rect x="206" y="640" width="612" height="196" rx="22" fill="#FFFFFF"/>
+  <rect x="206" y="700" width="612" height="10" fill="#FFFFFF"/>
+</svg>

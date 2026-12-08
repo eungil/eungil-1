@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>또 한 살 시안 B: 문틀 키재기 눈금</title>
+  <rect width="1024" height="1024" fill="#2E5E4E"/>
+  <!-- 기둥 -->
+  <rect x="466" y="150" width="92" height="760" rx="46" fill="#F4EFE6"/>
+  <!-- 눈금: 아래에서 위로 한 해씩 -->
+  <rect x="430" y="690" width="164" height="34" rx="17" fill="#F4EFE6"/>
+  <rect x="430" y="500" width="164" height="34" rx="17" fill="#F4EFE6"/>
+  <rect x="430" y="310" width="164" height="34" rx="17" fill="#F4EFE6"/>
+  <!-- 올해 눈금 -->
+  <rect x="430" y="150" width="164" height="34" rx="17" fill="#FFCB47"/>
+</svg>

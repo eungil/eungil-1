@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>또 한 살 시안 D: 떡국 한 그릇</title>
+  <rect width="1024" height="1024" fill="#5C1B2E"/>
+  <!-- 그릇 -->
+  <path d="M206 474 H818 C818 694 690 812 512 812 C334 812 206 694 206 474 Z" fill="#FFFFFF"/>
+  <rect x="180" y="440" width="664" height="54" rx="27" fill="#FFFFFF"/>
+  <ellipse cx="512" cy="468" rx="282" ry="34" fill="#E6E1D6"/>
+  <!-- 떡국 -->
+  <ellipse cx="398" cy="466" rx="80" ry="24" fill="#FFFFFF" stroke="#C9C2B2" stroke-width="6"/>
+  <ellipse cx="520" cy="462" rx="80" ry="24" fill="#FFFFFF" stroke="#C9C2B2" stroke-width="6"/>
+  <ellipse cx="640" cy="468" rx="80" ry="24" fill="#FFFFFF" stroke="#C9C2B2" stroke-width="6"/>
+  <!-- 고명 -->
+  <circle cx="600" cy="418" r="22" fill="#3E9B5F"/>
+  <circle cx="454" cy="500" r="14" fill="#3E9B5F"/>
+</svg>

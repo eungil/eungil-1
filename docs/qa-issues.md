@@ -256,6 +256,14 @@ EAS 첫 빌드 (2026-12-08) 요약: 빌드 334ffbf0-1ea0-4993-9bc9-55569b5b775d,
 - 담당: hanhae-app
 - 상태: 남음 (기기 확인)
 
+### QA-042. 패키지 업데이트 리뷰 (reviewer, 2026-12-09)
+- 등급: P2
+- 내용: `expo` ~58.1.2, `expo-router` ~58.0.35, `expo-file-system` ~58.0.17, `react-native-screens` ~4.31.0으로 올린 변경을 검토했다. lock의 resolved 주소는 모두 registry.npmjs.org이고, 메이저 변경과 git, file 의존성은 없다. `react-native`(0.88.1)와 `expo-modules-jsi`(58.0.24)는 그대로라 `patches/expo-modules-jsi+58.0.24.patch`가 적용된 상태다. `react-native-screens` 4.31.0의 Stack v4 변경은 expo-router 기본 Stack(`fork/native-stack`, v4 참조 없음)에 해당하지 않는다. `headerTransparent: false`도 그대로다. `expo-doctor` 20/20, `typecheck`, `eslint .` 통과
+- 참고 1: `npm audit --omit=dev`에 moderate 3건(minimatch 7.0.0 to 11.0.7, `@expo/fingerprint` 경유, 빌드 도구 쪽)이 있다. HEAD lock에도 같은 버전이 있던 기존 항목이다. `npm audit fix --force`는 expo 52로 내리므로 쓰지 않는다. 앱 번들에 들어가지 않는 개발 의존성이다
+- 참고 2: 전이 의존성 `ws` 7.5.14가 `@react-native/dev-middleware` 아래에 새로 잡혔다(개발 서버 전용)
+- 담당: hanhae-app (의존성 정리 시 확인)
+- 상태: 남음 (audit은 expo 메이저 업을 기다리는 항목)
+
 ## P3
 
 ### QA-009. device-test.md의 "막힘 요인"이 이미 해결된 내용이다
@@ -421,5 +429,5 @@ Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으�
 - 6. 사진 정보와 키 (확인): 메일 본문에는 앱 버전, 빌드 번호, iOS 버전, 기기 모델 이름만 들어간다. 제목과 본문 모두 `encodeURIComponent`로 인코딩한다. 처리방침 3절 설명과 일치한다 (12/9 curl 대조)
 - 7. 가운데점 (수정됨): 사용자에게 보이는 문구의 가운데점을 쉼표, 콜론, 마침표로 바꿨다. 주석의 가운데점은 그대로 뒀다 (QA-039와 같은 기준). 화면 문구 기준 남은 가운데점은 0건
 - 8. 처리방침과 코드 대조 (P3, 미수정): 처리방침 1절 "앱이 다루는 정보" 목록에 리뷰 요청 기록(`review.json`, 공유 횟수와 요청 여부)이 없다. 개인 정보는 아니지만 목록이 완전해야 하니 한 줄 추가를 권한다. 수정은 gh-pages 브랜치에서 한다. 나머지 대조 항목(백업 제외, 권한 하나, 외부 전송 없음, 분석 도구 없음, 문의 메일 내용)은 코드와 일치했다
-- 9. 검사 (12/9): `npm run typecheck` 통과, `npx eslint .` 통과, `expo-doctor` 19/20 통과. 실패 1건은 이번 변경과 무관한 기존 버전 어긋남(expo ~58.1.2 대 58.1.1, expo-file-system, expo-router, react-native-screens 4.31 대 4.30.1)이다. 새 패키지 `expo-device`, `expo-store-review`는 어긋남이 없다. P3, 별도 처리
-- 상태: 1, 2, 3, 4, 5, 6, 7 해결 또는 확인. 8, 9는 P3 미수정
+- 9. 검사 (12/9): `npm run typecheck` 통과, `npx eslint .` 통과. `expo-doctor`는 처음 19/20이었고 실패 1건은 기존 버전 어긋남(expo ~58.1.2 대 58.1.1, expo-file-system, expo-router, react-native-screens 4.31 대 4.30.1)이었다. `npx expo install --fix`로 맞춘 뒤 20/20 통과. 새 패키지 `expo-device`, `expo-store-review`는 어긋남이 없었다. 해결 (12/9)
+- 상태: 1, 2, 3, 4, 5, 6, 7, 9 해결 또는 확인. 8은 P3 미수정

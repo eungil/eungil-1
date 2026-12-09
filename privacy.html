@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개인정보 처리방침 | 또 한 살</title>
+<meta name="description" content="또 한 살 앱의 개인정보 처리방침. 서버가 없고, 사진과 얼굴 분석은 기기 안에서만 처리합니다.">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    color: #222;
+    background: #fff;
+  }
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 32px 20px 48px;
+  }
+  h1 { font-size: 28px; margin: 0 0 8px; }
+  h2 { font-size: 19px; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #ddd; }
+  p { margin: 0 0 12px; }
+  ul { margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 8px; }
+  .date { color: #555; margin-bottom: 24px; }
+  a { color: #1a5fb4; }
+  footer {
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid #ddd;
+    font-size: 14px;
+    color: #666;
+  }
+  @media (max-width: 480px) {
+    main { padding: 24px 16px 40px; }
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<h1>개인정보 처리방침</h1>
+<p class="date">시행일: 2026년 12월 10일</p>
+
+<p>또 한 살(이하 '앱')은 아이폰 안에서만 동작하는 앱입니다. 개발자가 운영하는 서버가 없으며, 앱은 사용자의 정보를 개발자에게 보내지 않습니다.</p>
+
+<h2>1. 앱이 다루는 정보와 저장 위치</h2>
+<ul>
+  <li><strong>사진 보관함의 사진</strong>: 앱은 사진을 읽기만 합니다. 사진을 수정하거나 지우지 않습니다. 사진 분석(얼굴과 동물 인식, 사진 품질 점수)은 아이폰 안에서만 합니다.</li>
+  <li><strong>얼굴 특징 수치와 분석 결과</strong>: 같은 사람을 묶어 주인공 후보를 만들기 위한 숫자 값과 달별 추천 목록입니다. 앱 전용 저장 공간에 두며, 기기 백업(iCloud 백업 등)에서는 제외합니다.</li>
+  <li><strong>썸네일</strong>: 화면에 보여 주기 위한 작은 이미지입니다. 기기의 임시 저장 공간(캐시)에 두며, 아이폰이 저장 공간이 부족할 때 지울 수 있습니다.</li>
+  <li><strong>달력 정보</strong>: 달력 제목, 입력한 이름과 생일, 고른 사진의 식별자(사진 보관함 안의 ID), 디자인 설정입니다. 앱 문서 폴더에 파일로 저장하며, 기기 백업에 포함될 수 있습니다.</li>
+  <li><strong>구매 상태</strong>: Pro 구매 여부를 기기에 한 줄로 기록해 두어 앱을 빨리 열 수 있게 합니다. 정본은 Apple의 구매 내역입니다.</li>
+  <li><strong>만든 PDF</strong>: 공유 시트로 보내기 위해 기기의 임시 저장 공간에 만들어집니다.</li>
+</ul>
+
+<h2>2. 수집하지 않는 정보</h2>
+<p>앱은 다음 정보를 수집하지 않습니다. 개발자 서버로 보내지도 않습니다.</p>
+<ul>
+  <li>이메일, 연락처, 위치</li>
+  <li>기기 고유 식별자, 광고 식별자</li>
+  <li>사용 기록과 분석 데이터</li>
+  <li>충돌 보고 데이터</li>
+</ul>
+<p>앱에는 분석 도구, 광고 SDK, 충돌 보고 도구를 넣지 않았습니다.</p>
+
+<h2>3. 기기 밖으로 나가는 경우</h2>
+<ul>
+  <li><strong>문의 메일</strong>: 사용자가 '문의하기'를 눌러 메일 앱에서 직접 보내는 메일입니다. 앱 버전, 빌드 번호, iOS 버전, 기기 모델 이름이 본문에 미리 적혀 있으며, 사용자가 지우고 보낼 수 있습니다.</li>
+  <li><strong>PDF 내보내기</strong>: 사용자가 공유 시트에서 고른 곳(메일, 파일 앱, 인쇄소 앱 등)으로 보냅니다. 그 뒤의 처리는 받는 곳의 정책을 따릅니다.</li>
+  <li><strong>iCloud 사진 원본</strong>: 원본이 iCloud에만 있으면 Apple의 iCloud 사진 기능이 기기로 내려받습니다. 앱이 이 과정에서 사진을 외부로 보내지는 않습니다.</li>
+</ul>
+
+<h2>4. 결제</h2>
+<p>Pro 구매는 Apple 앱스토어의 인앱 구매(StoreKit)로 처리합니다. 결제 정보, 결제 수단, 영수증은 Apple이 처리하며, 앱 개발자는 이 정보를 받지 않습니다. Apple의 개인정보 처리방침은 <a href="https://www.apple.com/legal/privacy/">Apple 개인정보 처리방침</a>에서 볼 수 있습니다.</p>
+
+<h2>5. 제3자 제공과 판매</h2>
+<p>앱이 다루는 정보는 모두 기기 안에 있고 개발자가 받지 않으므로, 제3자에게 제공하거나 판매하지 않습니다. 광고 목적으로 쓰지 않습니다.</p>
+
+<h2>6. 아이 정보</h2>
+<p>앱에서 아이의 이름과 생일을 입력할 수 있습니다. 이 정보는 보호자가 입력하며, 기기 안에만 저장되고 개발자에게 전송되지 않습니다. 입력은 선택 사항입니다.</p>
+
+<h2>7. 권한</h2>
+<p>앱이 요청하는 권한은 사진 보관함 접근뿐입니다. 카메라, 위치, 연락처 권한은 요청하지 않습니다. 권한은 아이폰 설정의 또 한 살 항목에서 언제든 바꿀 수 있습니다. 권한을 끄면 달력을 만들 수 없습니다.</p>
+
+<h2>8. 보관과 삭제</h2>
+<p>앱 안의 정보는 기기에만 있습니다. 앱을 삭제하면 앱 안의 달력, 분석 결과, 썸네일이 함께 지워집니다. 기기 백업에 들어간 달력 정보는 백업을 지우거나 바꿀 때까지 남을 수 있습니다. 공유해서 보낸 PDF는 받은 곳에서 직접 지워야 합니다.</p>
+
+<h2>9. 방침의 변경</h2>
+<p>이 방침의 내용이 바뀌면 이 페이지를 고치고 상단의 시행일을 바꿉니다.</p>
+
+<h2>10. 문의</h2>
+<p>개인정보에 관한 문의는 <a href="mailto:tfather1988@gmail.com">tfather1988@gmail.com</a>으로 보내 주세요. 문의 메일의 내용은 답변하는 데만 씁니다. 다른 목적으로 쓰거나 제3자에게 주지 않습니다.</p>
+
+<footer>
+  <p><a href="index.html">또 한 살 지원 페이지로 돌아가기</a></p>
+</footer>
+
+</main>
+</body>
+</html>

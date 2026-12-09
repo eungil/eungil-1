@@ -9,6 +9,7 @@ import { failedMonthParam, koreanError } from '@/src/lib/errors';
 import { OTHER_PRESETS_ENABLED } from '@/src/lib/flags';
 import { FALLBACK_PRICE } from '@/src/lib/purchase';
 import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
+import { recordPdfShareOpened } from '@/src/lib/review';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
@@ -130,15 +131,27 @@ export default function ExportScreen() {
     }
     // PDF는 이미 만들어졌다. 공유 실패는 PDF 실패로 보지 않고 '다시 보내기'로 이어간다
     setStep({ kind: 'done', uri: r.uri, warnings: r.warnings });
-    await share(r.uri).catch(() => {
+    let opened = false;
+    try {
+      opened = await share(r.uri);
+    } catch {
+      opened = false;
+    }
+    if (!opened) {
       Alert.alert('보내기 창을 열지 못했어요', 'PDF는 만들어 두었어요. "다시 보내기" 버튼으로 다시 시도해 주세요.');
-    });
+      return;
+    }
   }
 
-  async function share(uri: string) {
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: '인쇄 파일 보내기' });
-    }
+  /**
+   * 공유 시트를 띄웠으면 true, 이 기기에서 공유를 쓸 수 없으면 false.
+   * 시트가 닫힌 뒤 공유 횟수를 기록하고, 두 번째 공유부터 리뷰를 한 번 부탁한다 (review.ts)
+   */
+  async function share(uri: string): Promise<boolean> {
+    if (!(await Sharing.isAvailableAsync())) return false;
+    await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: '인쇄 파일 보내기' });
+    await recordPdfShareOpened();
+    return true;
   }
 
   function specText() {

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarCore from '@/modules/calendar-core';
 import { Button, colors, Note, Screen } from '@/src/components/ui';
+import { openSupportMail } from '@/src/lib/support';
 import { loadLastProject, type Saved } from '@/src/lib/storage';
 import { useProject } from '@/src/store/project';
 
@@ -94,6 +95,9 @@ export default function Onboarding() {
           />
         ) : null}
         <Button label={saved ? '새 달력 만들기' : '시작하기'} kind={saved ? 'secondary' : 'primary'} onPress={start} disabled={busy} />
+        <Pressable accessibilityRole="button" onPress={openSupportMail} hitSlop={12} style={styles.support}>
+          <Text style={styles.supportText}>문의하기</Text>
+        </Pressable>
       </Screen>
     </SafeAreaView>
   );
@@ -129,4 +133,6 @@ const styles = StyleSheet.create({
   exGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
   exDay: { width: `${100 / 7}%`, fontSize: 11, color: colors.ink, textAlign: 'center', paddingVertical: 2 },
   exNote: { position: 'absolute', top: 12, left: 14, fontSize: 12, color: colors.ink, opacity: 0.7 },
+  support: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12, marginTop: 4 },
+  supportText: { fontSize: 13, color: colors.quiet },
 });

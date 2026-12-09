@@ -27,6 +27,14 @@
 
 심사 메모: 사진 분석은 기기 안(PhotoKit, Vision)에서만 한다. 서버로 보내지 않는다.
 
+## 지원 URL과 개인정보 처리방침 URL (12/9 배포)
+- 지원 URL: https://eungil.github.io/eungil-1/
+- 개인정보 처리방침 URL: https://eungil.github.io/eungil-1/privacy.html
+- 시행일: 2026-12-10
+- 배포: `gh-pages` 브랜치(master와 분리된 orphan), 파일은 index.html, privacy.html 두 개. Pages 소스는 gh-pages `/`.
+- 문의 메일: tfather1988@gmail.com (지원 페이지와 처리방침에 같은 주소)
+- 수정할 때는 gh-pages 브랜치에서 고친다. master에는 두지 않는다.
+
 ## 개인정보 라벨 (App Store Connect)
 - 데이터 수집: **없음** (서버가 없어 개발자가 받는 데이터가 없다).
 - 근거: 사진과 얼굴 분석 결과는 기기 안에만 저장한다 (기획서 "개인정보" 항목).
@@ -96,6 +104,6 @@ PDF 내보내기는 평생 한 번 결제(₩9,900)로 엽니다. 워터마크 �
 ## 열린 항목
 - 앱 이름 "또 한 살" 상표 확인: 키프리스 검색 아직 안 함 (9류, 16류). Gilbert 확인 대기. 앱스토어 이름 중복은 12/8 Gilbert 조사에서 0건.
 - 번들 ID 확정(12/8): `com.eungil.calendar`. 인앱 구매 제품 ID 확정(12/8): `com.eungil.calendar.pro.lifetime`. App Store Connect 등록만 남음 (T-19).
-- 개인정보 처리방침 URL (Gilbert, T-25)
+- 개인정보 처리방침 URL: 12/9 배포 완료 (아래 "지원 URL과 개인정보 처리방침 URL" 참고). 앱스토어 Connect 입력만 남음 (T-25)
 - Sentry 사용 여부 (라벨 영향, tasks.md Gilbert 결정 4)
 - 코드와 설정의 이름 반영 (hanhae-app): `app.json`의 `name`과 `bundleIdentifier`, 화면 문구, 워터마크 문구 (T-35)

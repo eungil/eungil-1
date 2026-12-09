@@ -410,3 +410,16 @@ Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으�
 - QA-001: StoreKit 로컬 파일(`storekit/Hanhae.storekit`) 구매, 복원, 재시작 확인 (RevenueCat 아님). 절차는 `docs/qa/device-test.md` 11절
 - QA-020: 저장 공간 부족 상태의 구매 (재현 어려움, 코드 수정 뒤 확인)
 - 시나리오 N-01 ~ N-09 전부: `docs/qa/scenarios.md` 10절 참고
+
+### QA-041. 문의하기와 리뷰 요청 변경 리뷰 (reviewer, 2026-12-09, 결정 반영)
+- 등급: P1 (1, 4번은 수정 완료, 2번은 결정으로 해결, 3번은 설명 정정)
+- 1. 공유 실패 판정 (수정됨): `share()`가 공유 시트를 띄웠을 때만 `true`를 돌려주고, 아니면 실패 Alert로 간다. "다시 보내기"는 반환값을 쓰지 않는다
+- 2. 리뷰 시점 (해결, 결정 12/9): PDF 공유 시트를 두 번째로 띄운 뒤 한 번만 리뷰 창을 연다. `expo-sharing`은 취소와 전송을 구분해 주지 않으므로, 시트를 연 횟수로 센다. 이 근사의 손실: 두 번 열고 모두 취소한 사람에게도 묻는다. 리뷰 창은 Apple이 1년에 최대 3번까지만 띄우고, 사용자가 닫을 수 있어서 이 손실은 감수한다
+- 3. TestFlight 동작 (설명 정정, 12/9): 앞서 적은 "TestFlight에서 플래그가 소비된다"는 틀렸다. `expo-store-review`의 `isAvailableAsync`는 `!isRunningFromTestFlight()`를 돌려준다 (`node_modules/expo-store-review/ios/StoreReviewModule.swift`). 그래서 TestFlight 설치본에서는 리뷰 창이 뜨지 않고 `requested`도 세우지 않는다. 공유 횟수(`shares`)만 센다. 배포본(App Store)에서는 두 번째 공유 때 한 번 뜬다. EAS 개발 빌드는 `isRunningFromTestFlight`가 거짓이라 창이 뜰 수 있다. 판정 절차는 `docs/qa/device-test.md` 15-3절
+- 4. 주소 라벨 (수정됨, 결정 12/9): Alert 버튼은 "주소 공유하기"다. 버튼은 `Share.share`를 호출하므로 클립보드 복사가 아니라 공유 시트를 연다
+- 5. 리뷰 플래그 주석 (수정됨): `review.ts` 주석이 실제 동작(3번)과 맞는다
+- 6. 사진 정보와 키 (확인): 메일 본문에는 앱 버전, 빌드 번호, iOS 버전, 기기 모델 이름만 들어간다. 제목과 본문 모두 `encodeURIComponent`로 인코딩한다. 처리방침 3절 설명과 일치한다 (12/9 curl 대조)
+- 7. 가운데점 (수정됨): 사용자에게 보이는 문구의 가운데점을 쉼표, 콜론, 마침표로 바꿨다. 주석의 가운데점은 그대로 뒀다 (QA-039와 같은 기준). 화면 문구 기준 남은 가운데점은 0건
+- 8. 처리방침과 코드 대조 (P3, 미수정): 처리방침 1절 "앱이 다루는 정보" 목록에 리뷰 요청 기록(`review.json`, 공유 횟수와 요청 여부)이 없다. 개인 정보는 아니지만 목록이 완전해야 하니 한 줄 추가를 권한다. 수정은 gh-pages 브랜치에서 한다. 나머지 대조 항목(백업 제외, 권한 하나, 외부 전송 없음, 분석 도구 없음, 문의 메일 내용)은 코드와 일치했다
+- 9. 검사 (12/9): `npm run typecheck` 통과, `npx eslint .` 통과, `expo-doctor` 19/20 통과. 실패 1건은 이번 변경과 무관한 기존 버전 어긋남(expo ~58.1.2 대 58.1.1, expo-file-system, expo-router, react-native-screens 4.31 대 4.30.1)이다. 새 패키지 `expo-device`, `expo-store-review`는 어긋남이 없다. P3, 별도 처리
+- 상태: 1, 2, 3, 4, 5, 6, 7 해결 또는 확인. 8, 9는 P3 미수정

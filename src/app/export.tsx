@@ -159,9 +159,9 @@ export default function ExportScreen() {
     return [
       `[달력 인쇄 사양] ${project.title || `${project.calendarYear} 달력`}`,
       `판형: ${name} ${page.widthMm}×${page.heightMm}mm (재단 전 ${page.widthMm + page.bleedMm * 2}×${page.heightMm + page.bleedMm * 2}mm)`,
-      `재단 여백: 사방 ${page.bleedMm}mm · 안전 영역: 재단선 안쪽 ${page.safeMm}mm`,
+      `재단 여백: 사방 ${page.bleedMm}mm, 안전 영역: 재단선 안쪽 ${page.safeMm}mm`,
       `페이지: 표지 1 + 월 12 + 뒷표지 1 = ${PAGE_COUNT}쪽, 단면`,
-      `해상도: 300dpi · 색상: RGB PDF`,
+      `해상도: 300dpi, 색상: RGB PDF`,
     ].join('\n');
   }
 
@@ -174,7 +174,7 @@ export default function ExportScreen() {
         ))}
       </Row>
       <Text style={styles.spec}>
-        {page.widthMm}×{page.heightMm}mm · 재단 여백 사방 {page.bleedMm}mm · 300dpi RGB PDF · {PAGE_COUNT}쪽
+        {page.widthMm}×{page.heightMm}mm, 재단 여백 사방 {page.bleedMm}mm, 300dpi RGB PDF, {PAGE_COUNT}쪽
       </Text>
       {!isMvpPage(page) ? <Note tone="error">이 판형은 아직 만들 수 없어요. A4 벽걸이를 골라 주세요.</Note> : null}
 

@@ -76,7 +76,7 @@ export default function RangeScreen() {
           </Row>
           <Note>
             사진 {summary.total.toLocaleString()}장
-            {empty > 0 ? ` · 사진이 없는 달 ${empty}개는 앞뒤 달에서 가져올 수 있어요` : ''}
+            {empty > 0 ? `. 사진이 없는 달 ${empty}개는 앞뒤 달에서 가져올 수 있어요` : ''}
           </Note>
         </View>
       ) : peekError ? (

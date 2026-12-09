@@ -90,14 +90,14 @@ export default function PreviewScreen() {
               ) : null}
             </View>
             <Text style={styles.pageLabel}>
-              {pageLabel(item)} · {item + 1}/{PAGE_COUNT}
+              {pageLabel(item)}, {item + 1}/{PAGE_COUNT}
             </Text>
           </View>
         )}
       />
       <View style={styles.footer}>
         <Row>
-          <Chip label="재단선·안전 영역" on={guides} onPress={() => setGuides((v) => !v)} />
+          <Chip label="재단선, 안전 영역" on={guides} onPress={() => setGuides((v) => !v)} />
         </Row>
         {guides ? (
           <Note>빨간 선에서 잘려요. 파란 점선 안쪽에 글자가 있어야 안전해요.</Note>

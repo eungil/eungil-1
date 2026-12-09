@@ -77,13 +77,13 @@ export default function DesignScreen() {
 
       <Label>기념일</Label>
       <Note>
-        {holidays.length > 0 ? `${year}년 공휴일·대체공휴일 ${holidays.length}일은 자동으로 들어가요.` : `${year}년 공휴일 정보는 아직 없어요.`}
+        {holidays.length > 0 ? `${year}년 공휴일, 대체공휴일 ${holidays.length}일은 자동으로 들어가요.` : `${year}년 공휴일 정보는 아직 없어요.`}
         {' '}칸보다 긴 이름은 말줄임으로 표시돼요.
       </Note>
       {project.events.map((e, i) => (
         <View key={`${e.date}-${i}`} style={styles.event}>
           <Text style={styles.eventText}>
-            {Number(e.date.slice(5, 7))}월 {Number(e.date.slice(8, 10))}일 · {e.label}
+            {Number(e.date.slice(5, 7))}월 {Number(e.date.slice(8, 10))}일, {e.label}
           </Text>
           <Pressable accessibilityLabel={`${e.label} 지우기`} onPress={() => removeEvent(i)} hitSlop={10}>
             <Text style={{ color: colors.quiet, fontSize: 18 }}>×</Text>

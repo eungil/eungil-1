@@ -93,7 +93,7 @@ export default function MonthScreen() {
       )}
       {check && check.level !== 'ok' ? (
         <Note tone="error">
-          {check.dpi}dpi · {check.level === 'bad' ? '인쇄하면 많이 흐려요. 덜 확대하거나 다른 사진을 골라 주세요.' : '조금 흐릴 수 있어요.'}
+          {check.dpi}dpi. {check.level === 'bad' ? '인쇄하면 많이 흐려요. 덜 확대하거나 다른 사진을 골라 주세요.' : '조금 흐릴 수 있어요.'}
         </Note>
       ) : current.assetId ? (
         <Note>두 손가락으로 확대하고 끌어서 자를 곳을 정해요.</Note>
@@ -129,7 +129,7 @@ export default function MonthScreen() {
           ) : null}
           <Row>
             <Chip
-              label={slot.locked ? '🔒 잠김 · 다시 추천에서 제외' : '잠그기'}
+              label={slot.locked ? '🔒 잠김, 다시 추천에서 제외' : '잠그기'}
               on={slot.locked}
               onPress={() => updateMonth(m, { locked: !slot.locked })}
             />

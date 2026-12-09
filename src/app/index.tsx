@@ -89,7 +89,7 @@ export default function Onboarding() {
         <Note>사진은 휴대폰 밖으로 전송되지 않아요.</Note>
         {saved ? (
           <Button
-            label={`이어서 만들기${saved.project.title ? ` · ${saved.project.title}` : ''}`}
+            label={`이어서 만들기${saved.project.title ? `: ${saved.project.title}` : ''}`}
             onPress={resume}
             disabled={busy}
           />

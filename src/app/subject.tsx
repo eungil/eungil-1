@@ -79,7 +79,7 @@ export default function SubjectScreen() {
         <View style={{ gap: 8 }}>
           <Row>
             <ActivityIndicator />
-            <Note>사진첩에서 찾는 중{progress ? ` · ${progress.done}/${progress.total}` : ''}</Note>
+            <Note>사진첩에서 찾는 중{progress ? `, ${progress.done}/${progress.total}` : ''}</Note>
           </Row>
           {progress && progress.total > 0 ? <ProgressBar value={progress.done / progress.total} /> : null}
         </View>

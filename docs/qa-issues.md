@@ -496,8 +496,8 @@ Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으�
 - 내용: 12달 화면의 스택은 `[index, range, grid]`다(analyzing이 grid로 replace되므로). 스와이프로 뒤로 가면 기간 화면이 나온다. "다음"을 누르면 주인공을 다시 고르고 분석이 다시 돈다. `applyPicks`는 잠기지 않은 달만 덮어쓴다. 수동으로 바꾼 달이 잠기는지(`month/[month].tsx`에서 `locked`를 세우는지)는 확인하지 않았다. 잠기지 않았다면 수동 교체가 사라진다. 옛 흐름도 grid에서 subject로 돌아가는 같은 구조였으므로 이번 변경으로 새로 생긴 문제는 아니다.
 - 재현: 12달 화면에서 왼쪽 가장자리를 오른쪽으로 쓸기 → 기간 화면 → "다음" → 주인공 "다음" → 12달 재생성. 수동으로 바꾼 달이 그대로인지 본다.
 - 수정 방향: grid에 `gestureEnabled: false`를 주고, 기간과 주인공을 바꾸는 길은 F-30의 "기간과 주인공 바꾸기" 버튼(수동 고른 달이 있으면 손실 확인 Alert)으로 연다. 이 결정은 Gilbert 또는 hanhae-pm 확인 뒤.
-- 기기 확인: `docs/qa/device-test.md` 16-6 (기록만)
-- 상태: 열림
+- 기기 확인: `docs/qa/device-test.md` 16-6, 17-7 (기록만)
+- 상태: 처리됨 (코드 반영 확인 2026-12-11, 기기 확인 대기). `_layout.tsx` grid에 `gestureEnabled: false`, `grid.tsx`에 "기간, 주인공 바꾸기" 버튼(확인 Alert 뒤 사진 범위 화면). 수동으로 잠근 달은 `applyPicks`가 건너뛴다
 
 ### QA-044. 이어서 만들기가 새 기간이나 주인공에 옛 추천 결과를 붙여 연다 (2026-12-11, hanhae-qa)
 - 등급: P2
@@ -505,8 +505,8 @@ Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으�
 - 내용: 기간 화면 "다음"(`setPhotoRange`)과 주인공 화면 "다음"(`setSubject`)은 프로젝트를 즉시 저장한다. `session.json`의 route는 마지막 RESUMABLE 화면(`/grid`)에 그대로 남는다. 분석 중이나 주인공 화면에서 앱을 강제 종료하고 "이어서 만들기"를 누르면, 새 기간과 새 주인공이 옛 추천 결과(picks)와 함께 12달 화면으로 열린다. 화면의 사진과 설정이 맞지 않는다. 이 경로는 스와이프 뒤로(QA-043)로 기간 화면에 갔을 때만 생긴다.
 - 재현: 12달까지 만든 뒤 스와이프로 기간 화면 → 기간을 바꿔 "다음" → 분석 중 앱 강제 종료 → 앱 재실행 → "이어서 만들기" → 12달의 사진과 기간을 비교한다.
 - 수정 방향 두 가지 중 택일: (1) 분석을 시작하는 `analyzing` 마운트 때 `session.json`의 route를 `/range`로 바꾸거나 지워서 옛 결과로 열리지 않게 한다. (2) picks에 기간과 주인공 키를 같이 저장하고 불일치하면 이어서 만들기를 막는다. (1)이 작다.
-- 기기 확인: `docs/qa/device-test.md` 16-7 (기록만)
-- 상태: 열림 (QA-043을 막으면 발생 조건이 사라진다)
+- 기기 확인: `docs/qa/device-test.md` 16-7, 17-8 (기록만)
+- 상태: 처리됨 (코드 반영 확인 2026-12-11, 기기 확인 대기). `_layout.tsx` `RESUMABLE`에 `/range`, `/subject`, `/analyzing`을 넣었다. 강제 종료 뒤 이어서 만들기가 분석 화면이면 분석을 다시 돌고, 옛 picks로 12달이 열리지 않는다. (수정 방향 (1)을 이 방식으로 적용)
 
 ### QA-045. 시나리오 B-06과 기기 절차 TF-03이 옛 워터마크를 기대한다 (2026-12-11, hanhae-qa)
 - 등급: P3
@@ -514,3 +514,56 @@ Swift 빌드와 기기 판정은 Gilbert 몫이다. 아래는 코드 기준으�
 - 내용: 워터마크 제거(F-13, F-27)로 "또 한 살 미리보기" 대각선 글자가 없어졌다. B-06은 워터마크 문구를 기대하고, TF-03은 워터마크 잘림을 본다. 이 둘을 그대로 기기에서 보면 거짓 불합격이 난다. QA-028은 `docs/tasks.md`에서 이미 무효로 정했다.
 - 처리: 빌드 10 이후 TF-03은 판정하지 않고 "무효 (워터마크 제거)"로 적는다. device-test 16-5에 이 내용을 넣었다. B-06 삭제는 F-50(hanhae-qa, 12/13)에서 한다.
 - 상태: 열림 (F-50에서 처리)
+
+## 리뷰 기록 (2026-12-11, 흐름 재설계 2차 미커밋 변경, reviewer)
+
+A4 좌표 대조, B5 값, 결제 경로, 미리보기와 해상도 검사 판형, 온보딩, 이어서 만들기, grid 스와이프, 꾸미기와 생일, 월 칩을 봤다. typecheck, eslint, `swiftc -parse` 통과. P0는 없다.
+- 결제 우회: export의 A4 경로는 `make('wall-a4')`에서 `isPro`가 아니면 반드시 `buy()`가 `'paid'`를 돌려준 뒤에만 `makePdf`로 간다. cancelled, pending, failed와 복원은 PDF로 이어지지 않는다. 재시도도 같은 가드를 거친다.
+- A4 좌표: `SheetSpec.a4`와 기존 `MonthSpec`/Layout 상수 대조 결과 모두 같다. fbTitle 200 = 262 - 62, 경고 분기도 A4에서는 이전과 같은 결과다.
+- B5 값: `templates.md` 14-2, 14-3, 14-5, 14-6, 14-8과 대조해 모두 일치한다.
+
+직접 수정
+- REV-1212-00 (P1, 수정함): `src/components/Intro.tsx` "다음" 버튼이 점과 버튼 라벨만 바꾸고 페이저를 넘기지 않았다. `scrollTo`를 호출하도록 고쳤다.
+
+P2 (열림)
+- REV-1212-01: `src/lib/storage.ts` `readPrefs`는 읽기 실패 시 `{}`를 돌려 소개가 다시 뜬다. 주석("읽지 못하면 봤다고 본다")과 반대다. 쓰기가 계속 실패하면 매 실행 소개가 뜬다.
+- REV-1212-02: `src/app/design.tsx`에 이름 입력이 없다. F-26 요구이고 F-25의 `setSubjectName`도 아직 없다. 생일 입력란이 잘못된 값일 때 store에는 이전 생일이 남는다(경고만 뜬다).
+- REV-1212-03: `src/lib/render.ts` `photoFrameMm`의 B5 칸 156x208, 156x117이 `PAGE_PRESETS.b5`의 `photoWidthMm`과 따로 적혀 있다. 한쪽만 바뀌면 어긋난다.
+- REV-1212-04: `src/lib/flags.ts` 18행 주석("저장본의 A3·탁상형 값도 A4로 바꾼다")이 옛 동작이다. 지금은 B5로 바꾼다.
+- REV-1212-05: `modules/calendar-core/ios/Renderer.swift` `drawPolaroid`의 안전 영역 `mmRect(5, 5, 200, 287)`이 A4 고정이다. 폴라로이드는 플래그가 꺼져 있어 지금은 안 탄다. v1.1에서 판형별로 바꿔야 한다.
+- REV-1212-06: 이미 쓰던 사용자는 업데이트 뒤 소개를 한 번 더 본다. 의도인지 확인이 필요하다(기록만).
+- REV-1212-07: `src/lib/purchase.ts` 캐시(`pro.json`)가 있으면 StoreKit 확인 전에 Pro로 보인다. 오프라인 허용으로 둔 설계이므로 기록만 한다.
+
+## 정적 점검 (2026-12-11, 흐름 재설계 2차 미커밋 변경, hanhae-qa)
+
+검사 결과
+- `npx tsc --noEmit`: 통과 (종료 코드 0)
+- `npx eslint .`: 통과 (종료 코드 0)
+- `swiftc -parse`: `modules/calendar-core/ios/*.swift` 8개 전부 통과. 컴파일은 EAS 로그에서 확인 (F-60)
+- JS와 Swift 계약: `renderPdf(projectJson, page, jobId)`, `renderPreview(projectJson, pageIndex)`, `listAssets`의 Record 필드가 `CalendarCore.types.ts`와 맞는다. `renderPreview`에서 워터마크 인자는 양쪽 모두 없다
+- 워터마크: `src/`와 `modules/calendar-core/src`에 워터마크 문구와 인자가 남지 않았다 (F-13, F-27)
+
+결제 경로 (정적)
+- PDF를 만드는 호출은 `src/app/export.tsx`의 `makePdf` 한 곳뿐이다. `make('wall-a4')`는 `isPro`가 아니면 `buy()`가 `'paid'`를 돌려준 뒤에만 `makePdf`로 간다. `cancelled`, `pending`, `failed`는 PDF로 가지 않는다.
+- `buy()`는 `'paid'`일 때만 상태를 `pro`로 올린다. 캐시 저장 실패는 결제 결과를 바꾸지 않는다(기존 설계).
+- 무료 B5는 `make('b5')`로 결제를 거치지 않는다. 판형은 `printTarget(isPro)`로 정해지고 프로젝트의 `page` 값은 판형 선택에 쓰지 않는다.
+- 결제 버튼은 `checking` 상태에서 비활성화된다. A4 버튼은 `empty`(사진 없는 달)일 때 비활성화된다.
+
+흐름 이동 (정적)
+- 순서: index → range → subject → analyzing(replace) → grid(replace). `analyzing`과 `grid`는 스와이프 뒤로가 꺼져 있다(`gestureEnabled: false`). 기간과 주인공은 grid의 "기간, 주인공 바꾸기"로 연다.
+- 분석 실패의 "추천 없이 직접 고르기"는 `applyPicks([])`로 잠기지 않은 달을 비우고 grid로 간다. `applyPicks`는 `locked`인 달을 건너뛴다. REV-1211-03의 버튼 이름은 "추천 없이 직접 고르기"로 이미 바뀌어 있다. 기기 확인 전이라 그 기록은 그대로 둔다.
+- 이어서 만들기: `RESUMABLE`에 `/range`, `/subject`, `/analyzing`이 들어가 있어 `session.json`의 route가 흐름 화면을 가리킨다. `RESUME_STACK`은 `/analyzing`이면 분석부터 다시 돈다.
+- 꾸미기: 미리보기 → 꾸미기(modal) → "꾸미기 마치기"(back) → 미리보기. 생일은 `setBirthday`로 store에 들어간다.
+
+새 이슈
+### QA-046. 소개 세 번째 장의 가격 문구가 고정 글자다 (2026-12-11, hanhae-qa)
+- 등급: P3
+- 위치: `src/components/Intro.tsx` 세 번째 장 `price` ("B5 PDF는 무료, 벽걸이 A4 고화질은 ₩9,900 한 번")
+- 내용: 소개 가격은 고정 글자다. 내보내기 화면은 스토어 가격(`usePro.price`)을 쓰고 못 받으면 `PRICE_FALLBACK`(₩9,900)을 쓴다. 스토어 가격을 바꾸면 소개와 내보내기 버튼 가격이 어긋난다. 현재 값은 확정 가격과 같다.
+- 수정 방향: 가격을 바꿀 때 `Intro.tsx`와 `export.tsx`의 `PRICE_FALLBACK`을 같이 고치거나, 소개도 `usePro.price`를 쓰게 한다. 가격 변경 체크리스트에 넣는다.
+- 상태: 열림 (출시 전 정리 권장, 동작 영향 없음)
+
+검사 밖 메모 (이번 점검에서 판정하지 않음)
+- 실제 PDF 쪽 크기: 무료 B5 188 x 263mm, Pro A4 216 x 303mm (재단 여백 포함). `device-test.md` 17-2, 17-3에서 기기 확인한다.
+- REV-1211-03 (분석 실패 화면 이름)은 코드상 반영됨. 기기 확인 뒤 상태를 정한다.
+- 기기 판정은 `docs/qa/device-test.md` 16절과 17절 (Gilbert 몫)

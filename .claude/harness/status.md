@@ -2,9 +2,10 @@
 
 어느 Claude 계정에서 작업하든 이 파일이 상태의 정본이다. 작업 전 읽고, 끝나면 고쳐서 커밋한다.
 
-마지막 갱신: 2026-12-08 (첫 EAS production 빌드 성공과 TestFlight 업로드, 앱 이름 또 한 살, 제목 확정 T-37, 문서 표시 이름, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
+마지막 갱신: 2026-12-11 (흐름 재설계 미커밋 변경 QA와 정적 점검, QA-043 ~ QA-045 추가). 이전: 2026-12-08 (첫 EAS production 빌드 성공과 TestFlight 업로드, 앱 이름 또 한 살, 제목 확정 T-37, 문서 표시 이름, 번들 ID 확정. 디자인 스펙 반영, Renderer 재작성, reviewer와 qa 통과 후 push. 이후 가격 결정과 PM 문서 갱신)
 
 ## 지금
+- 12/11 흐름 재설계 미커밋 변경 QA: 순서 홈, 기간, 주인공, 사진 찾기 (F-20), 주인공 층화 표본과 주인공별 목록 (F-10, F-11), 워터마크 제거 Swift와 JS (F-13, F-27), QA-035 가드 (F-24 a), REV-1211-01 혼합 선택 P 점수 적용. typecheck, eslint, swiftc -parse 통과. Swift 컴파일은 EAS에서 확인 (F-60). 신규 이슈 QA-043 (12달에서 뒤로 가기), QA-044 (이어서 만들기 저장본 불일치), 둘 다 P2. Gilbert 기기 확인 대기: `docs/qa/device-test.md` 16절 (빌드 10 흐름 변경). F-24 (b) 실패 화면 이름은 REV-1211-03으로 남음
 - 12/9 빌드 9 TestFlight 업로드와 처리 완료(EAS 0423d5b9, 커밋 5d74104, altool 업로드). 담긴 것: 헤더 겹침 수정, 직접 고르기 '전체', 주인공 후보 묶기 수정(스키마 2, 주인공 다시 고르기 필요). Gilbert 기기 확인 대기: `docs/qa/device-test.md` 14절. 이어서 받을 것: Gilbert가 불러 줄 수정 목록, 앱 아이콘(Gilbert가 직접 그려 옴, 1024 PNG 투명 없음), 키프리스 상표(T-36, 12/10), 인앱 상품 등록, QA-035 제출 전 처리
 - 12/9 문의 창구 추가(커밋 d521400, cd7586b, 5235673): 홈 "문의하기" 메일(tfather1988@gmail.com, 기기 정보 자동 기입), PDF 두 번째 공유 뒤 리뷰 요청 1회, 화면 문구 가운데점 제거. 지원 URL https://eungil.github.io/eungil-1/ , 처리방침 https://eungil.github.io/eungil-1/privacy.html (gh-pages 브랜치). 다음 빌드(10)에 포함, 확인 절차 `docs/qa/device-test.md` 15절. P3 처리 완료(처리방침 gh-pages fbf7500, 패키지 정리)
 - 12/8 TestFlight 빌드 8 실기기 피드백 두 건 (로컬 커밋, push 안 함): (1) 헤더 겹침: iOS 26 Liquid Glass에서 `headerTransparent`가 기본 true라 내용이 헤더 밑으로 깔렸다. `_layout.tsx`에서 끄고 `Screen`에 `contentInsetAdjustmentBehavior="automatic"`. (2) 직접 고르기 사진 부족: `listAssets`가 달 하나만 받아서 한 달치만 나왔다. '전체' 칸을 추가해 12개월을 이어서 읽고, 빈 달은 건너뛴다. 주인공 후보는 상위 8명(`DETECT_LIMIT`)으로 4열 그리드. 기기 확인 대기.

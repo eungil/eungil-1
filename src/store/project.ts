@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
-import type { MonthPick, PageSpec, Pick, PrintCheck, ScanSummary, SubjectMode } from '@/modules/calendar-core';
-import { newProject, PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
+import type { MonthPick, Pick, PrintCheck, ScanSummary, SubjectMode } from '@/modules/calendar-core';
+import { newProject } from '@/src/lib/defaults';
 import { saveProject } from '@/src/lib/storage';
 import type { CalendarEvent, CalendarProject, FontId, MonthSlot, TemplateId } from '@/src/types/project';
 
@@ -18,6 +18,8 @@ type ProjectState = {
   reset: () => void;
   load: (project: CalendarProject, picks: Record<number, Pick[]>) => void;
   setSubject: (mode: SubjectMode, ids: string[], name: string, birthday: string | null) => void;
+  /** 생일만 바꾼다. 꾸미기와 주인공 화면이 같은 값을 쓴다 */
+  setBirthday: (birthday: string | null) => void;
   setPhotoRange: (from: string, to: string, calendarYear: number) => void;
   setScan: (scan: ScanSummary) => void;
   /** 추천 결과를 반영한다. 잠긴 달은 그대로 둔다 */
@@ -25,7 +27,6 @@ type ProjectState = {
   updateMonth: (month: number, patch: Partial<MonthSlot>) => void;
   setCover: (patch: Partial<CalendarProject['cover']>) => void;
   setDesign: (patch: { template?: TemplateId; font?: FontId; weekStart?: 'sun' | 'mon'; title?: string }) => void;
-  setPreset: (preset: PageSpec['preset']) => void;
   addEvent: (e: CalendarEvent) => void;
   removeEvent: (index: number) => void;
   setPrint: (key: string, check: PrintCheck | null) => void;
@@ -43,6 +44,11 @@ export const useProject = create<ProjectState>((set) => ({
     set((s) => {
       const p = { ...s.project, subject: { mode, ids, name, birthday } };
       return { project: touch({ ...p, title: p.title || defaultTitle(p), events: withBirthday(p) }) };
+    }),
+  setBirthday: (birthday) =>
+    set((s) => {
+      const p = { ...s.project, subject: { ...s.project.subject, birthday } };
+      return { project: touch({ ...p, events: withBirthday(p) }) };
     }),
   setPhotoRange: (from, to, calendarYear) =>
     set((s) => {
@@ -85,8 +91,6 @@ export const useProject = create<ProjectState>((set) => ({
     })),
   setCover: (patch) => set((s) => ({ project: touch({ ...s.project, cover: { ...s.project.cover, ...patch } }) })),
   setDesign: (patch) => set((s) => ({ project: touch({ ...s.project, ...patch }) })),
-  setPreset: (preset) =>
-    set((s) => ({ prints: {}, project: touch({ ...s.project, page: PAGE_PRESETS[usablePreset(preset)] }) })),
   addEvent: (e) =>
     set((s) => ({
       project: touch({

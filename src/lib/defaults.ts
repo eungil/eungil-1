@@ -15,6 +15,16 @@ export const PAGE_PRESETS: Record<PageSpec['preset'], PageSpec> = {
     photoWidthMm: MINIMAL_MONTH_FRAME_MM.w,
     photoHeightMm: MINIMAL_MONTH_FRAME_MM.h,
   },
+  /** 무료 B5(182x257). 미니멀 월 사진 칸 156x117 (Swift MonthSpec.minimalB5) */
+  b5: {
+    preset: 'b5',
+    widthMm: 182,
+    heightMm: 257,
+    bleedMm: 3,
+    safeMm: 5,
+    photoWidthMm: 156,
+    photoHeightMm: 117,
+  },
   'wall-a3': {
     preset: 'wall-a3',
     widthMm: 297,
@@ -40,8 +50,16 @@ export const PAGE_PRESETS: Record<PageSpec['preset'], PageSpec> = {
  * 저장본(migrate)과 판형 선택(setPreset)이 모두 이 함수를 거친다.
  */
 export function usablePreset(id: PageSpec['preset'] | undefined): PageSpec['preset'] {
-  if (id && (OTHER_PRESETS_ENABLED || id === 'wall-a4') && PAGE_PRESETS[id]) return id;
-  return 'wall-a4';
+  if (id && (OTHER_PRESETS_ENABLED || id === 'wall-a4' || id === 'b5') && PAGE_PRESETS[id]) return id;
+  return 'b5';
+}
+
+/**
+ * 이 사용자가 받을 판형. 무료는 B5, Pro는 벽걸이 A4.
+ * 미리보기, 해상도 검사, 크롭 칸, 내보내기가 모두 이 값을 쓴다. 프로젝트의 page 필드는 더 이상 고르는 값이 아니다.
+ */
+export function printTarget(isPro: boolean): PageSpec {
+  return PAGE_PRESETS[isPro ? 'wall-a4' : 'b5'];
 }
 
 export function newProject(now = new Date()): CalendarProject {
@@ -64,7 +82,7 @@ export function newProject(now = new Date()): CalendarProject {
     weekStart: 'sun',
     template: 'minimal',
     font: 'sans',
-    page: PAGE_PRESETS['wall-a4'],
+    page: PAGE_PRESETS.b5,
     cover: { assetId: null, crop: [0, 0, 1, 1] },
     months,
     events: [],

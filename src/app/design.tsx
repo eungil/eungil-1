@@ -3,25 +3,38 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
-import { isRealDate } from '@/src/lib/dates';
+import { isRealDate, isValidIsoDate } from '@/src/lib/dates';
 import { SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 import type { TemplateId } from '@/src/types/project';
 
-/** 6단계: 템플릿·글꼴·요일·제목·기념일 */
+/**
+ * 미리보기에서 여는 꾸미기 시트: 템플릿, 글꼴, 요일, 표지 제목, 생일, 기념일.
+ * 생일과 이름은 주인공 화면과 같은 store 값을 쓴다(주인공 화면의 입력은 F-22에서 뺀다).
+ */
 export default function DesignScreen() {
   const project = useProject((s) => s.project);
   const setDesign = useProject((s) => s.setDesign);
+  const setBirthday = useProject((s) => s.setBirthday);
   const addEvent = useProject((s) => s.addEvent);
   const removeEvent = useProject((s) => s.removeEvent);
   const [date, setDate] = useState('');
   const [label, setLabel] = useState('');
+  const [birthdayDraft, setBirthdayDraft] = useState(project.subject.birthday ?? '');
 
   const year = project.calendarYear;
   const dateOk = /^\d{2}-\d{2}$/.test(date) && isValidDate(year, date);
   const holidays = holidaysFor(year);
+  // 빈칸은 생일 없음. 형식이 맞고 실제 있는 날짜일 때만 store에 넣는다
+  const birthdayOk = birthdayDraft === '' || isValidIsoDate(birthdayDraft);
+
+  function changeBirthday(text: string) {
+    setBirthdayDraft(text);
+    if (text === '') setBirthday(null);
+    else if (isValidIsoDate(text)) setBirthday(text);
+  }
 
   function add() {
     if (!dateOk || !label.trim()) return;
@@ -75,6 +88,17 @@ export default function DesignScreen() {
         style={styles.input}
       />
 
+      <Label>생일 (달력에 기념일로 넣어요)</Label>
+      <TextInput
+        value={birthdayDraft}
+        onChangeText={changeBirthday}
+        placeholder="YYYY-MM-DD"
+        keyboardType="numbers-and-punctuation"
+        maxLength={10}
+        style={[styles.input, !birthdayOk && { borderColor: colors.bad }]}
+      />
+      {!birthdayOk ? <Note tone="error">생일은 YYYY-MM-DD 형식의 실제 날짜로 적어 주세요.</Note> : null}
+
       <Label>기념일</Label>
       <Note>
         {holidays.length > 0 ? `${year}년 공휴일, 대체공휴일 ${holidays.length}일은 자동으로 들어가요.` : `${year}년 공휴일 정보는 아직 없어요.`}
@@ -111,7 +135,7 @@ export default function DesignScreen() {
         </Pressable>
       </Row>
 
-      <Button label="미리보기" onPress={() => router.push('/preview')} />
+      <Button label="꾸미기 마치기" onPress={() => router.back()} />
     </Screen>
   );
 }

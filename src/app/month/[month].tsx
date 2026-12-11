@@ -4,15 +4,27 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import CalendarCore, { type Asset, type Crop, type PrintCheck } from '@/modules/calendar-core';
+import { Thumb } from '@/src/components/Thumb';
 import { CropEditor } from '@/src/components/CropEditor';
 import { Chip, colors, Label, Note, printColor, Row } from '@/src/components/ui';
+import { printTarget } from '@/src/lib/defaults';
 import { MEMO_ENABLED } from '@/src/lib/flags';
 import { photoFrameMm, photoMonthOf, printSpecFor } from '@/src/lib/render';
+import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
+import { useSubjects } from '@/src/store/subjects';
 
 const PAGE = 120;
 
-/** 월 상세(또는 표지): 추천 후보 5장, 그 달 전체 사진, 크롭, 메모 */
+/** 주인공 칩 필터. 'all'이 전체, 나머지는 주인공 id다 */
+type Filter = 'all' | string;
+
+/** listAssets 인자. 전체일 때는 subjectId 키를 넣지 않는다(네이티브 디코딩이 undefined를 거부할 수 있다, REV-1211-04) */
+function filterQuery(f: Filter) {
+  return f === 'all' ? { subjectOnly: false } : { subjectOnly: false, subjectId: f };
+}
+
+/** 월 상세(또는 표지): 추천 후보 5장, 주인공별 사진, 그 달 전체 사진, 크롭, 메모 */
 export default function MonthScreen() {
   const { month } = useLocalSearchParams<{ month: string }>();
   const isCover = month === 'cover';
@@ -21,19 +33,25 @@ export default function MonthScreen() {
   const picks = useProject((s) => s.picks);
   const updateMonth = useProject((s) => s.updateMonth);
   const setCover = useProject((s) => s.setCover);
+  const knownSubjects = useSubjects((s) => s.candidates);
+  const isPro = usePro((s) => s.status) === 'pro';
+  const page = printTarget(isPro);
   const { width } = useWindowDimensions();
 
   const slot = isCover ? null : project.months.find((x) => x.month === m);
   const current = isCover ? project.cover : slot!;
-  const frame = photoFrameMm(project.page, project.template, isCover);
+  const frame = photoFrameMm(page, project.template, isCover);
   const fw = Math.min(width - 48, 360);
   const fh = Math.min((fw * frame.h) / frame.w, 420);
   const fwFit = (fh * frame.w) / frame.h;
 
-  const [assets, setAssets] = useState<Asset[]>([]);
-  const [subjectOnly, setSubjectOnly] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
   const [viewMonth, setViewMonth] = useState(isCover ? 1 : m);
   const [checked, setChecked] = useState<{ key: string; check: PrintCheck | null } | null>(null);
+
+  // 주인공 칩은 고른 주인공만 보인다. 주인공을 빼서 목록에서 사라졌으면 전체로 돌아간다
+  const subjectIds = project.subject.ids;
+  const activeFilter: Filter = filter !== 'all' && subjectIds.includes(filter) ? filter : 'all';
 
   // 후보: 표지는 열두 달 대표, 달은 그 달 추천 5장
   const candidates = isCover
@@ -41,20 +59,31 @@ export default function MonthScreen() {
     : (picks[m] ?? []).map((p) => p.assetId);
   const reasons = isCover ? {} : Object.fromEntries((picks[m] ?? []).map((p) => [p.assetId, p.reasons]));
 
-  useEffect(() => {
-    const { year, month: mm } = photoMonthOf(project.photoRange.from, viewMonth);
-    CalendarCore.listAssets({ year, month: mm, subjectOnly, offset: 0, limit: PAGE })
-      .then(setAssets)
-      .catch(() => setAssets([]));
-  }, [project.photoRange.from, viewMonth, subjectOnly]);
+  // 목록은 키(기간, 달, 주인공 필터)와 함께 저장한다. 키가 다르면 아직 로딩 중이다
+  const listKey = `${project.photoRange.from}|${viewMonth}|${activeFilter}`;
+  const [listing, setListing] = useState<{ key: string; assets: Asset[]; error: boolean } | null>(null);
+  const loading = listing?.key !== listKey;
+  const assets = listing?.key === listKey ? listing.assets : [];
+  const error = listing?.key === listKey && listing.error;
 
-  // 크롭이 바뀔 때마다 해상도 검사 → 테두리 색
-  const checkKey = `${current.assetId}|${current.crop.join(',')}|${project.page.preset}|${project.template}`;
+  useEffect(() => {
+    let alive = true;
+    const { year, month: mm } = photoMonthOf(project.photoRange.from, viewMonth);
+    CalendarCore.listAssets({ year, month: mm, offset: 0, limit: PAGE, ...filterQuery(activeFilter) })
+      .then((list) => alive && setListing({ key: listKey, assets: list, error: false }))
+      .catch(() => alive && setListing({ key: listKey, assets: [], error: true }));
+    return () => {
+      alive = false;
+    };
+  }, [listKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 크롭이 바뀔 때마다 해상도 검사 → 테두리 색. 받을 판형 기준이다
+  const checkKey = `${current.assetId}|${current.crop.join(',')}|${page.preset}|${project.template}`;
   const check = checked?.key === checkKey ? checked.check : null;
   useEffect(() => {
     if (!current.assetId) return;
     let alive = true;
-    CalendarCore.checkPrint(current.assetId, current.crop, printSpecFor(project.page, project.template, isCover))
+    CalendarCore.checkPrint(current.assetId, current.crop, printSpecFor(page, project.template, isCover))
       .then((r) => alive && setChecked({ key: checkKey, check: r }))
       .catch(() => alive && setChecked({ key: checkKey, check: null }));
     return () => {
@@ -74,6 +103,13 @@ export default function MonthScreen() {
   }
 
   const title = isCover ? '표지' : `${m}월`;
+  const emptyText =
+    error
+      ? '사진 목록을 불러오지 못했어요. 다시 열어 주세요.'
+      : activeFilter === 'all'
+        ? '사진이 없어요.'
+        : '이 주인공이 나온 사진이 없어요. 추천을 마친 뒤에 주인공별로 볼 수 있어요.';
+
   const header = (
     <View style={styles.header}>
       {current.assetId ? (
@@ -137,9 +173,30 @@ export default function MonthScreen() {
         </>
       ) : null}
 
-      <Label>전체 보기</Label>
+      {subjectIds.length > 0 ? (
+        <>
+          <Label>주인공별 보기</Label>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            <Chip label="전체" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
+            {subjectIds.map((id, i) => {
+              const info = knownSubjects.find((c) => c.id === id);
+              const label = info?.kind === 'pet' ? `반려동물 ${i + 1}` : `주인공 ${i + 1}`;
+              return (
+                <SubjectChip
+                  key={id}
+                  label={label}
+                  thumbUri={info?.thumbUri}
+                  on={activeFilter === id}
+                  onPress={() => setFilter(id)}
+                />
+              );
+            })}
+          </ScrollView>
+        </>
+      ) : null}
+
+      <Label>달별로 보기</Label>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-        <Chip label="주인공만" on={subjectOnly} onPress={() => setSubjectOnly((v) => !v)} />
         {Array.from({ length: 12 }, (_, i) => (
           <Chip
             key={i}
@@ -149,6 +206,7 @@ export default function MonthScreen() {
           />
         ))}
       </ScrollView>
+      {loading ? <Note>사진을 불러오는 중…</Note> : null}
     </View>
   );
 
@@ -161,13 +219,19 @@ export default function MonthScreen() {
         numColumns={4}
         keyExtractor={(a) => a.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={<Text style={styles.none}>사진이 없어요.</Text>}
+        ListEmptyComponent={loading ? undefined : <Text style={styles.none}>{emptyText}</Text>}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (assets.length === 0 || assets.length % PAGE !== 0) return;
           const { year, month: mm } = photoMonthOf(project.photoRange.from, viewMonth);
-          CalendarCore.listAssets({ year, month: mm, subjectOnly, offset: assets.length, limit: PAGE })
-            .then((more) => setAssets((a) => [...a, ...more.filter((x) => !a.some((y) => y.id === x.id))]))
+          CalendarCore.listAssets({ year, month: mm, offset: assets.length, limit: PAGE, ...filterQuery(activeFilter) })
+            .then((more) =>
+              setListing((prev) =>
+                prev && prev.key === listKey
+                  ? { ...prev, assets: [...prev.assets, ...more.filter((x) => !prev.assets.some((y) => y.id === x.id))] }
+                  : prev,
+              ),
+            )
             .catch(() => {});
         }}
         renderItem={({ item }) => (
@@ -178,6 +242,21 @@ export default function MonthScreen() {
         )}
       />
     </>
+  );
+}
+
+/** 주인공 칩: 얼굴 썸네일이 있으면 앞에 붙인다. 목록이 비어 있을 때(앱을 다시 켠 뒤)는 글자만 보인다 */
+function SubjectChip({ label, thumbUri, on, onPress }: { label: string; thumbUri?: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={[styles.subjectChip, on && styles.subjectChipOn]}
+    >
+      {thumbUri ? <Thumb uri={thumbUri} style={styles.subjectThumb} round /> : null}
+      <Text style={[styles.subjectLabel, on && { color: '#fff' }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -196,7 +275,21 @@ const styles = StyleSheet.create({
   candOn: { borderColor: colors.accent },
   reason: { fontSize: 10, color: '#fff', backgroundColor: '#0007', paddingHorizontal: 4, paddingVertical: 2 },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
+  subjectChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingLeft: 6,
+    paddingRight: 14,
+  },
+  subjectChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+  subjectThumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.soft },
+  subjectLabel: { fontSize: 14, color: colors.ink },
   cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
   cellOn: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3, borderColor: colors.accent },
-  none: { textAlign: 'center', color: colors.quiet, marginTop: 20 },
+  none: { textAlign: 'center', color: colors.quiet, marginTop: 20, paddingHorizontal: 24 },
 });

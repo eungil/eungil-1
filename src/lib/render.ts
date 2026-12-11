@@ -43,15 +43,19 @@ export function photoFrameMm(page: PageSpec, template: TemplateId, cover = false
     const w = page.photoWidthMm - inset * 2;
     return { w, h: (w * page.photoHeightMm) / page.photoWidthMm };
   }
+  // 미니멀: A4와 B5의 칸이 다르다 (Swift Layout.photoFrame, B5는 templates.md 14-8절)
+  if (page.preset === 'b5') return cover ? { w: 156, h: 208 } : { w: 156, h: 117 };
   return cover ? { ...MINIMAL_COVER_FRAME_MM } : { ...MINIMAL_MONTH_FRAME_MM };
 }
 
 /**
- * 인쇄할 수 있는 판형인지. Swift Renderer.requireMvpPage와 같은 조건이다.
+ * 인쇄할 수 있는 판형인지. Swift Renderer.requireMvpPage와 같은 조건이다(A4 세로 유료, B5 세로 무료).
  * 결제 전에 이 값으로 막아야 결제 뒤 렌더 실패가 남지 않는다(QA-012).
  */
 export function isMvpPage(page: PageSpec): boolean {
-  return page.preset === 'wall-a4' && page.widthMm === 210 && page.heightMm === 297;
+  const a4 = page.preset === 'wall-a4' && page.widthMm === 210 && page.heightMm === 297;
+  const b5 = page.preset === 'b5' && page.widthMm === 182 && page.heightMm === 257;
+  return a4 || b5;
 }
 
 /** checkPrint에 넘길 사양: 사진 칸을 템플릿 기준으로 바꾼다 */

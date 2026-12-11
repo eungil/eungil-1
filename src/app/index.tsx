@@ -1,13 +1,28 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarCore from '@/modules/calendar-core';
+import { Intro } from '@/src/components/Intro';
 import { Button, colors, Note, Screen } from '@/src/components/ui';
 import { openSupportMail } from '@/src/lib/support';
-import { loadLastProject, type Saved } from '@/src/lib/storage';
+import { hasSeenIntro, loadLastProject, markIntroSeen, type Saved } from '@/src/lib/storage';
 import { useProject } from '@/src/store/project';
+
+/**
+ * 이어서 만들기로 열 때 쌓을 화면 순서. 마지막 칸이 저장된 화면이다.
+ * 미리보기 뒤의 꾸미기와 내보내기는 12달과 미리보기를 거쳐 온 것으로 맞춘다.
+ */
+const RESUME_STACK: Record<string, Href[]> = {
+  '/range': ['/range'],
+  '/subject': ['/subject'],
+  '/analyzing': ['/analyzing'],
+  '/grid': ['/grid'],
+  '/preview': ['/grid', '/preview'],
+  '/design': ['/grid', '/preview', '/design'],
+  '/export': ['/grid', '/preview', '/export'],
+};
 
 const EXAMPLES = [
   { title: '지우의 2027', tint: '#ffd8a8', note: '아이 사진으로 만든 벽걸이 달력' },
@@ -21,12 +36,20 @@ export default function Onboarding() {
   const load = useProject((s) => s.load);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
+  // null: 첫 실행 기록을 읽는 중. false: 소개를 아직 안 봄
+  const [introSeen, setIntroSeen] = useState<boolean | null>(null);
   const { width } = useWindowDimensions();
   const cardW = width - 48;
 
   useEffect(() => {
     loadLastProject().then(setSaved);
+    hasSeenIntro().then(setIntroSeen, () => setIntroSeen(true));
   }, []);
+
+  function finishIntro() {
+    setIntroSeen(true);
+    markIntroSeen().catch(() => {});
+  }
 
   async function ensureAccess(): Promise<boolean> {
     const access = await CalendarCore.requestPhotoAccess();
@@ -69,12 +92,20 @@ export default function Onboarding() {
     try {
       if (!(await ensureAccess())) return;
       load(saved.project, saved.picks);
-      router.push('/grid');
-      if (saved.route && saved.route !== '/grid') router.push(saved.route as '/design');
+      for (const path of RESUME_STACK[saved.route ?? ''] ?? ['/grid']) router.push(path);
     } finally {
       setBusy(false);
     }
   }
+
+  if (introSeen === null) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  if (!introSeen) return <Intro onDone={finishIntro} />;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -135,4 +166,5 @@ const styles = StyleSheet.create({
   exNote: { position: 'absolute', top: 12, left: 14, fontSize: 12, color: colors.ink, opacity: 0.7 },
   support: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12, marginTop: 4 },
   supportText: { fontSize: 13, color: colors.quiet },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
 });

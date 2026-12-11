@@ -4,36 +4,35 @@ import { useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core';
-import { Button, Chip, colors, Label, Note, ProgressBar, Row, Screen } from '@/src/components/ui';
+import { Button, colors, Label, Note, ProgressBar, Screen } from '@/src/components/ui';
 import { failedMonthParam, koreanError } from '@/src/lib/errors';
-import { OTHER_PRESETS_ENABLED } from '@/src/lib/flags';
-import { FALLBACK_PRICE } from '@/src/lib/purchase';
+import { PAGE_PRESETS, printTarget } from '@/src/lib/defaults';
 import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
 import { recordPdfShareOpened } from '@/src/lib/review';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
-const ALL_PRESETS: { id: PageSpec['preset']; label: string }[] = [
-  { id: 'wall-a4', label: '벽걸이 A4' },
-  { id: 'wall-a3', label: '벽걸이 A3' },
-  { id: 'desk', label: '탁상형' },
-];
-/** A3, 탁상형은 플래그가 꺼져 있으면 칩을 숨긴다 (templates.md 13절 15항) */
-const PRESETS = ALL_PRESETS.filter((p) => OTHER_PRESETS_ENABLED || p.id === 'wall-a4');
+type Preset = PageSpec['preset'];
+
+/** 구매 전에도 보이는 가격. 스토어 가격을 못 받으면 이 값을 쓴다 */
+const PRICE_FALLBACK = '₩9,900';
+const PRESET_NAME: Record<Preset, string> = { 'wall-a4': '벽걸이 A4', b5: 'B5', 'wall-a3': '벽걸이 A3', desk: '탁상형' };
 
 type Step =
   | { kind: 'idle' }
   | { kind: 'originals'; done: number; total: number }
   | { kind: 'render'; done: number; total: number }
-  | { kind: 'failed-originals'; ids: { key: string; label: string; assetId: string }[] }
-  | { kind: 'done'; uri: string; warnings: string[] };
+  | { kind: 'failed-originals'; target: Preset; ids: { key: string; label: string; assetId: string }[] }
+  | { kind: 'done'; uri: string; warnings: string[]; preset: Preset };
 
-/** 7~8단계: 인쇄 사양 선택, 프리플라이트, Pro 구매(평생 1회), PDF 내보내기 */
+/**
+ * 7~8단계: 받을 판형 고르기(무료 B5, Pro 벽걸이 A4), 프리플라이트, 구매(평생 1회, A4만), PDF 내보내기.
+ * 판형은 고르는 칩이 아니라 버튼이다. 무료는 B5를 결제 없이 받고, A4는 구매 뒤 받는다.
+ */
 export default function ExportScreen() {
   const project = useProject((s) => s.project);
   const prints = useProject((s) => s.prints);
-  const setPreset = useProject((s) => s.setPreset);
   const [step, setStep] = useState<Step>({ kind: 'idle' });
   const proStatus = usePro((s) => s.status);
   const price = usePro((s) => s.price);
@@ -42,10 +41,12 @@ export default function ExportScreen() {
   const buy = usePro((s) => s.buy);
   const restore = usePro((s) => s.restore);
   const isPro = proStatus === 'pro';
-  const priceText = `Pro 평생 이용 ${price ?? FALLBACK_PRICE}`;
+  // 검사와 미리보기 기준이 되는 판형: 무료 B5, Pro A4 (A4 칸이 더 엄격해서 Pro는 A4로 검사한다)
+  const page = printTarget(isPro);
+  const a4Price = price ?? PRICE_FALLBACK;
   usePrintChecks();
 
-  const { page, months, cover } = project;
+  const { months, cover } = project;
   const empty = months.filter((m) => !m.assetId).map((m) => `${m.month}월`);
   if (!cover.assetId) empty.unshift('표지');
   const low = Object.entries(prints)
@@ -61,7 +62,7 @@ export default function ExportScreen() {
   }, []);
 
   /** 대표 12장 + 표지 원본을 받아 둔다. iCloud 사진은 여기서 내려받는다 */
-  async function prepareOriginals(): Promise<boolean> {
+  async function prepareOriginals(target: Preset): Promise<boolean> {
     const list = [
       ...(cover.assetId ? [{ key: 'cover', label: '표지', assetId: cover.assetId }] : []),
       ...months.filter((m) => m.assetId).map((m) => ({ key: String(m.month), label: `${m.month}월`, assetId: m.assetId! })),
@@ -77,37 +78,40 @@ export default function ExportScreen() {
       setStep({ kind: 'originals', done: i + 1, total: list.length });
     }
     if (failed.length) {
-      setStep({ kind: 'failed-originals', ids: failed });
+      setStep({ kind: 'failed-originals', target, ids: failed });
       return false;
     }
     return true;
   }
 
-  /** 버튼 하나: Pro가 아니면 구매 뒤 바로 만들고, Pro면 바로 만든다 */
-  async function make() {
-    // 구매 전에 막는다. 판형이 안 맞으면 구매 뒤 렌더가 실패하게 된다(QA-012)
-    if (!isMvpPage(page)) {
-      Alert.alert('이 판형은 아직 만들 수 없어요', 'A4 벽걸이로 바꾼 뒤 다시 시도해 주세요.');
+  /**
+   * 판형 버튼 하나. B5는 결제 없이 바로 만들고, A4는 Pro가 아니면 구매 뒤 만든다.
+   * 구매 전에 판형을 막는다. 안 맞으면 구매 뒤 렌더가 실패하게 된다(QA-012).
+   */
+  async function make(target: Preset) {
+    if (!isMvpPage(PAGE_PRESETS[target])) {
+      Alert.alert('이 판형은 아직 만들 수 없어요', '다른 판형을 골라 주세요.');
       return;
     }
-    if (!isPro) {
+    if (target === 'wall-a4' && !isPro) {
       const r = await buy();
       if (r !== 'paid') return;
     }
-    await makePdf();
+    await makePdf(target);
   }
 
   async function onRestore() {
     await restore();
   }
 
-  async function makePdf() {
-    if (!(await prepareOriginals())) return;
+  async function makePdf(target: Preset) {
+    if (!(await prepareOriginals(target))) return;
+    const spec = PAGE_PRESETS[target];
     const jobId = `render-${Date.now()}`;
     setStep({ kind: 'render', done: 0, total: PAGE_COUNT });
     let r: Awaited<ReturnType<typeof CalendarCore.renderPdf>>;
     try {
-      r = await CalendarCore.renderPdf(renderPayload(project), page, jobId);
+      r = await CalendarCore.renderPdf(renderPayload({ ...project, page: spec }), spec, jobId);
     } catch (e) {
       setStep({ kind: 'idle' });
       const code = errorCode(e);
@@ -130,7 +134,7 @@ export default function ExportScreen() {
       return;
     }
     // PDF는 이미 만들어졌다. 공유 실패는 PDF 실패로 보지 않고 '다시 보내기'로 이어간다
-    setStep({ kind: 'done', uri: r.uri, warnings: r.warnings });
+    setStep({ kind: 'done', uri: r.uri, warnings: r.warnings, preset: target });
     let opened = false;
     try {
       opened = await share(r.uri);
@@ -154,12 +158,13 @@ export default function ExportScreen() {
     return true;
   }
 
+  /** 사양서는 마지막으로 받은 판형 기준이고, 아직 안 받았으면 이 사용자가 받을 판형 기준이다 */
   function specText() {
-    const name = PRESETS.find((p) => p.id === page.preset)?.label ?? page.preset;
+    const spec = step.kind === 'done' ? PAGE_PRESETS[step.preset] : page;
     return [
       `[달력 인쇄 사양] ${project.title || `${project.calendarYear} 달력`}`,
-      `판형: ${name} ${page.widthMm}×${page.heightMm}mm (재단 전 ${page.widthMm + page.bleedMm * 2}×${page.heightMm + page.bleedMm * 2}mm)`,
-      `재단 여백: 사방 ${page.bleedMm}mm, 안전 영역: 재단선 안쪽 ${page.safeMm}mm`,
+      `판형: ${PRESET_NAME[spec.preset]} ${spec.widthMm}×${spec.heightMm}mm (재단 전 ${spec.widthMm + spec.bleedMm * 2}×${spec.heightMm + spec.bleedMm * 2}mm)`,
+      `재단 여백: 사방 ${spec.bleedMm}mm, 안전 영역: 재단선 안쪽 ${spec.safeMm}mm`,
       `페이지: 표지 1 + 월 12 + 뒷표지 1 = ${PAGE_COUNT}쪽, 단면`,
       `해상도: 300dpi, 색상: RGB PDF`,
     ].join('\n');
@@ -167,16 +172,10 @@ export default function ExportScreen() {
 
   return (
     <Screen title="인쇄 파일">
-      <Label>판형</Label>
-      <Row>
-        {PRESETS.map((p) => (
-          <Chip key={p.id} label={p.label} on={page.preset === p.id} onPress={() => !busy && setPreset(p.id)} />
-        ))}
-      </Row>
+      <Label>받을 판형</Label>
       <Text style={styles.spec}>
-        {page.widthMm}×{page.heightMm}mm, 재단 여백 사방 {page.bleedMm}mm, 300dpi RGB PDF, {PAGE_COUNT}쪽
+        {PRESET_NAME[page.preset]} {page.widthMm}×{page.heightMm}mm, 재단 여백 사방 {page.bleedMm}mm, 300dpi RGB PDF, {PAGE_COUNT}쪽
       </Text>
-      {!isMvpPage(page) ? <Note tone="error">이 판형은 아직 만들 수 없어요. A4 벽걸이를 골라 주세요.</Note> : null}
 
       <Label>인쇄 전 확인</Label>
       <View style={styles.check}>
@@ -214,7 +213,7 @@ export default function ExportScreen() {
       ) : null}
       {step.kind === 'done' ? (
         <>
-          <Note>PDF를 만들었어요. 공유 시트로 인쇄소 앱이나 메일, 파일 앱에 보낼 수 있어요.</Note>
+          <Note>{PRESET_NAME[step.preset]} PDF를 만들었어요. 공유 시트로 인쇄소 앱이나 메일, 파일 앱에 보낼 수 있어요.</Note>
           {step.warnings.length ? <Note tone="error">{step.warnings.join('\n')}</Note> : null}
           <Button label="다시 보내기" kind="secondary" onPress={() => share(step.uri)} />
         </>
@@ -222,16 +221,34 @@ export default function ExportScreen() {
 
       {proStatus === 'checking' ? <Note>구매 상태를 확인하고 있어요</Note> : null}
       {!isPro && proStatus === 'free' ? (
-        <Note>
-          무료 버전은 미리보기까지예요. 워터마크 없는 300dpi PDF는 Pro 평생 이용(한 번 결제, 구독 아님) 뒤에 공유 시트로 내보낼 수 있어요.
-        </Note>
+        <Note>무료는 B5 인쇄용 PDF를 받아요. 벽걸이 A4 고화질 PDF는 {a4Price} 한 번 결제로 받을 수 있어요(구독 아님).</Note>
       ) : null}
       {payError ? <Note tone="error">{payError}</Note> : null}
-      <Button
-        label={step.kind === 'failed-originals' ? '다시 시도' : isPro ? 'PDF 만들기' : priceText}
-        onPress={make}
-        disabled={busy || proStatus === 'checking' || empty.length > 0 || !isMvpPage(page)}
-      />
+
+      {/* 다시 시도는 실패한 판형 버튼에만 붙는다 */}
+      {(() => {
+        const retry = step.kind === 'failed-originals' ? step.target : null;
+        const makeDisabled = busy || proStatus === 'checking' || empty.length > 0;
+        if (isPro) {
+          return (
+            <>
+              <Button label={retry === 'wall-a4' ? '다시 시도' : '벽걸이 A4 PDF 만들기'} onPress={() => make('wall-a4')} disabled={makeDisabled} />
+              <Button label={retry === 'b5' ? '다시 시도' : 'B5 PDF 만들기'} kind="secondary" onPress={() => make('b5')} disabled={makeDisabled} />
+            </>
+          );
+        }
+        return (
+          <>
+            <Button label={retry === 'b5' ? '다시 시도' : 'B5로 무료 받기'} onPress={() => make('b5')} disabled={makeDisabled} />
+            <Button
+              label={retry === 'wall-a4' ? '다시 시도' : `${a4Price}로 벽걸이 A4 받기`}
+              kind="secondary"
+              onPress={() => make('wall-a4')}
+              disabled={makeDisabled}
+            />
+          </>
+        );
+      })()}
       {!isPro ? <Button label="구매 복원" kind="secondary" onPress={onRestore} disabled={busy || proStatus === 'checking'} /> : null}
       <Button label="인쇄소에 보낼 사양서 복사" kind="secondary" onPress={() => Share.share({ message: specText() })} />
     </Screen>
@@ -247,7 +264,6 @@ function CheckLine({ ok, warn, text }: { ok: boolean; warn?: boolean; text: stri
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   spec: { fontSize: 15, color: colors.ink, lineHeight: 22 },

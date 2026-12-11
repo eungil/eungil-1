@@ -7,31 +7,34 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
 import { Button, Chip, colors, Note, Row } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
+import { printTarget } from '@/src/lib/defaults';
 import { PAGE_COUNT, pageLabel, renderPayload } from '@/src/lib/render';
+import { usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
 /**
  * 미리보기: Swift renderPreview로 그린 페이지를 넘겨 본다. PDF와 같은 레이아웃 코드다.
- * 무료와 Pro가 같은 해상도로 그린다(워터마크 없음, 12/11 결정). 파일로 저장하지 않는다.
+ * 이 사용자가 받을 판형으로 그린다(무료 B5, Pro 벽걸이 A4). 워터마크는 없다. 파일로 저장하지 않는다.
  */
 export default function PreviewScreen() {
   const project = useProject((s) => s.project);
+  const isPro = usePro((s) => s.status) === 'pro';
+  const page = printTarget(isPro);
   const { width } = useWindowDimensions();
   const [index, setIndex] = useState(0);
   const [guides, setGuides] = useState(false);
   const [uris, setUris] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const payload = useMemo(() => renderPayload(project), [project]);
+  const payload = useMemo(() => renderPayload({ ...project, page }), [project, page]);
   const requested = useRef(new Set<string>());
 
-  const { page } = project;
   const fullW = page.widthMm + page.bleedMm * 2;
   const fullH = page.heightMm + page.bleedMm * 2;
   const pw = width - 48;
   const ph = (pw * fullH) / fullW;
 
   // 보고 있는 페이지와 양옆만 그린다. 프로젝트가 바뀌면(updatedAt) 다시 그린다
-  const version = project.updatedAt;
+  const version = `${project.updatedAt}|${page.preset}`;
   useEffect(() => {
     for (const i of [index, index + 1, index - 1]) {
       const key = `${version}|${i}`;
@@ -102,6 +105,7 @@ export default function PreviewScreen() {
           <Note>화면보다 인쇄물이 조금 어둡게 나올 수 있어요.</Note>
         )}
         {error ? <Note tone="error">{error}</Note> : null}
+        <Button label="꾸미기" kind="secondary" onPress={() => router.push('/design')} />
         <Button label="인쇄 파일 만들기" onPress={() => router.push('/export')} />
       </View>
     </SafeAreaView>

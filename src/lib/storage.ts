@@ -51,6 +51,31 @@ export async function loadLastProject(): Promise<Saved | null> {
   }
 }
 
+/** 앱 설정 파일 (첫 실행 소개를 봤는지 같은 한 번짜리 기록) */
+const PREFS = 'prefs.json';
+
+type Prefs = { introSeen?: boolean };
+
+async function readPrefs(): Promise<Prefs> {
+  try {
+    const f = new File(Paths.document, PREFS);
+    if (!f.exists) return {};
+    return JSON.parse(await f.text()) as Prefs;
+  } catch {
+    return {};
+  }
+}
+
+/** 첫 실행 소개를 이미 봤는지. 읽지 못하면 봤다고 본다(소개가 반복해서 뜨지 않게) */
+export async function hasSeenIntro(): Promise<boolean> {
+  return (await readPrefs()).introSeen === true;
+}
+
+export async function markIntroSeen() {
+  const prefs = await readPrefs();
+  await new File(Paths.document, PREFS).write(JSON.stringify({ ...prefs, introSeen: true }));
+}
+
 export function clearSession() {
   const session = new File(Paths.document, 'session.json');
   if (session.exists) session.delete();

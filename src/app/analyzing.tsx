@@ -19,6 +19,7 @@ export default function AnalyzingScreen() {
   const setScan = useProject((s) => s.setScan);
   const applyPicks = useProject((s) => s.applyPicks);
   const setSubject = useProject((s) => s.setSubject);
+  // 화면이 열리면 _layout이 session route를 '/analyzing'으로 기록한다 (QA-044). 강제 종료 뒤 이어서 만들기는 이 화면부터 다시 분석한다
   const [phase, setPhase] = useState<Phase>('scan');
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +98,15 @@ export default function AnalyzingScreen() {
     return () => clearTimeout(t);
   }, [phase]);
 
+  /**
+   * 추천 없이 12달로 간다. 잠기지 않은 달은 비운다. 안 비우면 기간을 바꾼 뒤 실패했을 때
+   * 옛 기간의 사진이 새 기간 이름표 아래에 남는다. 잠긴 달은 그대로 둔다.
+   */
+  function skipToManual() {
+    applyPicks([]);
+    router.replace('/grid');
+  }
+
   const ratio = progress.total ? progress.done / progress.total : 0;
   const lead =
     phase === 'scan'
@@ -124,7 +134,7 @@ export default function AnalyzingScreen() {
         <>
           <Note tone="error">사진을 고르지 못했어요. {error}</Note>
           <Button label="다시 시도" onPress={() => setRun((r) => r + 1)} />
-          <Button label="직접 고르기" kind="secondary" onPress={() => router.replace('/grid')} />
+          <Button label="추천 없이 직접 고르기" kind="secondary" onPress={skipToManual} />
         </>
       ) : (
         <Note>사진은 휴대폰 안에서만 분석해요. 다른 앱으로 나갔다 와도 이어서 해요.</Note>

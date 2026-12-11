@@ -23,11 +23,13 @@ const MODES: { mode: SubjectMode; label: string }[] = [
 /** 3단계: 누구의 달력인지 정하기. 후보는 range에서 정한 기간으로 찾는다 */
 export default function SubjectScreen() {
   const photoRange = useProject((s) => s.project.photoRange);
+  const savedSubject = useProject((s) => s.project.subject);
   const setSubject = useProject((s) => s.setSubject);
   const { candidates, selected, loaded, setCandidates, toggle, clear } = useSubjects();
   const [mode, setMode] = useState<SubjectMode | null>(null);
-  const [name, setName] = useState('');
-  const [birthday, setBirthday] = useState('');
+  // 꾸미기 시트와 같은 store 값에서 시작한다. 여기서 빈칸으로 덮어쓰지 않게
+  const [name, setName] = useState(savedSubject.name);
+  const [birthday, setBirthday] = useState(savedSubject.birthday ?? '');
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [failed, setFailed] = useState(false);
 

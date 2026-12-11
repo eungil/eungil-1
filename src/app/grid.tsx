@@ -49,8 +49,23 @@ export default function GridScreen() {
     router.push({ pathname: '/month/[month]', params: { month: String(month) } });
   }
 
+  /** 기간과 주인공은 이 화면에서 기간 화면으로 가서 바꾼다. 잠기지 않은 달은 다시 추천된다 */
+  function changeSetup() {
+    Alert.alert(
+      '기간과 주인공을 바꿀까요?',
+      '잠그지 않은 달은 새로 추천해요. 직접 고른 달(🔒)은 그대로 남아요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '바꾸기', onPress: () => router.push('/range') },
+      ],
+    );
+  }
+
   return (
     <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꾸거나 자를 수 있어요. 직접 고른 달은 잠겨요.">
+      <Pressable onPress={changeSetup} disabled={busy} hitSlop={8} style={styles.setup}>
+        <Text style={styles.setupText}>기간, 주인공 바꾸기</Text>
+      </Pressable>
       <Link href={{ pathname: '/month/[month]', params: { month: 'cover' } }} asChild>
         <Pressable style={[styles.cover, { borderColor: printColor(prints.cover) ?? colors.line }]}>
           {cover.assetId ? (
@@ -108,7 +123,7 @@ export default function GridScreen() {
           <Button label={busy ? '추천하는 중…' : '다시 추천'} kind="secondary" onPress={rerank} disabled={busy} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button label="디자인 고르기" onPress={() => router.push('/design')} />
+          <Button label="미리보기" onPress={() => router.push('/preview')} />
         </View>
       </Row>
       <Note>다시 추천은 잠긴 달(🔒)을 바꾸지 않아요.</Note>
@@ -117,6 +132,8 @@ export default function GridScreen() {
 }
 
 const styles = StyleSheet.create({
+  setup: { alignSelf: 'flex-start', paddingVertical: 4 },
+  setupText: { fontSize: 14, fontWeight: '600', color: colors.accent },
   cover: {
     height: 120,
     borderRadius: 12,

@@ -74,7 +74,8 @@ export type ListQuery = {
 export type Crop = [number, number, number, number];
 
 export type PageSpec = {
-  preset: 'wall-a4' | 'wall-a3' | 'desk';
+  /** 'b5'는 무료 B5(182x257), 'wall-a4'는 Pro A4(210x297). Swift Renderer가 허용하는 판형은 이 둘뿐이다 */
+  preset: 'wall-a4' | 'b5' | 'wall-a3' | 'desk';
   widthMm: number;
   heightMm: number;
   bleedMm: number;

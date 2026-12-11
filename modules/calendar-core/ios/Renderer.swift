@@ -178,6 +178,101 @@ struct MonthSpec {
     gridTop: 203, gridBottom: 279,
     numberSize: 36, daySize: 11
   )
+
+  /// B5 미니멀: 사진 156 x 117 (13, 15), 격자 x 13~169, y 166~247 (templates.md 14-2, 14-8)
+  static let minimalB5 = MonthSpec(
+    photoX: 13, photoY: 15, photoW: 156, photoH: 117,
+    panelX: nil, panelY: nil, panelW: nil, panelH: nil,
+    left: 13, right: 169,
+    numberBaseline: 148, weekdayTop: 156, ruleY: 163,
+    gridTop: 166, gridBottom: 247,
+    numberSize: 35, daySize: 12
+  )
+
+  /// B5 풀블리드: 흰 패널 x 8.5~173.5 y 140~247, 격자 x 15.5~166.5, y 170~240 (templates.md 14-5, 14-8)
+  static let fullbleedB5 = MonthSpec(
+    photoX: 0, photoY: 0, photoW: 182, photoH: 257,
+    panelX: 8.5, panelY: 140, panelW: 165, panelH: 107,
+    left: 15.5, right: 166.5,
+    numberBaseline: 157, weekdayTop: 161, ruleY: 168,
+    gridTop: 170, gridBottom: 240,
+    numberSize: 31, daySize: 11
+  )
+}
+
+/// 판형별 고정 좌표 묶음(재단선 기준 mm). A4 값은 기존 그대로, B5 값은 templates.md 14-8절.
+/// 판형에 따라 달라지는 값은 여기서만 고른다. 그리기 코드는 판형을 모른다.
+struct SheetSpec {
+  /// 세로 위치를 글자 윗변으로 줄지, 기준선으로 줄지
+  enum VAnchor {
+    case top(Double)
+    case baseline(Double)
+  }
+
+  /// 한 줄짜리 글자 상자. 가로는 x와 width(mm), 세로는 anchor와 heightMm로 정한다.
+  struct TextBox {
+    let x: Double
+    let width: Double
+    let heightMm: Double
+    let anchor: VAnchor
+    let size: CGFloat
+  }
+
+  let preset: String
+  let widthMm: Double
+  let heightMm: Double
+  let minimal: MonthSpec
+  let fullbleed: MonthSpec
+  /// 미니멀 표지 사진 칸 (x, y, w, h)
+  let coverPhoto: (x: Double, y: Double, w: Double, h: Double)
+  let coverTitle: TextBox
+  let coverYear: TextBox
+  let backYear: TextBox
+  /// 풀블리드 표지: 그라데이션 시작·끝 y, 제목(아래 끝 기준), 연도
+  let gradientTop: Double
+  let gradientBottom: Double
+  let fbTitleX: Double
+  let fbTitleW: Double
+  let fbTitleBottom: Double
+  let fbTitleSize: CGFloat
+  let fbCoverYear: TextBox
+  /// 풀블리드 가로 원본에 "세로 사진을 고르면" 힌트를 띄우는 실효 dpi 기준 (A4 250, B5 300, 14-7절)
+  let landscapeHintDpi: Double
+  /// 풀블리드 실효 dpi를 도련 포함 프레임으로 잴지. B5만 true(14-7절). A4는 기존 재단 프레임을 유지한다(A4 출력 불변).
+  let fullbleedDpiIncludesBleed: Bool
+
+  static let a4 = SheetSpec(
+    preset: "wall-a4", widthMm: 210, heightMm: 297,
+    minimal: MonthSpec.minimal, fullbleed: MonthSpec.fullbleed,
+    coverPhoto: (x: 15, y: 15, w: 180, h: 240),
+    coverTitle: TextBox(x: 15, width: 180, heightMm: 8, anchor: .top(259), size: 16),
+    coverYear: TextBox(x: 15, width: 180, heightMm: 19, anchor: .top(268), size: 54),
+    backYear: TextBox(x: 15, width: 180, heightMm: 8, anchor: .top(138), size: 18),
+    gradientTop: 140, gradientBottom: 230,
+    fbTitleX: 15, fbTitleW: 180, fbTitleBottom: 262, fbTitleSize: 20,
+    fbCoverYear: TextBox(x: 15, width: 180, heightMm: 21, anchor: .top(266), size: 60),
+    landscapeHintDpi: 250,
+    fullbleedDpiIncludesBleed: false
+  )
+
+  static let b5 = SheetSpec(
+    preset: "b5", widthMm: 182, heightMm: 257,
+    minimal: MonthSpec.minimalB5, fullbleed: MonthSpec.fullbleedB5,
+    coverPhoto: (x: 13, y: 15, w: 156, h: 208),
+    coverTitle: TextBox(x: 13, width: 156, heightMm: 8, anchor: .top(228), size: 16),
+    coverYear: TextBox(x: 13, width: 156, heightMm: 19, anchor: .baseline(247), size: 40),
+    backYear: TextBox(x: 13, width: 156, heightMm: 8, anchor: .top(119), size: 18),
+    gradientTop: 121, gradientBottom: 200,
+    fbTitleX: 13, fbTitleW: 156, fbTitleBottom: 226, fbTitleSize: 18,
+    fbCoverYear: TextBox(x: 13, width: 156, heightMm: 23, anchor: .baseline(247), size: 52),
+    landscapeHintDpi: 300,
+    fullbleedDpiIncludesBleed: true
+  )
+
+  /// 페이지 판형에 맞는 묶음. requireMvpPage를 거친 값만 들어온다고 가정하고, 아니면 A4.
+  static func of(_ page: RenderProject.Page) -> SheetSpec {
+    page.preset == "b5" ? b5 : a4
+  }
 }
 
 /// 월 격자 하나의 좌표(페이지 pt)와 글자 크기. 미니멀·풀블리드 고정값과 v1.1 폴라로이드 임시값이 같은 모양을 쓴다.
@@ -222,6 +317,8 @@ struct Layout {
   var pageSize: CGSize { CGSize(width: trimW + bleed * 2, height: trimH + bleed * 2) }
   var trimRect: CGRect { CGRect(x: bleed, y: bleed, width: trimW, height: trimH) }
   var landscape: Bool { page.widthMm > page.heightMm }
+  /// 이 페이지의 판형 고정 좌표
+  var sheet: SheetSpec { SheetSpec.of(page) }
 
   func mm(_ v: Double) -> CGFloat { CGFloat(v) * Self.ptPerMm }
 
@@ -232,6 +329,17 @@ struct Layout {
     CGRect(x: px(x), y: py(y), width: mm(w), height: mm(h))
   }
 
+  /// 글자 상자. 기준선 앵커면 기준선 y에 글자 기준선이 오도록 윗변을 글꼴 ascender만큼 올린다.
+  func textRect(_ t: SheetSpec.TextBox, font: UIFont) -> CGRect {
+    let x = px(t.x), w = mm(t.width), h = mm(t.heightMm)
+    switch t.anchor {
+    case .top(let v):
+      return CGRect(x: x, y: py(v), width: w, height: h)
+    case .baseline(let v):
+      return CGRect(x: x, y: py(v) - font.ascender, width: w, height: h)
+    }
+  }
+
   /// 사진 칸(페이지 pt). 미니멀 표지는 3:4, 미니멀 월은 4:3, 풀블리드는 재단 전면.
   func photoFrame(cover: Bool) -> CGRect {
     switch template {
@@ -240,8 +348,11 @@ struct Layout {
     case "polaroid":
       return legacyPolaroidFrame(cover: cover)
     default:
-      if cover { return mmRect(15, 15, 180, 240) }
-      let s = MonthSpec.minimal
+      if cover {
+        let c = sheet.coverPhoto
+        return mmRect(c.x, c.y, c.w, c.h)
+      }
+      let s = sheet.minimal
       return mmRect(s.photoX, s.photoY, s.photoW, s.photoH)
     }
   }
@@ -293,6 +404,12 @@ struct Layout {
     let c = normalizedCrop(crop)
     let pxW = Double(asset.pixelWidth) * c[2], pxH = Double(asset.pixelHeight) * c[3]
     return Int(min(pxW / (Double(frame.width) / 72), pxH / (Double(frame.height) / 72)).rounded())
+  }
+
+  /// dpi 계산에 쓰는 칸 프레임. 풀블리드는 판형이 정한 대로 도련 포함 여부가 다르다(SheetSpec.fullbleedDpiIncludesBleed)
+  func dpiFrame(cover: Bool) -> CGRect {
+    let frame = photoFrame(cover: cover)
+    return template == "fullbleed" && sheet.fullbleedDpiIncludesBleed ? photoBleedRect(frame) : frame
   }
 
   func normalizedCrop(_ crop: [Double]) -> [Double] {
@@ -386,9 +503,9 @@ struct PageDrawer {
       return []
     }
     switch layout.template {
-    case "fullbleed": return drawMonth(month: index, image: image, spec: .fullbleed, ctx: ctx)
+    case "fullbleed": return drawMonth(month: index, image: image, spec: layout.sheet.fullbleed, ctx: ctx)
     case "polaroid": return drawPolaroid(month: index, image: image, ctx: ctx)
-    default: return drawMonth(month: index, image: image, spec: .minimal, ctx: ctx)
+    default: return drawMonth(month: index, image: image, spec: layout.sheet.minimal, ctx: ctx)
     }
   }
 
@@ -402,39 +519,46 @@ struct PageDrawer {
       ?? "한 해"
     let year = "\(layout.project.calendarYear)"
 
+    let sheet = layout.sheet
     if layout.template == "fullbleed" {
-      // 재단 y 140에서 투명, y 230에서 검정 60%, 그 아래는 60% 유지
+      // 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
       let pageH = layout.pageSize.height
-      let y140 = layout.py(140), y230 = layout.py(230)
+      let yTop = layout.py(sheet.gradientTop), yBottom = layout.py(sheet.gradientBottom)
       if let g = CGGradient(
         colorsSpace: CGColorSpaceCreateDeviceRGB(),
         colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.6).cgColor] as CFArray,
         locations: [0, 1]
       ) {
         ctx.saveGState()
-        ctx.clip(to: CGRect(x: 0, y: y140, width: layout.pageSize.width, height: y230 - y140))
-        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: y140), end: CGPoint(x: 0, y: y230), options: [])
+        ctx.clip(to: CGRect(x: 0, y: yTop, width: layout.pageSize.width, height: yBottom - yTop))
+        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: yTop), end: CGPoint(x: 0, y: yBottom), options: [])
         ctx.restoreGState()
       }
       UIColor(white: 0, alpha: 0.6).setFill()
-      ctx.fill(CGRect(x: 0, y: y230, width: layout.pageSize.width, height: pageH - y230))
+      ctx.fill(CGRect(x: 0, y: yBottom, width: layout.pageSize.width, height: pageH - yBottom))
 
-      let titleFont = fonts.title(20)
-      let yearFont = fonts.sans(60, .bold)
-      // 제목은 아래 끝 재단 y 262에 맞추고, 2줄이면 위로 자란다
-      text(title, in: layout.mmRect(15, 200, 180, 62), font: titleFont, color: .white,
+      let titleFont = fonts.title(sheet.fbTitleSize)
+      let yearBox = sheet.fbCoverYear
+      let yearFont = fonts.sans(yearBox.size, .bold)
+      // 제목은 아래 끝 기준 y(fbTitleBottom)에 맞추고, 2줄이면 위로 자란다
+      text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: .white,
            lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
-      text(year, in: layout.mmRect(15, 266, 180, 21), font: yearFont, color: .white, align: .left)
+      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: .white, align: .left)
     } else {
-      text(title, in: layout.mmRect(15, 259, 180, 8), font: fonts.title(16), color: Palette.ink, align: .left)
-      text(year, in: layout.mmRect(15, 268, 180, 19), font: fonts.sans(54, .bold), color: Palette.ink, align: .left)
+      let titleBox = sheet.coverTitle
+      let yearBox = sheet.coverYear
+      text(title, in: layout.textRect(titleBox, font: fonts.title(titleBox.size)), font: fonts.title(titleBox.size), color: Palette.ink, align: .left)
+      let yearFont = fonts.sans(yearBox.size, .bold)
+      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: Palette.ink, align: .left)
     }
   }
 
   /// 뒷표지: 흰 종이, 연도 가운데. 선택 메모는 MVP에서 넣지 않는다(templates.md 12절 5항)
   private func drawBackCover(ctx: CGContext) {
     let year = "\(layout.project.calendarYear)"
-    text(year, in: layout.mmRect(15, 138, 180, 8), font: fonts.sans(18, .medium), color: Palette.quiet, align: .center)
+    let box = layout.sheet.backYear
+    let font = fonts.sans(box.size, .medium)
+    text(year, in: layout.textRect(box, font: font), font: font, color: Palette.quiet, align: .center)
   }
 
   // MARK: 월 페이지
@@ -716,10 +840,12 @@ enum Renderer {
   static let pageCount = 14
   static let backCoverIndex = 13
 
-  /// MVP는 A4 세로만. 고정 mm 좌표가 이 크기를 가정한다.
+  /// 허용 판형: A4 세로(wall-a4, 유료), B5 세로(b5, 무료). 고정 mm 좌표가 이 크기를 가정하므로 다른 값은 거부한다.
   private static func requireMvpPage(_ p: RenderProject.Page) throws {
-    guard p.preset == "wall-a4", p.widthMm == 210, p.heightMm == 297 else {
-      throw InvalidProjectException("MVP는 A4 세로(wall-a4)만 지원해요: \(p.preset) \(p.widthMm)x\(p.heightMm)")
+    let a4 = p.preset == "wall-a4" && p.widthMm == 210 && p.heightMm == 297
+    let b5 = p.preset == "b5" && p.widthMm == 182 && p.heightMm == 257
+    guard a4 || b5 else {
+      throw InvalidProjectException("지원하지 않는 판형이에요 (wall-a4, b5만): \(p.preset) \(p.widthMm)x\(p.heightMm)")
     }
   }
 
@@ -754,14 +880,17 @@ enum Renderer {
       }
       let file = try await PhotoLoader.prepareOriginal(asset)
       files[i] = (file, asset)
-      let dpi = layout.effectiveDpi(frame: layout.photoFrame(cover: i == 0), crop: crop, asset: asset)
-      // 풀블리드에서 가로 원본이 해상도를 못 채우면 세로 사진을 권한다(templates.md 6절)
+      let dpi = layout.effectiveDpi(frame: layout.dpiFrame(cover: i == 0), crop: crop, asset: asset)
+      // 풀블리드 가로 원본이 판형 기준 dpi에 못 미치면 세로 사진을 권한다(templates.md 6절, 14-7절). 경고가 아니라 안내.
       let landscapeHint = layout.template == "fullbleed" && asset.pixelWidth > asset.pixelHeight
+        && Double(dpi) < layout.sheet.landscapeHintDpi
         ? " 세로 사진을 고르면 더 선명하게 인쇄돼요" : ""
       if dpi < 150 {
         warnings.append("\(label(i)): 해상도가 많이 낮아요 (\(dpi)dpi)\(landscapeHint)")
       } else if dpi < 250 {
         warnings.append("\(label(i)): 해상도가 조금 낮아요 (\(dpi)dpi)\(landscapeHint)")
+      } else if !landscapeHint.isEmpty {
+        warnings.append("\(label(i)):\(landscapeHint)")
       }
     }
 

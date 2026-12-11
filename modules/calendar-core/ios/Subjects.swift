@@ -110,11 +110,13 @@ enum Subjects {
 
   static func detect(
     assets: [PHAsset],
+    monthIndex: (Date) -> Int?,
     limit: Int,
     progress: (Int, Int) -> Void,
     isCancelled: () -> Bool
   ) async throws -> [[String: Any]] {
-    let sample = evenSample(assets, count: sampleSize)
+    let plan = stratifiedSample(assets, monthIndex: monthIndex, total: sampleSize)
+    let sample = plan.assets
     var faces: [Member] = []
     var pets: [Member] = []
 
@@ -150,13 +152,60 @@ enum Subjects {
       .prefix(maxPets)
 
     var out: [[String: Any]] = []
-    // 전체 범위에서는 표본보다 많이 나오므로 표본 비율로 사진 수를 추정한다
-    let scale = Double(assets.count) / Double(max(1, sample.count))
+    // 표본은 달마다 뽑아 사진 수가 다르므로, 사진 한 장의 가중치(그 달 사진 수 ÷ 그 달 표본 수)를 더해 추정한다
     for (c, kind) in people.map({ ($0, "person") }) + animals.map({ ($0, "pet") }) {
-      let record = await save(cluster: c, kind: kind, estimatedCount: Int((Double(c.assetIds.count) * scale).rounded()))
+      let estimated = c.assetIds.reduce(0.0) { $0 + (plan.weight[$1] ?? 1) }
+      let record = await save(cluster: c, kind: kind, estimatedCount: Int(estimated.rounded()))
       out.append(json(record))
     }
     return out
+  }
+
+  /// 범위를 월별로 나눠 달마다 같은 수(total ÷ 달 수)로 뽑는다. 사진이 모자란 달의 몫은 남은 달에 나눠 준다(물 채우기).
+  /// 합은 min(total, 전체 사진 수)를 넘지 않는다. weight는 표본 한 장이 대표하는 사진 수(달별 사진 수 ÷ 달별 표본 수).
+  static func stratifiedSample(
+    _ assets: [PHAsset],
+    monthIndex: (Date) -> Int?,
+    total: Int
+  ) -> (assets: [PHAsset], weight: [String: Double]) {
+    var buckets = Array(repeating: [PHAsset](), count: 12)
+    for asset in assets {
+      guard let date = asset.creationDate, let m = monthIndex(date) else { continue }
+      buckets[m].append(asset)
+    }
+    let counts = buckets.map { $0.count }
+    var remaining = min(total, counts.reduce(0, +))
+
+    // 사진 적은 달부터 몫을 확정한다. 몫이 달의 사진 수보다 크면 그 달은 전부 쓰고 남은 몫을 넘긴다.
+    var alloc = Array(repeating: 0, count: 12)
+    let months = (0..<12).filter { counts[$0] > 0 }.sorted { counts[$0] < counts[$1] }
+    var i = 0
+    while i < months.count {
+      let share = remaining / (months.count - i)
+      let m = months[i]
+      guard counts[m] <= share else { break }
+      alloc[m] = counts[m]
+      remaining -= counts[m]
+      i += 1
+    }
+    // 나머지 달은 같은 몫(남은 수를 나눈 값, 나머지는 앞 달부터 한 장씩 더)
+    let rest = months[i...]
+    if !rest.isEmpty {
+      let base = remaining / rest.count
+      let extra = remaining % rest.count
+      for (j, m) in rest.enumerated() { alloc[m] = base + (j < extra ? 1 : 0) }
+    }
+
+    var sample: [PHAsset] = []
+    var weight: [String: Double] = [:]
+    for m in 0..<12 where alloc[m] > 0 {
+      let w = Double(counts[m]) / Double(alloc[m])
+      for asset in evenSample(buckets[m], count: alloc[m]) {
+        sample.append(asset)
+        weight[asset.localIdentifier] = w
+      }
+    }
+    return (sample, weight)
   }
 
   /// 사용자가 고른 사진 3~5장에서 가장 큰 얼굴(없으면 동물)로 주인공을 만든다

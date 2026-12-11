@@ -38,11 +38,9 @@ declare class CalendarCoreModule extends NativeModule<CalendarCoreModuleEvents> 
    */
   renderPdf(projectJson: string, page: PageSpec, jobId: string): Promise<RenderResult>;
   /**
-   * 같은 레이아웃 코드로 그린 미리보기 PNG (file://).
-   * watermark가 true면 무료 미리보기: 가로 720px + 대각선 "또 한 살 미리보기" 워터마크.
-   * false면 가로 1000px, 워터마크 없음 (Pro).
+   * 같은 레이아웃 코드로 그린 미리보기 PNG (file://). 가로 1000px, 워터마크 없음 (무료와 Pro 공통).
    */
-  renderPreview(projectJson: string, pageIndex: number, watermark: boolean): Promise<string>;
+  renderPreview(projectJson: string, pageIndex: number): Promise<string>;
   /** 분석 캐시(얼굴 벡터, 점수, 주인공)와 썸네일을 지운다 */
   clearCache(): Promise<void>;
   cancel(jobId: string): Promise<void>;

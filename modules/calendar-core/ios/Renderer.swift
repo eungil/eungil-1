@@ -807,18 +807,18 @@ enum Renderer {
     return ["uri": url.absoluteString, "pages": pageCount, "warnings": warnings]
   }
 
-  /// 미리보기 PNG. watermark면 무료용: 가로 720px, 사진 900px, 대각선 워터마크(12/6 결정). 아니면 가로 1000px, 사진 1400px.
-  static func renderPreview(project: RenderProject, index: Int, watermark: Bool) async throws -> String {
+  /// 미리보기 PNG. 가로 1000px, 사진 1400px, 워터마크 없음 (12/11 흐름 결정: 무료도 미리보기 워터마크 없음).
+  static func renderPreview(project: RenderProject, index: Int) async throws -> String {
     try requireMvpPage(project.page)
     try Fonts.verify(serif: project.font == "serif")
     let layout = Layout(project: project, page: project.page)
     let drawer = PageDrawer(layout: layout)
     var image: CGImage?
     if let id = project.photo(at: index).assetId, let asset = PhotoLoader.asset(id) {
-      image = await PhotoLoader.image(asset, side: watermark ? 900 : 1400, network: true)
+      image = await PhotoLoader.image(asset, side: 1400, network: true)
     }
     let size = layout.pageSize
-    let targetWidth: CGFloat = watermark ? 720 : 1000
+    let targetWidth: CGFloat = 1000
     let scale = targetWidth / size.width
     let format = UIGraphicsImageRendererFormat()
     format.scale = 1
@@ -826,26 +826,11 @@ enum Renderer {
     let png = UIGraphicsImageRenderer(size: CGSize(width: size.width * scale, height: size.height * scale), format: format).pngData { ctx in
       ctx.cgContext.scaleBy(x: scale, y: scale)
       drawer.draw(index: index, image: image, in: ctx.cgContext)
-      if watermark { drawWatermark(size: size, in: ctx.cgContext) }
     }
     prunePreviews()
     let url = previewsDirectory.appendingPathComponent("\(UUID().uuidString).png")
     try png.write(to: url, options: .atomic)
     return url.absoluteString
-  }
-
-  /// 무료 미리보기 워터마크: 페이지 가운데에 대각선 글자, 반투명. 페이지 pt 좌표로 그린다.
-  private static func drawWatermark(size: CGSize, in ctx: CGContext) {
-    let text = "또 한 살 미리보기" as NSString
-    let fontSize = size.width * 0.085
-    let font = UIFont(name: FontNames.sansSemiBold, size: fontSize) ?? UIFont.systemFont(ofSize: fontSize, weight: .semibold)
-    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(white: 0, alpha: 0.16)]
-    let textSize = text.size(withAttributes: attrs)
-    ctx.saveGState()
-    ctx.translateBy(x: size.width / 2, y: size.height / 2)
-    ctx.rotate(by: -.pi / 4)
-    text.draw(at: CGPoint(x: -textSize.width / 2, y: -textSize.height / 2), withAttributes: attrs)
-    ctx.restoreGState()
   }
 
   private static func prunePreviews() {

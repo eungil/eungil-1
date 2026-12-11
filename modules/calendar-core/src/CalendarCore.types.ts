@@ -59,7 +59,13 @@ export type Asset = {
 export type ListQuery = {
   month: number;
   year: number;
+  /** 마지막 추천(rankMonths)의 주인공 사진 전체로 거른다. subjectId가 있으면 무시 */
   subjectOnly: boolean;
+  /**
+   * 있으면 그 주인공이 나온 사진만 돌려준다 (F-11). 마지막 rankMonths 결과 기준.
+   * 그 주인공이 없거나 rankMonths를 아직 안 했으면 빈 목록.
+   */
+  subjectId?: string;
   offset: number;
   limit: number;
 };

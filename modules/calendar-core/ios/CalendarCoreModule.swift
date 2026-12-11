@@ -19,7 +19,10 @@ struct RankRequestRecord: Record {
 struct ListQueryRecord: Record {
   @Field var year: Int = 2026
   @Field var month: Int = 1
+  /// 마지막 추천의 주인공 사진 전체로 거른다 (subjectId가 비었을 때만)
   @Field var subjectOnly: Bool = false
+  /// 빈 문자열이면 거르지 않는다. 있으면 그 주인공이 나온 사진만 (마지막 추천 기준, 없으면 빈 목록)
+  @Field var subjectId: String = ""
   @Field var offset: Int = 0
   @Field var limit: Int = 60
 }
@@ -124,9 +127,10 @@ public class CalendarCoreModule: Module {
     AsyncFunction("detectSubjects") { (range: DateRangeRecord, limit: Int, jobId: String) async throws -> [[String: Any]] in
       try self.ensureAccess()
       defer { self.jobs.finish(jobId) }
-      let assets = try self.rangeAssets(range).assets
+      let (assets, monthIndex) = try self.rangeAssets(range)
       return try await Subjects.detect(
         assets: assets,
+        monthIndex: monthIndex,
         limit: max(1, limit),
         progress: { done, total in self.sendEvent("onAnalyzeProgress", ["jobId": jobId, "done": done, "total": total]) },
         isCancelled: { self.jobs.isCancelled(jobId) }
@@ -186,13 +190,12 @@ public class CalendarCoreModule: Module {
       )
     }
 
-    AsyncFunction("renderPreview") { (projectJson: String, pageIndex: Int, watermark: Bool) async throws -> String in
+    AsyncFunction("renderPreview") { (projectJson: String, pageIndex: Int) async throws -> String in
       try self.ensureAccess()
       let project = try RenderProject.decode(projectJson)
       return try await Renderer.renderPreview(
         project: project,
-        index: min(max(0, pageIndex), Renderer.pageCount - 1),
-        watermark: watermark
+        index: min(max(0, pageIndex), Renderer.pageCount - 1)
       )
     }
 
@@ -291,8 +294,16 @@ public class CalendarCoreModule: Module {
           let until = cal.date(byAdding: .month, value: 1, to: from) else {
       throw InvalidRangeException("\(query.year)-\(query.month)")
     }
-    // subjectOnly면 마지막 추천에서 주인공이 나온 사진만
-    let onlyIds: Set<String>? = query.subjectOnly && !Ranker.subjectAssetIds.isEmpty ? Ranker.subjectAssetIds : nil
+    // subjectId면 그 주인공 사진만(없으면 빈 결과), subjectOnly면 마지막 추천에서 주인공이 나온 사진 전부
+    let onlyIds: Set<String>?
+    if !query.subjectId.isEmpty {
+      onlyIds = Ranker.subjectAssetIds(for: query.subjectId)
+    } else if query.subjectOnly && !Ranker.subjectAssetIds.isEmpty {
+      onlyIds = Ranker.subjectAssetIds
+    } else {
+      onlyIds = nil
+    }
+    if let onlyIds, onlyIds.isEmpty { return [] }
     let assets = fetchImages(from: from, until: until)
     var result: [[String: Any]] = []
     var skipped = 0

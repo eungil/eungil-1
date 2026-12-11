@@ -37,15 +37,23 @@ enum Ranker {
   /// 여러 작업과 JS 호출이 동시에 읽고 쓰므로 락으로 보호한다.
   private static let subjectLock = NSLock()
   private static var lastSubjectAssetIds = Set<String>()
+  /// 주인공 한 명씩 본 사진 집합 (listAssets subjectId용). 키는 주인공 id.
+  private static var lastSubjectMembers: [String: Set<String>] = [:]
 
   static var subjectAssetIds: Set<String> {
     subjectLock.lock(); defer { subjectLock.unlock() }
     return lastSubjectAssetIds
   }
 
-  private static func setSubjectAssetIds(_ ids: Set<String>) {
+  static func subjectAssetIds(for subjectId: String) -> Set<String> {
     subjectLock.lock(); defer { subjectLock.unlock() }
-    lastSubjectAssetIds = ids
+    return lastSubjectMembers[subjectId] ?? []
+  }
+
+  private static func setSubjectState(all: Set<String>, members: [String: Set<String>]) {
+    subjectLock.lock(); defer { subjectLock.unlock() }
+    lastSubjectAssetIds = all
+    lastSubjectMembers = members
   }
 
   static func rank(
@@ -74,6 +82,7 @@ enum Ranker {
     var partials: [Partial] = []
     var dayCounts: [String: Int] = [:]
     var subjectHits = Set<String>()
+    var subjectMembers: [String: Set<String>] = [:]
 
     // 자식 작업 결과는 Sendable이어야 해서 PHAsset 대신 번호를 주고받는다
     let work: @Sendable (Int) async -> (Int, Analysis?) = { i in
@@ -103,17 +112,19 @@ enum Ranker {
       // P 주인공
       var p: Float = 0
       var present = Set<String>()
+      // 맞춘 주인공 id (사람과 반려동물). present와 달리 모드별 점수 규칙에 쓰지 않는다
+      var matched = Set<String>()
       var subjectFaceArea: Float = 0
       var bestQuality: Float = 0
       let largestFace = a.faces.map { $0.box[2] * $0.box[3] }.max() ?? 0
       if mode == "pet" {
         for animal in a.animals {
           let v = Vec.floats(animal.print)
-          let hit = petCentroids.isEmpty
-            ? true
-            : petCentroids.contains { Vec.distance($0.1, v) < Subjects.petThreshold }
+          let matchedId = petCentroids.first { Vec.distance($0.1, v) < Subjects.petThreshold }?.0
+          let hit = petCentroids.isEmpty || matchedId != nil
           if hit {
-            present.insert(animal.label)
+            present.insert(matchedId ?? animal.label)
+            if let matchedId { matched.insert(matchedId) }
             subjectFaceArea = max(subjectFaceArea, animal.box[2] * animal.box[3])
           }
         }
@@ -134,6 +145,7 @@ enum Ranker {
           let v = Vec.floats(face.print)
           for (id, c) in personCentroids where Vec.distance(c, v) < Subjects.faceThreshold {
             present.insert(id)
+            matched.insert(id)
             subjectFaceArea = max(subjectFaceArea, area)
             bestQuality = max(bestQuality, face.quality)
           }
@@ -141,8 +153,20 @@ enum Ranker {
         // 얼굴 크기 비율(넓이의 제곱근이 0.35면 만점) + 얼굴 촬영 품질
         let size = min(1, sqrt(subjectFaceArea) / 0.35)
         p = present.isEmpty ? 0 : size * 0.6 + bestQuality * 0.4
+        // 혼합 선택(사람과 반려동물을 함께 고른 경우): 맞춘 반려동물도 pet 모드와 같은 식으로 P를 받고,
+        // 얼굴 P와 max로 합친다(REV-1211-01, 사람과 반려동물은 같은 주인공 대우). present(함께 나온 사람 수)는 그대로.
+        if !petCentroids.isEmpty {
+          for animal in a.animals {
+            let v = Vec.floats(animal.print)
+            if let hit = petCentroids.first(where: { Vec.distance($0.1, v) < Subjects.petThreshold }) {
+              matched.insert(hit.0)
+              let petP = min(1, sqrt(animal.box[2] * animal.box[3]) * 1.6)
+              p = max(p, petP)
+            }
+          }
+        }
       }
-      let hasSubject = !present.isEmpty
+      let hasSubject = !present.isEmpty || !matched.isEmpty
       let isGroup = a.faceCount >= 3 || (personCentroids.count >= 2 && present.count >= 2)
 
       switch mode {
@@ -166,6 +190,7 @@ enum Ranker {
       else if asset.hasAdjustments { u = 0.6; reasons.append("편집한 사진") }
 
       if hasSubject { subjectHits.insert(asset.localIdentifier) }
+      for id in matched { subjectMembers[id, default: []].insert(asset.localIdentifier) }
       partials.append(Partial(
         s: Scored(
           assetId: asset.localIdentifier,
@@ -182,7 +207,7 @@ enum Ranker {
         u: u
       ))
     })
-    setSubjectAssetIds(subjectHits)
+    setSubjectState(all: subjectHits, members: subjectMembers)
 
     // 2) E 이벤트: 그날 찍은 사진 수를 그 달 안에서 정규화 → 최종 점수
     var maxPerMonth: [Int: Int] = [:]

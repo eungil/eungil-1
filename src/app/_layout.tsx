@@ -27,9 +27,9 @@ export default function RootLayout() {
       {/* iOS 26 Liquid Glass에서는 헤더가 기본으로 투명이라 내용이 헤더 밑으로 깔린다. 헤더 아래에서 시작하도록 끈다 */}
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false, headerTransparent: false }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="range" options={{ title: '사진 범위' }} />
         <Stack.Screen name="subject" options={{ title: '주인공' }} />
         <Stack.Screen name="pick-subject" options={{ title: '직접 고르기' }} />
-        <Stack.Screen name="range" options={{ title: '사진 범위' }} />
         <Stack.Screen name="analyzing" options={{ title: '사진 고르는 중', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="grid" options={{ title: '12개월', headerBackVisible: false }} />
         <Stack.Screen name="month/[month]" options={{ title: '사진 바꾸기' }} />

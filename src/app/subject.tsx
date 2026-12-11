@@ -20,7 +20,7 @@ const MODES: { mode: SubjectMode; label: string }[] = [
   { mode: 'me', label: '나' },
 ];
 
-/** 2단계: 누구의 달력인지 정하기 */
+/** 3단계: 누구의 달력인지 정하기. 후보는 range에서 정한 기간으로 찾는다 */
 export default function SubjectScreen() {
   const photoRange = useProject((s) => s.project.photoRange);
   const setSubject = useProject((s) => s.setSubject);
@@ -63,7 +63,7 @@ export default function SubjectScreen() {
     if (!mode || !birthdayOk) return;
     const ids = selected.filter((id) => candidates.some((c) => c.id === id));
     setSubject(mode, ids, name.trim(), birthday || null);
-    router.push('/range');
+    router.replace('/analyzing');
   }
 
   return (

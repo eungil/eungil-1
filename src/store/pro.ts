@@ -11,7 +11,7 @@ import {
   writeProCache,
 } from '@/src/lib/purchase';
 
-/** checking: 아직 StoreKit에 묻지 못했다. 이때는 무료로 취급한다(워터마크, 내보내기 잠금) */
+/** checking: 아직 StoreKit에 묻지 못했다. 이때는 무료로 취급한다(내보내기 잠금) */
 export type ProStatus = 'checking' | 'free' | 'pro';
 
 type ProState = {

@@ -10,7 +10,7 @@ import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 
-/** 3단계: 사진 연도, 시작 월, 달력 연도 */
+/** 2단계: 사진 연도, 시작 월, 달력 연도. 정한 기간으로 주인공 후보를 찾으므로 주인공 화면보다 먼저 온다 */
 export default function RangeScreen() {
   const project = useProject((s) => s.project);
   const setPhotoRange = useProject((s) => s.setPhotoRange);
@@ -45,7 +45,7 @@ export default function RangeScreen() {
 
   function start() {
     setPhotoRange(range.from, range.to, calendarYear);
-    router.replace('/analyzing');
+    router.push('/subject');
   }
 
   return (
@@ -84,7 +84,7 @@ export default function RangeScreen() {
       ) : (
         <Note>사진 수를 세는 중…</Note>
       )}
-      <Button label="사진 고르기 시작" onPress={start} disabled={summary?.total === 0 || !!peekError} />
+      <Button label="다음" onPress={start} disabled={summary?.total === 0 || !!peekError} />
     </Screen>
   );
 }

@@ -57,7 +57,7 @@ export default function Onboarding() {
     try {
       if (!(await ensureAccess())) return;
       reset();
-      router.push('/subject');
+      router.push('/range');
     } finally {
       setBusy(false);
     }

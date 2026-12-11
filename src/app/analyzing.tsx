@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
@@ -9,18 +9,21 @@ import { Button, colors, Note, ProgressBar, Screen } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
+import { useSubjects } from '@/src/store/subjects';
 
 type Phase = 'scan' | 'rank' | 'done';
 
-/** 4단계: 스캔 → 주인공 인식 → 점수 계산 */
+/** 4단계: 사진 찾기. 스캔 → 주인공 사진 찾기 → 점수 계산 */
 export default function AnalyzingScreen() {
   const project = useProject((s) => s.project);
   const setScan = useProject((s) => s.setScan);
   const applyPicks = useProject((s) => s.applyPicks);
+  const setSubject = useProject((s) => s.setSubject);
   const [phase, setPhase] = useState<Phase>('scan');
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [error, setError] = useState<string | null>(null);
   const [run, setRun] = useState(0);
+  const redirected = useRef(false);
   const { photoRange, subject } = project;
 
   // 백그라운드로 나가면 멈추고, 돌아오면 다시 시작한다. 분석 결과는 캐시돼 이어서 빨리 끝난다.
@@ -38,6 +41,16 @@ export default function AnalyzingScreen() {
   }, []);
 
   useEffect(() => {
+    // QA-035: 주인공 id가 지금 후보 목록에 없으면(기간이 바뀌었거나 저장본이 오래됨) 분석하지 않고 주인공 화면으로 보낸다
+    if (redirected.current) return;
+    const known = new Set(useSubjects.getState().candidates.map((c) => c.id));
+    if (subject.ids.some((id) => !known.has(id))) {
+      redirected.current = true;
+      setSubject(subject.mode, [], subject.name, subject.birthday);
+      router.replace('/subject');
+      return;
+    }
+
     let alive = true;
     const jobId = `analyze-${Date.now()}`;
     const onProgress = (e: { jobId: string; done: number; total: number }) => {
@@ -75,7 +88,7 @@ export default function AnalyzingScreen() {
       bg.remove();
       CalendarCore.cancel(jobId);
     };
-  }, [run, photoRange, subject.ids, subject.mode, setScan, applyPicks]);
+  }, [run, photoRange, subject.ids, subject.mode, subject.name, subject.birthday, setScan, setSubject, applyPicks]);
 
   // 썸네일이 다 채워지면 잠깐 보여 주고 그리드로
   useEffect(() => {

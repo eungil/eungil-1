@@ -76,7 +76,7 @@ export function newProject(now = new Date()): CalendarProject {
   return {
     id: `${now.getTime()}`,
     title: '',
-    subject: { mode: 'me', ids: [], name: '', birthday: null },
+    subject: { mode: 'me', ids: [], name: '', birthday: null, info: {} },
     photoRange: { from: `${photoYear}-01-01`, to: `${photoYear}-12-31` },
     calendarYear: photoYear + 1,
     weekStart: 'sun',
@@ -85,7 +85,7 @@ export function newProject(now = new Date()): CalendarProject {
     page: PAGE_PRESETS.b5,
     cover: { assetId: null, crop: [0, 0, 1, 1] },
     months,
-    events: [],
+    anniversaries: [],
     updatedAt: now.toISOString(),
   };
 }

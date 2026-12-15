@@ -47,7 +47,7 @@ export default function AnalyzingScreen() {
     const known = new Set(useSubjects.getState().candidates.map((c) => c.id));
     if (subject.ids.some((id) => !known.has(id))) {
       redirected.current = true;
-      setSubject(subject.mode, [], subject.name, subject.birthday);
+      setSubject(subject.mode, []);
       router.replace('/subject');
       return;
     }
@@ -89,7 +89,7 @@ export default function AnalyzingScreen() {
       bg.remove();
       CalendarCore.cancel(jobId);
     };
-  }, [run, photoRange, subject.ids, subject.mode, subject.name, subject.birthday, setScan, setSubject, applyPicks]);
+  }, [run, photoRange, subject.ids, subject.mode, setScan, setSubject, applyPicks]);
 
   // 썸네일이 다 채워지면 잠깐 보여 주고 그리드로
   useEffect(() => {

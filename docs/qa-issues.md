@@ -527,7 +527,7 @@ A4 좌표 대조, B5 값, 결제 경로, 미리보기와 해상도 검사 판형
 
 P2 (열림)
 - REV-1212-01: `src/lib/storage.ts` `readPrefs`는 읽기 실패 시 `{}`를 돌려 소개가 다시 뜬다. 주석("읽지 못하면 봤다고 본다")과 반대다. 쓰기가 계속 실패하면 매 실행 소개가 뜬다.
-- REV-1212-02: `src/app/design.tsx`에 이름 입력이 없다. F-26 요구이고 F-25의 `setSubjectName`도 아직 없다. 생일 입력란이 잘못된 값일 때 store에는 이전 생일이 남는다(경고만 뜬다).
+- REV-1212-02 (12/16 처리: 이름 입력 추가, 생일과 기념일을 목록(월, 일 고르기)으로 바꿔 잘못된 입력이 store에 남을 경로를 없앰, 기기 확인 대기): `src/app/design.tsx`에 이름 입력이 없었다. F-26 요구이고 F-25의 `setSubjectName`도 아직 없다. 생일 입력란이 잘못된 값일 때 store에는 이전 생일이 남는다(경고만 뜬다).
 - REV-1212-03: `src/lib/render.ts` `photoFrameMm`의 B5 칸 156x208, 156x117이 `PAGE_PRESETS.b5`의 `photoWidthMm`과 따로 적혀 있다. 한쪽만 바뀌면 어긋난다.
 - REV-1212-04: `src/lib/flags.ts` 18행 주석("저장본의 A3·탁상형 값도 A4로 바꾼다")이 옛 동작이다. 지금은 B5로 바꾼다.
 - REV-1212-05: `modules/calendar-core/ios/Renderer.swift` `drawPolaroid`의 안전 영역 `mmRect(5, 5, 200, 287)`이 A4 고정이다. 폴라로이드는 플래그가 꺼져 있어 지금은 안 탄다. v1.1에서 판형별로 바꿔야 한다.

@@ -3,48 +3,71 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
-import { isRealDate, isValidIsoDate } from '@/src/lib/dates';
+import { ANNIVERSARY_NAME_MAX, DAYS_IN_MONTH_PICK, MAX_ANNIVERSARIES } from '@/src/lib/anniversaries';
 import { SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
-import type { TemplateId } from '@/src/types/project';
+import type { Anniversary, TemplateId } from '@/src/types/project';
 
 /**
- * 미리보기에서 여는 꾸미기 시트: 템플릿, 글꼴, 요일, 표지 제목, 생일, 기념일.
- * 생일과 이름은 주인공 화면과 같은 store 값을 쓴다(주인공 화면의 입력은 F-22에서 뺀다).
+ * 미리보기에서 여는 꾸미기 시트: 템플릿, 글꼴, 요일, 이름, 표지 제목, 기념일 목록.
+ * 기념일은 이름과 월, 일을 고른다. 연도는 받지 않고 매년 반복한다.
  */
 export default function DesignScreen() {
   const project = useProject((s) => s.project);
   const setDesign = useProject((s) => s.setDesign);
-  const setBirthday = useProject((s) => s.setBirthday);
-  const addEvent = useProject((s) => s.addEvent);
-  const removeEvent = useProject((s) => s.removeEvent);
-  const [date, setDate] = useState('');
-  const [label, setLabel] = useState('');
-  const [birthdayDraft, setBirthdayDraft] = useState(project.subject.birthday ?? '');
+  const setSubjectName = useProject((s) => s.setSubjectName);
+  const addAnniversary = useProject((s) => s.addAnniversary);
+  const updateAnniversary = useProject((s) => s.updateAnniversary);
+  const removeAnniversary = useProject((s) => s.removeAnniversary);
+
+  // 편집 중인 기념일: index가 null이면 새로 추가
+  const [editing, setEditing] = useState<{ index: number | null } | null>(null);
+  const [draft, setDraft] = useState<{ name: string; month: number | null; day: number | null }>({
+    name: '',
+    month: null,
+    day: null,
+  });
 
   const year = project.calendarYear;
-  const dateOk = /^\d{2}-\d{2}$/.test(date) && isValidDate(year, date);
   const holidays = holidaysFor(year);
-  // 빈칸은 생일 없음. 형식이 맞고 실제 있는 날짜일 때만 store에 넣는다
-  const birthdayOk = birthdayDraft === '' || isValidIsoDate(birthdayDraft);
+  const list = project.anniversaries;
+  const full = list.length >= MAX_ANNIVERSARIES;
+  const draftOk = draft.name.trim() !== '' && draft.month !== null && draft.day !== null;
 
-  function changeBirthday(text: string) {
-    setBirthdayDraft(text);
-    if (text === '') setBirthday(null);
-    else if (isValidIsoDate(text)) setBirthday(text);
+  function openNew() {
+    setDraft({ name: '', month: null, day: null });
+    setEditing({ index: null });
   }
 
-  function add() {
-    if (!dateOk || !label.trim()) return;
-    addEvent({ date: `${year}-${date}`, label: label.trim() });
-    setDate('');
-    setLabel('');
+  function openEdit(i: number) {
+    const a = list[i];
+    setDraft({ name: a.name, month: a.month, day: a.day });
+    setEditing({ index: i });
+  }
+
+  function save() {
+    if (!editing || !draftOk || draft.month === null || draft.day === null) return;
+    const a: Anniversary = { name: draft.name.trim(), month: draft.month, day: draft.day };
+    if (editing.index === null) addAnniversary(a);
+    else updateAnniversary(editing.index, a);
+    setEditing(null);
+  }
+
+  function remove() {
+    if (editing === null || editing.index === null) return;
+    removeAnniversary(editing.index);
+    setEditing(null);
+  }
+
+  function pickMonth(m: number) {
+    // 바뀐 달에 없는 날이면 날짜를 비운다
+    setDraft((d) => ({ ...d, month: m, day: d.day !== null && d.day <= DAYS_IN_MONTH_PICK[m - 1] ? d.day : null }));
   }
 
   return (
-    <Screen title="디자인">
+    <Screen title="꾸미기">
       <Label>템플릿</Label>
       <View style={styles.templates}>
         {TEMPLATES.map((t) => (
@@ -79,70 +102,97 @@ export default function DesignScreen() {
         <Chip label="월요일" on={project.weekStart === 'mon'} onPress={() => setDesign({ weekStart: 'mon' })} />
       </Row>
 
+      <Label>이름</Label>
+      <TextInput
+        value={project.subject.name}
+        onChangeText={setSubjectName}
+        placeholder="예: 민지 (표지 제목에 써요)"
+        maxLength={12}
+        style={styles.input}
+      />
+
       <Label>표지 제목</Label>
       <TextInput
         value={project.title}
         onChangeText={(title) => setDesign({ title })}
-        placeholder={`예: 우리 가족 ${year}`}
+        placeholder={project.subject.name ? `${project.subject.name}의 ${year}` : `${year} 달력`}
         maxLength={24}
         style={styles.input}
       />
 
-      <Label>생일 (달력에 기념일로 넣어요)</Label>
-      <TextInput
-        value={birthdayDraft}
-        onChangeText={changeBirthday}
-        placeholder="YYYY-MM-DD"
-        keyboardType="numbers-and-punctuation"
-        maxLength={10}
-        style={[styles.input, !birthdayOk && { borderColor: colors.bad }]}
-      />
-      {!birthdayOk ? <Note tone="error">생일은 YYYY-MM-DD 형식의 실제 날짜로 적어 주세요.</Note> : null}
-
       <Label>기념일</Label>
       <Note>
-        {holidays.length > 0 ? `${year}년 공휴일, 대체공휴일 ${holidays.length}일은 자동으로 들어가요.` : `${year}년 공휴일 정보는 아직 없어요.`}
-        {' '}칸보다 긴 이름은 말줄임으로 표시돼요.
+        매년 같은 날에 나와요. 생일, 결혼기념일처럼 월과 일만 고르면 돼요.
+        {holidays.length > 0 ? ` ${year}년 공휴일은 자동으로 들어가요.` : ''}
       </Note>
-      {project.events.map((e, i) => (
-        <View key={`${e.date}-${i}`} style={styles.event}>
-          <Text style={styles.eventText}>
-            {Number(e.date.slice(5, 7))}월 {Number(e.date.slice(8, 10))}일, {e.label}
+      {list.length === 0 && editing === null ? <Note>아직 넣은 기념일이 없어요.</Note> : null}
+      {list.map((a, i) => (
+        <Pressable
+          key={`${a.month}-${a.day}-${i}`}
+          accessibilityRole="button"
+          accessibilityLabel={`${a.name}, ${a.month}월 ${a.day}일, 고치기`}
+          onPress={() => openEdit(i)}
+          style={[styles.event, editing?.index === i && styles.eventOn]}
+        >
+          <Text style={styles.eventText} numberOfLines={1}>
+            {a.month}월 {a.day}일, {a.name}
           </Text>
-          <Pressable accessibilityLabel={`${e.label} 지우기`} onPress={() => removeEvent(i)} hitSlop={10}>
-            <Text style={{ color: colors.quiet, fontSize: 18 }}>×</Text>
-          </Pressable>
-        </View>
-      ))}
-      <Row>
-        <TextInput
-          value={date}
-          onChangeText={setDate}
-          placeholder="MM-DD"
-          keyboardType="numbers-and-punctuation"
-          maxLength={5}
-          style={[styles.input, { width: 90 }, date !== '' && !dateOk && { borderColor: colors.bad }]}
-        />
-        <TextInput
-          value={label}
-          onChangeText={setLabel}
-          placeholder="이름 (예: 결혼기념일)"
-          maxLength={12}
-          style={[styles.input, { flex: 1 }]}
-        />
-        <Pressable onPress={add} disabled={!dateOk || !label.trim()} style={styles.add}>
-          <Text style={{ color: dateOk && label.trim() ? colors.accent : colors.quiet, fontWeight: '600' }}>추가</Text>
+          <Text style={styles.edit}>고치기</Text>
         </Pressable>
-      </Row>
+      ))}
+
+      {editing ? (
+        <View style={styles.editor}>
+          <TextInput
+            value={draft.name}
+            onChangeText={(name) => setDraft((d) => ({ ...d, name }))}
+            placeholder="이름 (예: 결혼기념일)"
+            maxLength={ANNIVERSARY_NAME_MAX}
+            style={styles.input}
+          />
+          <Label>월</Label>
+          <Row>
+            {Array.from({ length: 12 }, (_, i) => (
+              <Chip key={i} label={`${i + 1}월`} on={draft.month === i + 1} onPress={() => pickMonth(i + 1)} />
+            ))}
+          </Row>
+          <Label>일</Label>
+          <Row>
+            {draft.month === null ? (
+              <Note>먼저 월을 골라 주세요.</Note>
+            ) : (
+              Array.from({ length: DAYS_IN_MONTH_PICK[draft.month - 1] }, (_, i) => (
+                <Chip key={i} label={`${i + 1}`} on={draft.day === i + 1} onPress={() => setDraft((d) => ({ ...d, day: i + 1 }))} />
+              ))
+            )}
+          </Row>
+          {draft.month === 2 && draft.day === 29 ? (
+            <Note>윤년이 아닌 해에는 2월 28일에 나와요.</Note>
+          ) : null}
+          <Row>
+            {editing.index !== null ? (
+              <Pressable onPress={remove} accessibilityRole="button" style={styles.textBtn}>
+                <Text style={{ color: colors.bad, fontWeight: '600' }}>삭제</Text>
+              </Pressable>
+            ) : null}
+            <View style={{ flex: 1 }} />
+            <Pressable onPress={() => setEditing(null)} accessibilityRole="button" style={styles.textBtn}>
+              <Text style={{ color: colors.quiet, fontWeight: '600' }}>취소</Text>
+            </Pressable>
+            <Pressable onPress={save} disabled={!draftOk} accessibilityRole="button" style={styles.textBtn}>
+              <Text style={{ color: draftOk ? colors.accent : colors.quiet, fontWeight: '600' }}>저장</Text>
+            </Pressable>
+          </Row>
+        </View>
+      ) : full ? (
+        <Note>기념일은 {MAX_ANNIVERSARIES}개까지 넣을 수 있어요.</Note>
+      ) : (
+        <Button label="기념일 추가" kind="secondary" onPress={openNew} />
+      )}
 
       <Button label="꾸미기 마치기" onPress={() => router.back()} />
     </Screen>
   );
-}
-
-function isValidDate(year: number, mmdd: string) {
-  const [m, d] = mmdd.split('-').map(Number);
-  return isRealDate(year, m, d);
 }
 
 /** 템플릿 모양을 색 면으로 보여 주는 작은 그림 */
@@ -180,7 +230,18 @@ const styles = StyleSheet.create({
   tplName: { fontSize: 14, fontWeight: '600', color: colors.ink },
   tplDesc: { fontSize: 11, color: colors.quiet, textAlign: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
-  event: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  eventText: { fontSize: 15, color: colors.ink },
-  add: { paddingHorizontal: 8, paddingVertical: 12 },
+  event: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
+  eventOn: { backgroundColor: colors.soft },
+  eventText: { flex: 1, fontSize: 15, color: colors.ink },
+  edit: { fontSize: 13, color: colors.accent, fontWeight: '600', marginLeft: 8 },
+  editor: { gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.soft },
+  textBtn: { paddingHorizontal: 10, paddingVertical: 8 },
 });

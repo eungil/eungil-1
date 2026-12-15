@@ -1,17 +1,26 @@
-import type { AssetId, Crop, ISODate, PageSpec, SubjectMode } from '@/modules/calendar-core';
+import type { AssetId, Crop, ISODate, PageSpec, SubjectKind, SubjectMode } from '@/modules/calendar-core';
 
 export type MonthSlot = {
   /** 1~12, photoRange.from이 속한 달부터 센 순서 */
   month: number;
   assetId: AssetId | null;
   crop: Crop;
-  /** 사용자가 직접 고른 달은 잠겨서 '다시 추천'에도 바뀌지 않는다 */
+  /**
+   * 사용자가 직접 사진을 고르거나 자른 달은 true. 다시 추천할 때 그대로 둔다.
+   * 화면에는 드러내지 않는다(추천 사진으로 되돌리기 버튼만 있다).
+   */
   locked: boolean;
   memo: string;
 };
 
-/** auto: 주인공 생일처럼 앱이 넣은 기념일. 생일을 바꾸면 다시 만든다 */
-export type CalendarEvent = { date: ISODate; label: string; auto?: boolean };
+/** 매년 반복하는 기념일. 연도는 달력 연도에 붙여 Swift로 넘긴다 */
+export type Anniversary = { name: string; month: number; day: number };
+
+/** Swift 렌더러가 읽는 날짜별 라벨. renderPayload가 기념일 목록에서 만든다 */
+export type CalendarEvent = { date: ISODate; label: string };
+
+/** 고른 주인공의 표시 정보. 월별 칩에서 쓴다 */
+export type SubjectInfo = { kind: SubjectKind; thumbUri: string };
 
 export type TemplateId = 'minimal' | 'fullbleed' | 'polaroid';
 
@@ -24,8 +33,11 @@ export type CalendarProject = {
   subject: {
     mode: SubjectMode;
     ids: string[];
+    /** 표지 제목에 쓰는 이름 */
     name: string;
+    /** 예전 저장본 호환용. 값은 비워 두고 생일은 anniversaries로 옮긴다 */
     birthday: ISODate | null;
+    info: Record<string, SubjectInfo>;
   };
   photoRange: { from: ISODate; to: ISODate };
   calendarYear: number;
@@ -35,6 +47,6 @@ export type CalendarProject = {
   page: PageSpec;
   cover: { assetId: AssetId | null; crop: Crop };
   months: MonthSlot[];
-  events: CalendarEvent[];
+  anniversaries: Anniversary[];
   updatedAt: string;
 };

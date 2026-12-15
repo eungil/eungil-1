@@ -1,4 +1,5 @@
 import type { Crop, PageSpec } from '@/modules/calendar-core';
+import { toEvents } from '@/src/lib/anniversaries';
 import { POLAROID_ENABLED, SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import type { CalendarProject, FontId, TemplateId } from '@/src/types/project';
@@ -85,6 +86,7 @@ export function renderPayload(project: CalendarProject): string {
     ...project,
     template: effectiveTemplate(project.template),
     font: effectiveFont(project.font),
+    events: toEvents(project.calendarYear, project.anniversaries),
     holidays: holidaysFor(project.calendarYear),
   });
 }

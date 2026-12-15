@@ -1,9 +1,10 @@
 import { create } from 'zustand';
 
 import type { MonthPick, Pick, PrintCheck, ScanSummary, SubjectMode } from '@/modules/calendar-core';
+import { ANNIVERSARY_NAME_MAX, MAX_ANNIVERSARIES } from '@/src/lib/anniversaries';
 import { newProject } from '@/src/lib/defaults';
 import { saveProject } from '@/src/lib/storage';
-import type { CalendarEvent, CalendarProject, FontId, MonthSlot, TemplateId } from '@/src/types/project';
+import type { Anniversary, CalendarProject, FontId, MonthSlot, SubjectInfo, TemplateId } from '@/src/types/project';
 
 /** 해상도 검사 결과. 키는 '1'~'12' 또는 'cover' */
 export type PrintChecks = Record<string, PrintCheck>;
@@ -17,9 +18,12 @@ type ProjectState = {
   prints: PrintChecks;
   reset: () => void;
   load: (project: CalendarProject, picks: Record<number, Pick[]>) => void;
-  setSubject: (mode: SubjectMode, ids: string[], name: string, birthday: string | null) => void;
-  /** 생일만 바꾼다. 꾸미기와 주인공 화면이 같은 값을 쓴다 */
-  setBirthday: (birthday: string | null) => void;
+  /** 주인공 화면: 모드와 고른 id만 받는다. 이름과 기념일은 건드리지 않는다 */
+  setSubject: (mode: SubjectMode, ids: string[]) => void;
+  /** 고른 주인공의 종류와 썸네일 경로(월별 칩에 쓴다) */
+  setSubjectInfo: (info: Record<string, SubjectInfo>) => void;
+  /** 꾸미기: 표지 제목에 쓰는 이름. 제목이 기본값이면 같이 바꾼다 */
+  setSubjectName: (name: string) => void;
   setPhotoRange: (from: string, to: string, calendarYear: number) => void;
   setScan: (scan: ScanSummary) => void;
   /** 추천 결과를 반영한다. 잠긴 달은 그대로 둔다 */
@@ -27,8 +31,9 @@ type ProjectState = {
   updateMonth: (month: number, patch: Partial<MonthSlot>) => void;
   setCover: (patch: Partial<CalendarProject['cover']>) => void;
   setDesign: (patch: { template?: TemplateId; font?: FontId; weekStart?: 'sun' | 'mon'; title?: string }) => void;
-  addEvent: (e: CalendarEvent) => void;
-  removeEvent: (index: number) => void;
+  addAnniversary: (a: Anniversary) => void;
+  updateAnniversary: (index: number, a: Anniversary) => void;
+  removeAnniversary: (index: number) => void;
   setPrint: (key: string, check: PrintCheck | null) => void;
 };
 
@@ -40,21 +45,23 @@ export const useProject = create<ProjectState>((set) => ({
   prints: {},
   reset: () => set({ project: newProject(), scan: null, picks: {}, warnings: {}, prints: {} }),
   load: (project, picks) => set({ project, picks, scan: null, warnings: {}, prints: {} }),
-  setSubject: (mode, ids, name, birthday) =>
+  setSubject: (mode, ids) =>
     set((s) => {
-      const p = { ...s.project, subject: { mode, ids, name, birthday } };
-      return { project: touch({ ...p, title: p.title || defaultTitle(p), events: withBirthday(p) }) };
+      const p = { ...s.project, subject: { ...s.project.subject, mode, ids } };
+      return { project: touch({ ...p, title: p.title || defaultTitle(p) }) };
     }),
-  setBirthday: (birthday) =>
+  setSubjectInfo: (info) =>
+    set((s) => ({ project: touch({ ...s.project, subject: { ...s.project.subject, info } }) })),
+  setSubjectName: (name) =>
     set((s) => {
-      const p = { ...s.project, subject: { ...s.project.subject, birthday } };
-      return { project: touch({ ...p, events: withBirthday(p) }) };
+      const old = s.project.subject.name;
+      const title = s.project.title === '' || s.project.title === defaultTitle({ ...s.project, subject: { ...s.project.subject, name: old } })
+        ? defaultTitle({ ...s.project, subject: { ...s.project.subject, name } })
+        : s.project.title;
+      return { project: touch({ ...s.project, title, subject: { ...s.project.subject, name } }) };
     }),
   setPhotoRange: (from, to, calendarYear) =>
-    set((s) => {
-      const p = { ...s.project, photoRange: { from, to }, calendarYear };
-      return { project: touch({ ...p, events: withBirthday(p) }) };
-    }),
+    set((s) => ({ project: touch({ ...s.project, photoRange: { from, to }, calendarYear }) })),
   setScan: (scan) => set({ scan }),
   applyPicks: (result) =>
     set((s) => {
@@ -91,15 +98,22 @@ export const useProject = create<ProjectState>((set) => ({
     })),
   setCover: (patch) => set((s) => ({ project: touch({ ...s.project, cover: { ...s.project.cover, ...patch } }) })),
   setDesign: (patch) => set((s) => ({ project: touch({ ...s.project, ...patch }) })),
-  addEvent: (e) =>
+  addAnniversary: (a) =>
+    set((s) => {
+      if (s.project.anniversaries.length >= MAX_ANNIVERSARIES) return s;
+      return { project: touch({ ...s.project, anniversaries: [...s.project.anniversaries, clampAnniversary(a)] }) };
+    }),
+  updateAnniversary: (index, a) =>
     set((s) => ({
       project: touch({
         ...s.project,
-        events: [...s.project.events, e].sort((a, b) => a.date.localeCompare(b.date)),
+        anniversaries: s.project.anniversaries.map((x, i) => (i === index ? clampAnniversary(a) : x)),
       }),
     })),
-  removeEvent: (index) =>
-    set((s) => ({ project: touch({ ...s.project, events: s.project.events.filter((_, i) => i !== index) }) })),
+  removeAnniversary: (index) =>
+    set((s) => ({
+      project: touch({ ...s.project, anniversaries: s.project.anniversaries.filter((_, i) => i !== index) }),
+    })),
   setPrint: (key, check) =>
     set((s) => {
       const prints = { ...s.prints };
@@ -113,18 +127,14 @@ function touch(p: CalendarProject): CalendarProject {
   return { ...p, updatedAt: new Date().toISOString() };
 }
 
+/** 표지 제목 기본값: 이름이 있으면 "이름의 2027", 없으면 "2027 달력" */
 function defaultTitle(p: CalendarProject): string {
-  return p.subject.name ? `${p.subject.name}의 ${p.calendarYear}` : '';
+  const n = p.subject.name.trim();
+  return n ? `${n}의 ${p.calendarYear}` : `${p.calendarYear} 달력`;
 }
 
-/** 주인공 생일을 달력 연도의 기념일로 넣는다. 예전에 자동으로 넣은 생일은 바꾼다 */
-function withBirthday(p: CalendarProject): CalendarEvent[] {
-  const others = p.events.filter((e) => !e.auto);
-  const b = p.subject.birthday;
-  if (!b || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return others;
-  const label = `${p.subject.name || '주인공'} 생일`;
-  const event: CalendarEvent = { date: `${p.calendarYear}${b.slice(4)}`, label, auto: true };
-  return [...others, event].sort((a, b2) => a.date.localeCompare(b2.date));
+function clampAnniversary(a: Anniversary): Anniversary {
+  return { name: a.name.trim().slice(0, ANNIVERSARY_NAME_MAX), month: a.month, day: a.day };
 }
 
 // 편집할 때마다 앱 문서 폴더에 자동 저장 (0.5초 모아서)

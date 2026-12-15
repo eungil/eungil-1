@@ -6,7 +6,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 import CalendarCore, { type Asset, type Crop, type PrintCheck } from '@/modules/calendar-core';
 import { Thumb } from '@/src/components/Thumb';
 import { CropEditor } from '@/src/components/CropEditor';
-import { Chip, colors, Label, Note, printColor, Row } from '@/src/components/ui';
+import { Button, Chip, colors, Label, Note, printColor } from '@/src/components/ui';
 import { printTarget } from '@/src/lib/defaults';
 import { MEMO_ENABLED } from '@/src/lib/flags';
 import { photoFrameMm, photoMonthOf, printSpecFor } from '@/src/lib/render';
@@ -97,6 +97,12 @@ export default function MonthScreen() {
     else updateMonth(m, { assetId, crop, locked: true });
   }
 
+  /** 직접 고른 사진을 버리고 추천 1순위로 돌아간다. 다시 추천 때 바뀌는 달이 된다 */
+  function restoreRecommended() {
+    const top = picks[m]?.[0];
+    updateMonth(m, { assetId: top?.assetId ?? null, crop: [0, 0, 1, 1], locked: false });
+  }
+
   function onCrop(crop: Crop) {
     if (isCover) setCover({ crop });
     else updateMonth(m, { crop, locked: true });
@@ -163,13 +169,9 @@ export default function MonthScreen() {
               />
             </>
           ) : null}
-          <Row>
-            <Chip
-              label={slot.locked ? '🔒 잠김, 다시 추천에서 제외' : '잠그기'}
-              on={slot.locked}
-              onPress={() => updateMonth(m, { locked: !slot.locked })}
-            />
-          </Row>
+          {slot.locked ? (
+            <Button label="추천 사진으로 되돌리기" kind="secondary" onPress={restoreRecommended} />
+          ) : null}
         </>
       ) : null}
 
@@ -179,7 +181,8 @@ export default function MonthScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
             <Chip label="전체" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
             {subjectIds.map((id, i) => {
-              const info = knownSubjects.find((c) => c.id === id);
+              // 저장된 주인공 정보를 먼저 쓴다. 앱을 다시 켜서 후보 목록이 비어 있어도 얼굴이 보인다
+              const info = project.subject.info[id] ?? knownSubjects.find((c) => c.id === id);
               const label = info?.kind === 'pet' ? `반려동물 ${i + 1}` : `주인공 ${i + 1}`;
               return (
                 <SubjectChip

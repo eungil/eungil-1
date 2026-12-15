@@ -53,7 +53,7 @@ export default function GridScreen() {
   function changeSetup() {
     Alert.alert(
       '기간과 주인공을 바꿀까요?',
-      '잠그지 않은 달은 새로 추천해요. 직접 고른 달(🔒)은 그대로 남아요.',
+      '직접 고른 달은 그대로 두고 나머지만 새로 골라요.',
       [
         { text: '취소', style: 'cancel' },
         { text: '바꾸기', onPress: () => router.push('/range') },
@@ -62,7 +62,7 @@ export default function GridScreen() {
   }
 
   return (
-    <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꾸거나 자를 수 있어요. 직접 고른 달은 잠겨요.">
+    <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꾸거나 자를 수 있어요.">
       <Pressable onPress={changeSetup} disabled={busy} hitSlop={8} style={styles.setup}>
         <Text style={styles.setupText}>기간, 주인공 바꾸기</Text>
       </Pressable>
@@ -97,7 +97,7 @@ export default function GridScreen() {
                   <PrintBadge check={check} />
                   <View style={styles.labelBox}>
                     <Text style={styles.label}>
-                      {m.month}월{m.locked ? ' 🔒' : ''}
+                      {m.month}월
                     </Text>
                     {photoMonth !== m.month ? <Text style={styles.sub}>{photoMonth}월 사진</Text> : null}
                   </View>
@@ -126,7 +126,7 @@ export default function GridScreen() {
           <Button label="미리보기" onPress={() => router.push('/preview')} />
         </View>
       </Row>
-      <Note>다시 추천은 잠긴 달(🔒)을 바꾸지 않아요.</Note>
+      <Note>다시 추천은 직접 고른 달을 그대로 두고 나머지만 새로 골라요.</Note>
     </Screen>
   );
 }

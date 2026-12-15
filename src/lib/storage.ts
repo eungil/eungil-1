@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import type { Pick } from '@/modules/calendar-core';
+import { anniversariesFromLegacy } from '@/src/lib/anniversaries';
 import { PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
 import type { CalendarProject } from '@/src/types/project';
@@ -86,11 +87,21 @@ export function clearSession() {
  * A3, 탁상형 값은 출시 범위 밖이라 A4 벽걸이로 바꾼다(QA-012). 이 단계에서 막아 두면 결제 뒤 렌더가 실패하지 않는다.
  */
 function migrate(p: CalendarProject): CalendarProject {
-  return {
+  const base = {
     ...p,
     page: PAGE_PRESETS[usablePreset(p.page?.preset)],
     template: effectiveTemplate(p.template),
     font: effectiveFont(p.font ?? 'sans'),
-    events: p.events ?? [],
+    subject: { ...p.subject, info: p.subject?.info ?? {} },
   };
+  if (Array.isArray(p.anniversaries)) return base;
+  // 예전 저장본: events와 birthday를 기념일 목록으로 옮기고 birthday는 비운다 (REV-1212-02 구조)
+  const legacyEvents = (p as unknown as { events?: { date: string; label: string; auto?: boolean }[] }).events ?? [];
+  const out = {
+    ...base,
+    anniversaries: anniversariesFromLegacy(legacyEvents, p.subject?.birthday ?? null, p.subject?.name ?? ''),
+    subject: { ...base.subject, birthday: null },
+  };
+  delete (out as { events?: unknown }).events;
+  return out;
 }

@@ -39,7 +39,7 @@ export function anniversariesFromLegacy(
   name: string,
 ): Anniversary[] {
   const out: Anniversary[] = [];
-  // 생일을 맨 앞에 넣는다. 기념일이 30개를 넘어 잘릴 때 생일이 사라지지 않게 한다
+  // 생일을 맨 앞에 넣는다(목록 순서의 기준)
   const bm = birthday && /^\d{4}-(\d{2})-(\d{2})$/.exec(birthday);
   if (bm) out.push({ name: `${name || '주인공'} 생일`, month: Number(bm[1]), day: Number(bm[2]) });
   // 생일은 위에서 넣었으므로 예전에 자동으로 넣은 생일 줄은 건너뛴다(중복 방지)

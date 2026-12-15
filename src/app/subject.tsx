@@ -27,17 +27,24 @@ export default function SubjectScreen() {
   // 화면에 들어오면 자주 나오는 얼굴과 반려동물을 찾기 시작한다. 전에 고른 주인공은 그대로 둔다
   useEffect(() => {
     beginSearch(useProject.getState().project.subject.ids);
+    // 화면을 떠나거나 기간이 바뀌면 이 찾기는 끝난 것으로 치고, 늦게 온 결과와 취소 오류는 무시한다.
+    // 그러지 않으면 옛 찾기의 취소 오류가 새 찾기 중에 '찾는 중'을 풀고 고른 주인공을 지운다 (QA-051 재발 경로)
+    let alive = true;
     const jobId = `detect-${Date.now()}`;
     const sub = CalendarCore.addListener('onAnalyzeProgress', (e) => {
-      if (e.jobId === jobId) setProgress({ done: e.done, total: e.total });
+      if (alive && e.jobId === jobId) setProgress({ done: e.done, total: e.total });
     });
     CalendarCore.detectSubjects(photoRange, DETECT_LIMIT, jobId)
-      .then(setCandidates)
+      .then((list) => {
+        if (alive) setCandidates(list);
+      })
       .catch((e) => {
-        if (errorCode(e) !== 'CANCELLED') setFailed(true);
+        if (!alive || errorCode(e) === 'CANCELLED') return;
+        setFailed(true);
         setCandidates([]);
       });
     return () => {
+      alive = false;
       sub.remove();
       CalendarCore.cancel(jobId);
     };

@@ -39,14 +39,15 @@ export function anniversariesFromLegacy(
   name: string,
 ): Anniversary[] {
   const out: Anniversary[] = [];
-  // 생일은 아래에서 따로 넣으므로 예전에 자동으로 넣은 생일 줄은 건너뛴다(중복 방지)
+  // 생일을 맨 앞에 넣는다. 기념일이 30개를 넘어 잘릴 때 생일이 사라지지 않게 한다
+  const bm = birthday && /^\d{4}-(\d{2})-(\d{2})$/.exec(birthday);
+  if (bm) out.push({ name: `${name || '주인공'} 생일`, month: Number(bm[1]), day: Number(bm[2]) });
+  // 생일은 위에서 넣었으므로 예전에 자동으로 넣은 생일 줄은 건너뛴다(중복 방지)
   for (const e of events) {
     if (e.auto && birthday) continue;
     const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(e.date);
     if (!m) continue;
     out.push({ name: e.label, month: Number(m[1]), day: Number(m[2]) });
   }
-  const bm = birthday && /^\d{4}-(\d{2})-(\d{2})$/.exec(birthday);
-  if (bm) out.push({ name: `${name || '주인공'} 생일`, month: Number(bm[1]), day: Number(bm[2]) });
   return out.slice(0, MAX_ANNIVERSARIES);
 }

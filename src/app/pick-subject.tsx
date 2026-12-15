@@ -9,7 +9,7 @@ import { Button, Chip, colors, Note } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
-import { useSubjects } from '@/src/store/subjects';
+import { MAX_SUBJECTS, useSubjects } from '@/src/store/subjects';
 
 const MIN = 3;
 const MAX = 5;
@@ -104,8 +104,16 @@ export default function PickSubjectScreen() {
     setBusy(true);
     try {
       const subject = await CalendarCore.registerSubject(picked);
+      // 이미 5명이 골라져 있으면 새 사람은 목록에만 올라가고 선택되지 않는다. 그 사실을 알려 준다
+      const full = useSubjects.getState().selected.length >= MAX_SUBJECTS;
       addRegistered(subject);
-      router.back();
+      if (full) {
+        Alert.alert(`${MAX_SUBJECTS}명까지 고를 수 있어요`, '등록한 사람은 목록에 올렸어요. 한 명을 빼고 골라 주세요.', [
+          { text: '확인', onPress: () => router.back() },
+        ]);
+      } else {
+        router.back();
+      }
     } catch (e) {
       if (errorCode(e) === 'CANCELLED') return;
       const code = errorCode(e);

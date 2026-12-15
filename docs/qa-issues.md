@@ -533,10 +533,10 @@ P2 (열림)
 - REV-1212-05: `modules/calendar-core/ios/Renderer.swift` `drawPolaroid`의 안전 영역 `mmRect(5, 5, 200, 287)`이 A4 고정이다. 폴라로이드는 플래그가 꺼져 있어 지금은 안 탄다. v1.1에서 판형별로 바꿔야 한다.
 - REV-1212-06: 이미 쓰던 사용자는 업데이트 뒤 소개를 한 번 더 본다. 의도인지 확인이 필요하다(기록만).
 - REV-1212-07: `src/lib/purchase.ts` 캐시(`pro.json`)가 있으면 StoreKit 확인 전에 Pro로 보인다. 오프라인 허용으로 둔 설계이므로 기록만 한다.
-- REV-1216-01: 되돌리기(`month/[month].tsx` restoreRecommended)가 이미 다른 달에 쓰는 사진을 다시 넣을 수 있다. grid의 borrow처럼 `used`를 피해야 한다.
-- REV-1216-02: `pick-subject.tsx`에서 주인공을 등록했는데 이미 5명이 고른 상태면 카드만 추가되고 선택은 안 된다. 안내 문구가 없다. 등록 뒤 "5명이 다 골라져 있어요" 안내가 필요하다.
-- REV-1216-03: `src/lib/anniversaries.ts` `anniversariesFromLegacy`가 기념일 30개로 자를 때 생일을 맨 뒤에 넣어, 옛 events가 30개 이상이면 생일이 조용히 사라진다. 생일을 맨 앞에 넣는다.
-- REV-1216-04: `src/components/Intro.tsx` 15행이 "직접 고른 달은 잠겨서"라고 말한다. 잠금 칩을 숨긴 취지와 어긋난다. 문구를 "직접 고른 달은 그대로 남아서"로 바꾼다.
+- REV-1216-01: 되돌리기(`month/[month].tsx` restoreRecommended)가 이미 다른 달에 쓰는 사진을 다시 넣을 수 있다. grid의 borrow처럼 `used`를 피해야 한다. **처리됨 (12/16): 되돌리기는 다른 달이 쓰는 사진을 피하고, 남은 추천이 없으면 버튼을 숨김.**
+- REV-1216-02: `pick-subject.tsx`에서 주인공을 등록했는데 이미 5명이 고른 상태면 카드만 추가되고 선택은 안 된다. 안내 문구가 없다. 등록 뒤 "5명이 다 골라져 있어요" 안내가 필요하다. **처리됨 (12/16): 등록 시 이미 5명이면 안내 Alert를 띄움.**
+- REV-1216-03: `src/lib/anniversaries.ts` `anniversariesFromLegacy`가 기념일 30개로 자를 때 생일을 맨 뒤에 넣어, 옛 events가 30개 이상이면 생일이 조용히 사라진다. 생일을 맨 앞에 넣는다. **처리됨 (12/16): 생일을 목록 맨 앞에 넣어 30개 상한에서도 남김.**
+- REV-1216-04: `src/components/Intro.tsx` 15행이 "직접 고른 달은 잠겨서"라고 말한다. 잠금 칩을 숨긴 취지와 어긋난다. 문구를 "직접 고른 달은 그대로 남아서"로 바꾼다. **처리됨 (12/16): Intro 문구를 "그대로 둬요" 표현으로 바꿈.**
 - REV-1216-05: `src/app/subject.tsx` 이름 입력 흔적은 없어졌지만 `subject.name`은 꾸미기에서만 바뀐다. 기기에서 꾸미기 이름과 표지 제목 기본값 연동을 확인한다(QA).
 - REV-1216-06 (P3): `renderPayload`가 `subject.info`(썸네일 경로)와 `anniversaries`를 Swift에 함께 보낸다. Swift는 무시하지만 payload를 줄이려면 `info`를 빼는 편이 낫다.
 

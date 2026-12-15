@@ -97,12 +97,14 @@ export default function MonthScreen() {
     else updateMonth(m, { assetId, crop, locked: true });
   }
 
-  /** 직접 고른 사진을 버리고 추천 1순위로 돌아간다. 다시 추천 때 바뀌는 달이 된다 */
+  // 다른 달이 이미 쓰는 사진은 피한다(grid의 앞뒤 달 가져오기와 같은 기준). 남은 추천이 없으면 버튼을 숨긴다
+  const usedElsewhere = new Set(project.months.filter((x) => x.month !== m && x.assetId).map((x) => x.assetId));
+  const restorable = (picks[m] ?? []).find((p) => !usedElsewhere.has(p.assetId));
+
+  /** 직접 고른 사진을 버리고 다른 달이 안 쓰는 추천 1순위로 돌아간다. 다시 추천 때 바뀌는 달이 된다 */
   function restoreRecommended() {
-    const top = picks[m]?.[0];
-    // 추천이 없으면(추천 기록이 없거나 빈 달) 사진을 비우지 않는다. 버튼도 이때는 안 보인다
-    if (!top) return;
-    updateMonth(m, { assetId: top.assetId, crop: [0, 0, 1, 1], locked: false });
+    if (!restorable) return;
+    updateMonth(m, { assetId: restorable.assetId, crop: [0, 0, 1, 1], locked: false });
   }
 
   function onCrop(crop: Crop) {
@@ -171,7 +173,7 @@ export default function MonthScreen() {
               />
             </>
           ) : null}
-          {slot.locked && (picks[m]?.length ?? 0) > 0 ? (
+          {slot.locked && restorable ? (
             <Button label="추천 사진으로 되돌리기" kind="secondary" onPress={restoreRecommended} />
           ) : null}
         </>

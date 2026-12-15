@@ -100,7 +100,9 @@ export default function MonthScreen() {
   /** 직접 고른 사진을 버리고 추천 1순위로 돌아간다. 다시 추천 때 바뀌는 달이 된다 */
   function restoreRecommended() {
     const top = picks[m]?.[0];
-    updateMonth(m, { assetId: top?.assetId ?? null, crop: [0, 0, 1, 1], locked: false });
+    // 추천이 없으면(추천 기록이 없거나 빈 달) 사진을 비우지 않는다. 버튼도 이때는 안 보인다
+    if (!top) return;
+    updateMonth(m, { assetId: top.assetId, crop: [0, 0, 1, 1], locked: false });
   }
 
   function onCrop(crop: Crop) {
@@ -169,7 +171,7 @@ export default function MonthScreen() {
               />
             </>
           ) : null}
-          {slot.locked ? (
+          {slot.locked && (picks[m]?.length ?? 0) > 0 ? (
             <Button label="추천 사진으로 되돌리기" kind="secondary" onPress={restoreRecommended} />
           ) : null}
         </>

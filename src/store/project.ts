@@ -4,6 +4,7 @@ import type { MonthPick, Pick, PrintCheck, ScanSummary, SubjectMode } from '@/mo
 import { ANNIVERSARY_NAME_MAX, MAX_ANNIVERSARIES } from '@/src/lib/anniversaries';
 import { newProject } from '@/src/lib/defaults';
 import { saveProject } from '@/src/lib/storage';
+import { MAX_SUBJECTS } from '@/src/store/subjects';
 import type { Anniversary, CalendarProject, FontId, MonthSlot, SubjectInfo, TemplateId } from '@/src/types/project';
 
 /** 해상도 검사 결과. 키는 '1'~'12' 또는 'cover' */
@@ -47,7 +48,8 @@ export const useProject = create<ProjectState>((set) => ({
   load: (project, picks) => set({ project, picks, scan: null, warnings: {}, prints: {} }),
   setSubject: (mode, ids) =>
     set((s) => {
-      const p = { ...s.project, subject: { ...s.project.subject, mode, ids } };
+      // 예전 저장본은 상한 없이 여러 명을 골랐을 수 있다. 여기서도 자른다
+      const p = { ...s.project, subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS) } };
       return { project: touch({ ...p, title: p.title || defaultTitle(p) }) };
     }),
   setSubjectInfo: (info) =>

@@ -23,8 +23,14 @@ export const useSubjects = create<SubjectsState>((set) => ({
   candidates: [],
   selected: [],
   loaded: false,
-  setCandidates: (list) => set({ candidates: list, loaded: true }),
-  beginSearch: (given) => set({ candidates: [], selected: given, loaded: false }),
+  // 후보가 오면 고른 목록을 후보 안에서만 남기고 상한으로 자른다. 후보에 없는 id는 셈에서 뺀다
+  setCandidates: (list) =>
+    set((st) => ({
+      candidates: list,
+      loaded: true,
+      selected: st.selected.filter((id) => list.some((c) => c.id === id)).slice(0, MAX_SUBJECTS),
+    })),
+  beginSearch: (given) => set({ candidates: [], selected: given.slice(0, MAX_SUBJECTS), loaded: false }),
   addRegistered: (s) =>
     set((st) => {
       const others = st.selected.filter((id) => id !== s.id);

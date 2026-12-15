@@ -10,6 +10,8 @@ type SubjectsState = {
   candidates: Subject[];
   selected: string[];
   loaded: boolean;
+  /** 자동 찾기를 건너뛰었다. 후보를 확인하지 못했으니 고른 주인공을 후보 대조로 지우지 않는다 (REV-1216-08) */
+  skipped: boolean;
   /** 직접 등록한 주인공. 자동 찾기 결과가 늦게 와도, 다시 들어와도 사라지지 않게 따로 든다 */
   registered: Subject[];
   setCandidates: (list: Subject[]) => void;
@@ -32,6 +34,7 @@ export const useSubjects = create<SubjectsState>((set) => ({
   candidates: [],
   selected: [],
   loaded: false,
+  skipped: false,
   registered: [],
   // 후보가 오면 등록분을 합치고, 고른 목록을 그 안에서만 남기고 상한으로 자른다. 후보에 없는 id는 셈에서 뺀다
   setCandidates: (list) =>
@@ -40,12 +43,18 @@ export const useSubjects = create<SubjectsState>((set) => ({
       return {
         candidates: all,
         loaded: true,
+        skipped: false,
         selected: st.selected.filter((id) => all.some((c) => c.id === id)).slice(0, MAX_SUBJECTS),
       };
     }),
   beginSearch: (given) =>
-    set((st) => ({ candidates: st.registered, selected: given.slice(0, MAX_SUBJECTS), loaded: false })),
-  skipSearch: () => set({ loaded: true }),
+    set((st) => ({
+      candidates: st.registered,
+      selected: given.slice(0, MAX_SUBJECTS),
+      loaded: false,
+      skipped: false,
+    })),
+  skipSearch: () => set({ loaded: true, skipped: true }),
   addRegistered: (s) =>
     set((st) => {
       const others = st.selected.filter((id) => id !== s.id);

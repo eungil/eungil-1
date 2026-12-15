@@ -10,6 +10,8 @@ type SubjectsState = {
   candidates: Subject[];
   selected: string[];
   loaded: boolean;
+  /** 직접 등록한 주인공. 자동 찾기 결과가 늦게 와도, 다시 들어와도 사라지지 않게 따로 든다 */
+  registered: Subject[];
   setCandidates: (list: Subject[]) => void;
   /** 새로 찾기를 시작한다. 고른 것은 given으로 되살린다 */
   beginSearch: (given: string[]) => void;
@@ -19,23 +21,34 @@ type SubjectsState = {
   toggle: (id: string) => void;
 };
 
+/** 등록한 주인공을 앞에 붙인 후보 목록. 자동 찾기 결과에 같은 id가 있으면 자동 결과 쪽을 쓴다 */
+function withRegistered(registered: Subject[], list: Subject[]): Subject[] {
+  return [...registered.filter((r) => !list.some((c) => c.id === r.id)), ...list];
+}
+
 export const useSubjects = create<SubjectsState>((set) => ({
   candidates: [],
   selected: [],
   loaded: false,
-  // 후보가 오면 고른 목록을 후보 안에서만 남기고 상한으로 자른다. 후보에 없는 id는 셈에서 뺀다
+  registered: [],
+  // 후보가 오면 등록분을 합치고, 고른 목록을 그 안에서만 남기고 상한으로 자른다. 후보에 없는 id는 셈에서 뺀다
   setCandidates: (list) =>
-    set((st) => ({
-      candidates: list,
-      loaded: true,
-      selected: st.selected.filter((id) => list.some((c) => c.id === id)).slice(0, MAX_SUBJECTS),
-    })),
-  beginSearch: (given) => set({ candidates: [], selected: given.slice(0, MAX_SUBJECTS), loaded: false }),
+    set((st) => {
+      const all = withRegistered(st.registered, list);
+      return {
+        candidates: all,
+        loaded: true,
+        selected: st.selected.filter((id) => all.some((c) => c.id === id)).slice(0, MAX_SUBJECTS),
+      };
+    }),
+  beginSearch: (given) =>
+    set((st) => ({ candidates: st.registered, selected: given.slice(0, MAX_SUBJECTS), loaded: false })),
   addRegistered: (s) =>
     set((st) => {
       const others = st.selected.filter((id) => id !== s.id);
       const selected = others.length < MAX_SUBJECTS ? [...others, s.id] : others;
-      return { candidates: [s, ...st.candidates.filter((c) => c.id !== s.id)], selected };
+      const registered = [s, ...st.registered.filter((r) => r.id !== s.id)];
+      return { registered, candidates: [s, ...st.candidates.filter((c) => c.id !== s.id)], selected };
     }),
   toggle: (id) =>
     set((st) => {

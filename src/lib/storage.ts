@@ -4,6 +4,7 @@ import type { Pick } from '@/modules/calendar-core';
 import { anniversariesFromLegacy } from '@/src/lib/anniversaries';
 import { PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
+import { MAX_SUBJECTS } from '@/src/store/subjects';
 import type { CalendarProject } from '@/src/types/project';
 
 /**
@@ -83,6 +84,16 @@ export function clearSession() {
 }
 
 /**
+ * 저장본의 주인공은 상한(MAX_SUBJECTS)을 넘지 않게 자른다. 예전 빌드는 여러 명을 상한 없이 고를 수 있었다.
+ * 이어서 만들기는 주인공 화면을 거치지 않고 바로 그리드로 갈 수 있어서 여기서 막는다.
+ */
+function capSubject(subject: CalendarProject['subject'] | undefined): CalendarProject['subject'] {
+  const ids = (subject?.ids ?? []).slice(0, MAX_SUBJECTS);
+  const info = Object.fromEntries(Object.entries(subject?.info ?? {}).filter(([id]) => ids.includes(id)));
+  return { ...subject, ids, info } as CalendarProject['subject'];
+}
+
+/**
  * 예전 버전에서 저장한 JSON에 없는 필드를 채운다. 사진 칸 치수가 바뀐 판형 값도 다시 맞춘다.
  * A3, 탁상형 값은 출시 범위 밖이라 A4 벽걸이로 바꾼다(QA-012). 이 단계에서 막아 두면 결제 뒤 렌더가 실패하지 않는다.
  */
@@ -92,7 +103,7 @@ function migrate(p: CalendarProject): CalendarProject {
     page: PAGE_PRESETS[usablePreset(p.page?.preset)],
     template: effectiveTemplate(p.template),
     font: effectiveFont(p.font ?? 'sans'),
-    subject: { ...p.subject, info: p.subject?.info ?? {} },
+    subject: capSubject(p.subject),
   };
   if (Array.isArray(p.anniversaries)) return base;
   // 예전 저장본: events와 birthday를 기념일 목록으로 옮기고 birthday는 비운다 (REV-1212-02 구조)

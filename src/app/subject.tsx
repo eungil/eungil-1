@@ -123,7 +123,7 @@ export default function SubjectScreen() {
           ? '아무도 고르지 않으면 잘 나온 사진 위주로 골라요.'
           : '같은 사람이 두 카드로 나뉘었으면 둘 다 고르세요. 합쳐서 찾아요.'}
       </Note>
-      <Button label="다음" onPress={next} />
+      <Button label={loaded ? '다음' : '찾는 중…'} onPress={next} disabled={!loaded} />
     </Screen>
   );
 }

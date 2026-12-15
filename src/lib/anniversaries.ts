@@ -49,5 +49,6 @@ export function anniversariesFromLegacy(
     if (!m) continue;
     out.push({ name: e.label, month: Number(m[1]), day: Number(m[2]) });
   }
-  return out.slice(0, MAX_ANNIVERSARIES);
+  // QA-052: 예전 저장본은 자르지 않는다(말없이 지우지 않게). 30개를 넘으면 꾸미기에서 새로 추가만 막힌다
+  return out;
 }

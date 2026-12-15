@@ -38,6 +38,8 @@ export type CalendarProject = {
     /** 예전 저장본 호환용. 값은 비워 두고 생일은 anniversaries로 옮긴다 */
     birthday: ISODate | null;
     info: Record<string, SubjectInfo>;
+    /** 저장본을 5명으로 줄이며 뺀 주인공 수. 주인공 화면이 한 번 알리고 다음에 고르면 0이 된다 */
+    trimmed?: number;
   };
   photoRange: { from: ISODate; to: ISODate };
   calendarYear: number;

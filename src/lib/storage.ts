@@ -4,6 +4,7 @@ import type { Pick } from '@/modules/calendar-core';
 import { anniversariesFromLegacy } from '@/src/lib/anniversaries';
 import { PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
+import { modeFor } from '@/src/lib/subjectMode';
 import { MAX_SUBJECTS } from '@/src/store/subjects';
 import type { CalendarProject } from '@/src/types/project';
 
@@ -88,9 +89,13 @@ export function clearSession() {
  * 이어서 만들기는 주인공 화면을 거치지 않고 바로 그리드로 갈 수 있어서 여기서 막는다.
  */
 function capSubject(subject: CalendarProject['subject'] | undefined): CalendarProject['subject'] {
-  const ids = (subject?.ids ?? []).slice(0, MAX_SUBJECTS);
+  const all = subject?.ids ?? [];
+  const ids = all.slice(0, MAX_SUBJECTS);
   const info = Object.fromEntries(Object.entries(subject?.info ?? {}).filter(([id]) => ids.includes(id)));
-  return { ...subject, ids, info } as CalendarProject['subject'];
+  if (all.length <= MAX_SUBJECTS) return { ...subject, ids, info } as CalendarProject['subject'];
+  // 뺀 만큼은 알려야 한다(주인공 화면이 한 번 알린다). 남은 사람으로 모드를 다시 계산한다
+  const kinds = ids.map((id) => subject?.info?.[id]?.kind ?? 'person');
+  return { ...subject, ids, info, mode: modeFor(kinds), trimmed: all.length - ids.length } as CalendarProject['subject'];
 }
 
 /**

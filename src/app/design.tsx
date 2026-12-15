@@ -185,7 +185,11 @@ export default function DesignScreen() {
           </Row>
         </View>
       ) : full ? (
-        <Note>기념일은 {MAX_ANNIVERSARIES}개까지 넣을 수 있어요.</Note>
+        <Note>
+          {list.length > MAX_ANNIVERSARIES
+            ? `예전 저장본의 기념일이 ${MAX_ANNIVERSARIES}개를 넘어요. 모두 달력에 나가고, 새로 추가만 막혀 있어요. 빼고 싶은 것은 지워 주세요.`
+            : `기념일은 ${MAX_ANNIVERSARIES}개까지 넣을 수 있어요. 더 넣으려면 하나를 지워 주세요.`}
+        </Note>
       ) : (
         <Button label="기념일 추가" kind="secondary" onPress={openNew} />
       )}

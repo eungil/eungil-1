@@ -15,6 +15,8 @@ type SubjectsState = {
   setCandidates: (list: Subject[]) => void;
   /** 새로 찾기를 시작한다. 고른 것은 given으로 되살린다 */
   beginSearch: (given: string[]) => void;
+  /** 찾기가 오래 걸릴 때 건너뛴다. 후보 없이 고른 주인공은 그대로 둔다 */
+  skipSearch: () => void;
   /** 직접 등록한 주인공은 맨 앞에 두고, 자리가 있으면 바로 선택한다 */
   addRegistered: (s: Subject) => void;
   /** 상한(MAX_SUBJECTS)에 찼으면 아무 일도 하지 않는다. 화면이 먼저 안내한다 */
@@ -43,6 +45,7 @@ export const useSubjects = create<SubjectsState>((set) => ({
     }),
   beginSearch: (given) =>
     set((st) => ({ candidates: st.registered, selected: given.slice(0, MAX_SUBJECTS), loaded: false })),
+  skipSearch: () => set({ loaded: true }),
   addRegistered: (s) =>
     set((st) => {
       const others = st.selected.filter((id) => id !== s.id);

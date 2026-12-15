@@ -49,7 +49,7 @@ export const useProject = create<ProjectState>((set) => ({
   setSubject: (mode, ids) =>
     set((s) => {
       // 예전 저장본은 상한 없이 여러 명을 골랐을 수 있다. 여기서도 자른다
-      const p = { ...s.project, subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS) } };
+      const p = { ...s.project, subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS), trimmed: 0 } };
       return { project: touch({ ...p, title: p.title || defaultTitle(p) }) };
     }),
   setSubjectInfo: (info) =>

@@ -209,3 +209,27 @@
 - 자동 검사: typecheck 통과, eslint 통과, swiftc -parse 8개 파일 통과, expo-doctor 20/20 통과, expo config 글꼴 4개 경로 확인
 - 코드 추적 실패: M-05 (P1, QA-013), M-09 (P0, QA-012)
 - 나머지는 기기 확인이 필요하다. 어느 것도 PASS가 아니다
+
+## 12. 주인공 흐름 새 순서 (2026-12-18, 정적 점검과 기기 절차 18절)
+흐름: 기간(range) → 찾는 중(subject-search) → 고르기(subject) → 확인(subject-confirm) → 사진 고르는 중(analyzing) → 12달(grid). 직접 알려 주기는 pick-subject. 판정은 기기에서 한다 (`docs/qa/device-test.md` 18절).
+
+| ID | 시나리오 | 기대 | 판정 방법 | 구현 위치 |
+|---|---|---|---|---|
+| W-01 | 새 프로젝트 | 기간 다음이 찾는 중이고, 찾기 뒤 고르기로 간다 | 기기 18-1 | range.tsx, subject-search.tsx |
+| W-02 | 찾는 중 뒤로 | 20초 전에도 헤더 뒤로와 스와이프로 기간 화면에 나간다. 나가면 찾기가 취소된다 | 기기 18-2 | _layout.tsx, subject-search.tsx 정리 함수 |
+| W-03 | 찾기 성공 | 후보가 한 명 이상이면 고르기로 replace | 기기 18-1 | subject-search.tsx |
+| W-04 | 찾기 0명 | 직접 알려 주기(from=search)로 replace | 기기 18-3 (사진이 적은 기간으로 재현) | subject-search.tsx |
+| W-05 | 찾기 실패 | 건너뛰기와 같게 직접 알려 주기로 가고, 고른 주인공은 남는다 | 정적 확인, 재현 어려우면 보류 | subject-search.tsx catch |
+| W-06 | 20초 건너뛰기 | 20초 뒤 "건너뛰고 직접 알려 주기"가 뜨고 누르면 찾기를 멈춘다 | 기기 18-3 | subject-search.tsx skip |
+| W-07 | 직접 알려 주기 후 복귀 | 찾는 중에서 왔으면 등록 뒤 고르기로 replace, 고르기에서 왔으면 뒤로 간다 | 기기 18-3, 18-4 | pick-subject.tsx leave |
+| W-08 | 5명 상한 | 6번째 선택은 안내만 뜬다. 등록한 사람이 상한을 넘으면 목록에만 오르고 안내 후 고르기로 간다 | 기기 18-1, 18-4 | subject.tsx onTap, subjects.ts toggle, addRegistered |
+| W-09 | 다시 고르기 | 확인에서 뒤로 가면 고르기이고 선택이 남는다 | 기기 18-1 | subject-confirm.tsx |
+| W-10 | 같은 기간 다시 찾기 | 기간이 같고 방금 찾았으면 찾는 중 없이 고르기로 가고 선택이 남는다 (QA-055) | 기기 18-5 | subject-search.tsx searchKey |
+| W-11 | 기간을 바꾸고 다시 찾기 | 새 목록에 없는 고른 사람은 빠지고 "뺐어요" 안내가 뜬다 (QA-035) | 기기 18-5 3번 | subjects.ts setCandidates |
+| W-12 | 이어서 만들기 (주인공 있음) | 저장본 경로에 따라 찾는 중에서 되살린다. 선택은 복원되지 않고 안내가 뜬다 (QA-056) | 기기 18-6 | index.tsx RESUME_STACK |
+| W-13 | 이어서 만들기 (주인공 0명) | 어느 경로든 기간과 찾는 중부터 다시 돈다 | 정적 확인 | index.tsx noSubject |
+| W-14 | 분석 화면 가드 | 주인공 0명, 후보 목록 없음(이어 열기), 후보에 없는 주인공(기간 변경)은 찾는 중으로 보낸다 | 정적 확인 | analyzing.tsx |
+| W-15 | 12달 다시 추천 | 주인공 0명이면 찾는 중으로 보낸다 | 정적 확인 | grid.tsx rerank |
+| W-16 | 찾는 중 백그라운드 | 돌아왔을 때 멈춰 보이면 20초 뒤 건너뛰기로 빠져나갈 수 있다 (찾기 재시작은 없다, QA-057) | 기기 18-13 | subject-search.tsx |
+
+정적 점검 결과 (2026-12-18): typecheck, eslint 통과. 위 W-01 ~ W-16 중 코드를 읽어 확인한 것은 기대대로 짜였다. W-10은 이번 커밋 18feda7에서 고쳤으니 기기 18-5로 확인한다.

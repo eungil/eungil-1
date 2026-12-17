@@ -41,7 +41,8 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false, headerTransparent: false }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="range" options={{ title: '사진 범위' }} />
-        <Stack.Screen name="subject-search" options={{ title: '주인공 찾기', headerBackVisible: false, gestureEnabled: false }} />
+        {/* 찾는 중에도 뒤로 나갈 길을 연다. 화면을 떠나면 effect 정리가 찾기를 취소한다 (20초 전에 막히는 문제) */}
+        <Stack.Screen name="subject-search" options={{ title: '주인공 찾기' }} />
         <Stack.Screen name="subject" options={{ title: '주인공' }} />
         <Stack.Screen name="subject-confirm" options={{ title: '주인공 확인' }} />
         <Stack.Screen name="pick-subject" options={{ title: '직접 고르기' }} />

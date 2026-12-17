@@ -25,6 +25,11 @@ export default function GridScreen() {
   const lowRes = Object.values(prints).filter((p) => p.level !== 'ok').length;
 
   async function rerank() {
+    // 주인공 없이 추천하지 않는다. 주인공 찾기부터 다시 고른다
+    if (subject.ids.length === 0) {
+      router.push('/subject-search');
+      return;
+    }
     setBusy(true);
     const jobId = `rerank-${Date.now()}`;
     try {

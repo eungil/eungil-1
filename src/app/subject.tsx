@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import type { Subject } from '@/modules/calendar-core';
 import { Thumb } from '@/src/components/Thumb';
 import { FlowFrame } from '@/src/components/Flow';
 import { Button, colors, Note, Row } from '@/src/components/ui';
@@ -25,6 +26,17 @@ export default function SubjectScreen() {
 
   // 사진이 많은 순서. 사람과 반려동물을 섞어 보여 준다
   const sorted = useMemo(() => [...candidates].sort((a, b) => b.count - a.count), [candidates]);
+  // 건너뛰었거나 찾기가 실패해 후보에 없는 고른 사람은 저장본의 얼굴로 보여 준다. 안 보이면 고른 수만 세고 뺄 수도 없다
+  const known = new Set(candidates.map((c) => c.id));
+  const hidden: Subject[] = selected
+    .filter((id) => !known.has(id))
+    .map((id) => ({
+      id,
+      kind: savedSubject.info[id]?.kind ?? 'person',
+      count: 0,
+      thumbUri: savedSubject.info[id]?.thumbUri ?? '',
+    }));
+  const shown = [...sorted, ...hidden];
 
   function onTap(id: string, on: boolean) {
     if (!on && selected.length >= MAX_SUBJECTS) {
@@ -68,18 +80,20 @@ export default function SubjectScreen() {
           <ActivityIndicator />
           <Note>얼굴을 불러오는 중이에요</Note>
         </Row>
-      ) : sorted.length === 0 ? (
+      ) : shown.length === 0 ? (
         <Note>자동으로 찾지 못했어요. 아래 “찾는 얼굴이 없어요”로 직접 골라 주세요.</Note>
       ) : (
         <View style={styles.grid}>
-          {sorted.map((c) => {
+          {shown.map((c) => {
             const on = selected.includes(c.id);
+            const kindText = c.kind === 'pet' ? '반려동물' : '사람';
+            const caption = c.count > 0 ? `${kindText}, 사진 ${c.count}장` : `이전에 고른 ${kindText}`;
             return (
               <Pressable
                 key={c.id}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: on }}
-                accessibilityLabel={`${c.kind === 'pet' ? '반려동물' : '사람'}, 사진 ${c.count}장`}
+                accessibilityLabel={caption}
                 onPress={() => onTap(c.id, on)}
                 style={[styles.card, on && styles.cardOn]}
               >
@@ -91,7 +105,7 @@ export default function SubjectScreen() {
                     </View>
                   ) : null}
                 </View>
-                <Text style={styles.count}>{c.kind === 'pet' ? '반려동물' : '사람'}, {c.count}장</Text>
+                <Text style={styles.count}>{caption}</Text>
               </Pressable>
             );
           })}

@@ -66,14 +66,15 @@ export default function SubjectSearchScreen() {
       })
       .catch((e) => {
         if (errorCode(e) === 'CANCELLED' || !end(false)) return;
-        setCandidates([]);
+        // 실패는 건너뛰기와 같다. 고른 주인공을 지우지 않고 후보를 확인하지 못했다고 표시한다
+        skipSearch();
         router.replace({ pathname: '/pick-subject', params: { from: 'search' } });
       });
 
     return () => {
       end(true);
     };
-  }, [photoRange, setCandidates, beginSearch]);
+  }, [photoRange, setCandidates, beginSearch, skipSearch]);
 
   // 건너뛰면 자동 찾기 결과 없이 직접 알려 주기로 간다. 고른 주인공은 남는다 (QA-051, QA-054)
   function skip() {

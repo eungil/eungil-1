@@ -95,7 +95,11 @@ export default function Onboarding() {
     try {
       if (!(await ensureAccess())) return;
       load(saved.project, saved.picks);
-      for (const path of RESUME_STACK[saved.route ?? ''] ?? ['/grid']) router.push(path);
+      // 주인공이 0명인 저장본은 어느 화면이든 주인공 흐름부터 다시 고른다. 분석에 주인공 0명으로 들어가지 않게 한다
+      const route = saved.route ?? '';
+      const noSubject = saved.project.subject.ids.length === 0 && route !== '/range';
+      const stack = noSubject ? RESUME_STACK['/subject-search'] : (RESUME_STACK[route] ?? ['/grid']);
+      for (const path of stack) router.push(path);
     } finally {
       setBusy(false);
     }

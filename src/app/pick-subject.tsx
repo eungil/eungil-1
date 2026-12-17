@@ -113,8 +113,10 @@ export default function PickSubjectScreen() {
     setBusy(true);
     try {
       const subject = await CalendarCore.registerSubject(picked);
-      // 이미 5명이 골라져 있으면 새 사람은 목록에만 올라가고 선택되지 않는다. 그 사실을 알려 준다
-      const full = useSubjects.getState().selected.length >= MAX_SUBJECTS;
+      // 이미 5명이 골라져 있으면 새 사람은 목록에만 올라가고 선택되지 않는다. 그 사실을 알려 준다.
+      // 이미 고른 사람을 다시 등록한 경우는 자리를 더 쓰지 않으므로 안내하지 않는다
+      const st = useSubjects.getState();
+      const full = st.selected.length >= MAX_SUBJECTS && !st.selected.includes(subject.id);
       addRegistered(subject);
       if (full) {
         Alert.alert(`${MAX_SUBJECTS}명까지 고를 수 있어요`, '등록한 사람은 목록에 올렸어요. 한 명을 빼고 골라 주세요.', [

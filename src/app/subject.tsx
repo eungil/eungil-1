@@ -18,6 +18,7 @@ export default function SubjectScreen() {
   const candidates = useSubjects((s) => s.candidates);
   const selected = useSubjects((s) => s.selected);
   const loaded = useSubjects((s) => s.loaded);
+  const lost = useSubjects((s) => s.lost);
   const toggle = useSubjects((s) => s.toggle);
 
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function SubjectScreen() {
       {(savedSubject.trimmed ?? 0) > 0 ? (
         <Note>예전 저장본에서 주인공이 {MAX_SUBJECTS}명을 넘어 앞의 {MAX_SUBJECTS}명만 남겼어요. 다시 골라도 돼요.</Note>
       ) : null}
+      {lost > 0 ? <Note>앞서 고른 {lost}명은 새로 찾은 목록에 없어서 뺐어요. 다시 골라 주세요.</Note> : null}
       <Row>
         <Text style={styles.counter}>
           {count}/{MAX_SUBJECTS}명 골랐어요

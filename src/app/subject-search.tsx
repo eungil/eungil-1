@@ -29,14 +29,23 @@ export default function SubjectSearchScreen() {
   const photoRange = useProject((s) => s.project.photoRange);
   const setCandidates = useSubjects((s) => s.setCandidates);
   const beginSearch = useSubjects((s) => s.beginSearch);
+  const reuseSearch = useSubjects((s) => s.reuseSearch);
   const skipSearch = useSubjects((s) => s.skipSearch);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [slow, setSlow] = useState(false);
   const stopRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    // 전에 고른 주인공은 그대로 두고 다시 찾는다
-    beginSearch(useProject.getState().project.subject.ids);
+    const given = useProject.getState().project.subject.ids;
+    const key = `${photoRange.from}~${photoRange.to}`;
+    // 같은 기간에서 방금 찾았으면 다시 찾지 않는다. 다시 찾으면 얼굴 id가 새로 생겨 고른 사람이 모두 빠진다
+    if (useSubjects.getState().searchKey === key) {
+      reuseSearch(given);
+      router.replace('/subject');
+      return;
+    }
+    // 전에 고른 주인공은 그대로 두고 다시 찾는다 (같은 기간이 아니면 후보에 없는 id는 고르기에서 뺀다)
+    beginSearch(given);
     const jobId = `detect-${Date.now()}`;
     // 한 번 끝나거나 멈추면 true. 늦게 온 결과와 취소 오류는 무시한다 (QA-051)
     let running = true;
@@ -60,7 +69,7 @@ export default function SubjectSearchScreen() {
     CalendarCore.detectSubjects(photoRange, DETECT_LIMIT, jobId)
       .then((list: Subject[]) => {
         if (!end(false)) return;
-        setCandidates(list);
+        setCandidates(list, key);
         if (list.length > 0) router.replace('/subject');
         else router.replace({ pathname: '/pick-subject', params: { from: 'search' } });
       })
@@ -74,7 +83,7 @@ export default function SubjectSearchScreen() {
     return () => {
       end(true);
     };
-  }, [photoRange, setCandidates, beginSearch, skipSearch]);
+  }, [photoRange, setCandidates, beginSearch, reuseSearch, skipSearch]);
 
   // 건너뛰면 자동 찾기 결과 없이 직접 알려 주기로 간다. 고른 주인공은 남는다 (QA-051, QA-054)
   function skip() {

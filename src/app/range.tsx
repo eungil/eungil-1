@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type ScanSummary } from '@/modules/calendar-core';
+import { StepBar } from '@/src/components/Flow';
 import { Button, colors, Label, Note, Row, Screen, Stepper } from '@/src/components/ui';
 import { twelveMonthRange } from '@/src/lib/dates';
 import { hasHolidayData } from '@/src/lib/holidays';
@@ -45,47 +46,50 @@ export default function RangeScreen() {
 
   function start() {
     setPhotoRange(range.from, range.to, calendarYear);
-    router.push('/subject');
+    router.push('/subject-search');
   }
 
   return (
-    <Screen title="어느 해 사진으로 만들까요?">
-      <Label>사진 연도</Label>
-      <Stepper value={photoYear} onChange={setPhotoYear} format={(v) => `${v}년`} />
-      <Label>시작 월</Label>
-      <Stepper value={startMonth} onChange={(v) => setStartMonth(((v + 11) % 12) + 1)} format={(v) => `${v}월부터`} />
-      <Label>달력 연도</Label>
-      <Stepper value={calendarYear} onChange={setCalendarYear} format={(v) => `${v}년 달력`} />
+    <View style={{ flex: 1 }}>
+      <StepBar step={0} />
+      <Screen title="어느 해 사진으로 만들까요?">
+        <Label>사진 연도</Label>
+        <Stepper value={photoYear} onChange={setPhotoYear} format={(v) => `${v}년`} />
+        <Label>시작 월</Label>
+        <Stepper value={startMonth} onChange={(v) => setStartMonth(((v + 11) % 12) + 1)} format={(v) => `${v}월부터`} />
+        <Label>달력 연도</Label>
+        <Stepper value={calendarYear} onChange={setCalendarYear} format={(v) => `${v}년 달력`} />
 
-      <Text style={styles.sum}>
-        {range.from.replace(/-/g, '.')} ~ {range.to.replace(/-/g, '.')} 사진으로 {calendarYear}년 1~12월 달력을 만들어요.
-      </Text>
-      {!hasHolidayData(calendarYear) ? (
-        <Note tone="error">{calendarYear}년 공휴일 정보가 아직 없어요. 일요일만 빨간 날로 표시돼요.</Note>
-      ) : null}
+        <Text style={styles.sum}>
+          {range.from.replace(/-/g, '.')} ~ {range.to.replace(/-/g, '.')} 사진으로 {calendarYear}년 1~12월 달력을 만들어요.
+        </Text>
+        {!hasHolidayData(calendarYear) ? (
+          <Note tone="error">{calendarYear}년 공휴일 정보가 아직 없어요. 일요일만 빨간 날로 표시돼요.</Note>
+        ) : null}
 
-      {summary ? (
-        <View style={{ gap: 6 }}>
-          <Row>
-            {summary.perMonth.map((n, i) => (
-              <View key={i} style={[styles.month, n === 0 && styles.monthEmpty]}>
-                <Text style={styles.monthLabel}>{photoMonthOf(range.from, i + 1).month}월</Text>
-                <Text style={styles.monthCount}>{n.toLocaleString()}</Text>
-              </View>
-            ))}
-          </Row>
-          <Note>
-            사진 {summary.total.toLocaleString()}장
-            {empty > 0 ? `. 사진이 없는 달 ${empty}개는 앞뒤 달에서 가져올 수 있어요` : ''}
-          </Note>
-        </View>
-      ) : peekError ? (
-        <Note tone="error">사진 수를 세지 못했어요. {peekError}</Note>
-      ) : (
-        <Note>사진 수를 세는 중…</Note>
-      )}
-      <Button label="다음" onPress={start} disabled={summary?.total === 0 || !!peekError} />
-    </Screen>
+        {summary ? (
+          <View style={{ gap: 6 }}>
+            <Row>
+              {summary.perMonth.map((n, i) => (
+                <View key={i} style={[styles.month, n === 0 && styles.monthEmpty]}>
+                  <Text style={styles.monthLabel}>{photoMonthOf(range.from, i + 1).month}월</Text>
+                  <Text style={styles.monthCount}>{n.toLocaleString()}</Text>
+                </View>
+              ))}
+            </Row>
+            <Note>
+              사진 {summary.total.toLocaleString()}장
+              {empty > 0 ? `. 사진이 없는 달 ${empty}개는 앞뒤 달에서 가져올 수 있어요` : ''}
+            </Note>
+          </View>
+        ) : peekError ? (
+          <Note tone="error">사진 수를 세지 못했어요. {peekError}</Note>
+        ) : (
+          <Note>사진 수를 세는 중…</Note>
+        )}
+        <Button label="다음" onPress={start} disabled={summary?.total === 0 || !!peekError} />
+      </Screen>
+    </View>
   );
 }
 

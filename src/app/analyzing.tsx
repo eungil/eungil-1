@@ -42,22 +42,27 @@ export default function AnalyzingScreen() {
   }, []);
 
   useEffect(() => {
-    // QA-035: 주인공 id가 지금 후보 목록에 없으면(기간이 바뀌었거나 저장본이 오래됨) 분석하지 않고 주인공 화면으로 보낸다
     if (redirected.current) return;
     const { candidates, loaded, skipped } = useSubjects.getState();
-    // QA-050: 강제 종료 뒤 이어 열면 후보 목록이 메모리에 없다. 이때는 ids를 지우지 않고 주인공 화면으로 보내,
-    // 그 화면이 저장된 선택을 되살리게 한다
-    if (!loaded && subject.ids.length > 0) {
+    // 주인공이 없으면 분석하지 않고 주인공 찾기(1단계)로 보낸다. 흐름을 거치지 않고 들어온 경우다
+    if (subject.ids.length === 0) {
       redirected.current = true;
-      router.replace('/subject');
+      router.replace('/subject-search');
       return;
     }
+    // QA-050: 강제 종료 뒤 이어 열면 후보 목록이 메모리에 없다. 찾는 중에서 저장된 선택을 되살린다. ids는 지우지 않는다
+    if (!loaded) {
+      redirected.current = true;
+      router.replace('/subject-search');
+      return;
+    }
+    // QA-035: 주인공 id가 지금 후보 목록에 없으면(기간이 바뀌었거나 저장본이 오래됨) 분석하지 않고 주인공 찾기로 보낸다
     // 건너뛴 경우에는 후보를 확인하지 못했다. 고른 주인공은 그대로 두고 분석한다
     const known = new Set(candidates.map((c) => c.id));
     if (!skipped && subject.ids.some((id) => !known.has(id))) {
       redirected.current = true;
       setSubject(subject.mode, []);
-      router.replace('/subject');
+      router.replace('/subject-search');
       return;
     }
 

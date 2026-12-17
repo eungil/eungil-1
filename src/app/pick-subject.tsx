@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, FlatList, ScrollView, StyleSheet, Text, View, Pressable } from 'react-native';
 
 import CalendarCore, { type Asset, errorCode } from '@/modules/calendar-core';
+import { FlowFrame } from '@/src/components/Flow';
 import { Thumb } from '@/src/components/Thumb';
 import { Button, Chip, colors, Note } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
@@ -28,9 +28,12 @@ function advance(cur: Cursor, got: number, lastSlot: number): Cursor | null {
   return null;
 }
 
-/** 후보에 주인공이 없을 때: 주인공이 나온 사진 3~5장을 직접 골라 등록한다 */
+/**
+ * 2-1 (직접 알려 주기): 주인공이 나온 사진 3~5장을 골라 등록한다.
+ * from이 'search'면 찾는 중 화면에서 왔다. 등록하면 고르기(/subject)로 바꿔 끼운다. 아니면 고르기에서 밀고 들어온 것이니 뒤로 간다.
+ */
 export default function PickSubjectScreen() {
-  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  const { from: origin } = useLocalSearchParams<{ from?: string }>();
   const from = useProject((s) => s.project.photoRange.from);
   const addRegistered = useSubjects((s) => s.addRegistered);
   const [slot, setSlot] = useState<number>(ALL);
@@ -100,6 +103,12 @@ export default function PickSubjectScreen() {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id]));
   }
 
+  // 찾는 중에서 왔으면 고르기 화면으로 바꿔 끼운다(뒤로 가면 끝난 찾는 중이 다시 보이므로). 고르기에서 왔으면 뒤로 간다
+  function leave() {
+    if (origin === 'search') router.replace('/subject');
+    else router.back();
+  }
+
   async function register() {
     setBusy(true);
     try {
@@ -109,17 +118,17 @@ export default function PickSubjectScreen() {
       addRegistered(subject);
       if (full) {
         Alert.alert(`${MAX_SUBJECTS}명까지 고를 수 있어요`, '등록한 사람은 목록에 올렸어요. 한 명을 빼고 골라 주세요.', [
-          { text: '확인', onPress: () => router.back() },
+          { text: '확인', onPress: leave },
         ]);
       } else {
-        router.back();
+        leave();
       }
     } catch (e) {
       if (errorCode(e) === 'CANCELLED') return;
       const code = errorCode(e);
       // 권한, iCloud, 메모리 오류는 사진 선택 문제가 아니므로 원인 문구를 보여 준다
       Alert.alert(
-        code ? '등록하지 못했어요' : kind === 'pet' ? '반려동물을 찾지 못했어요' : '얼굴을 찾지 못했어요',
+        code ? '등록하지 못했어요' : '얼굴을 찾지 못했어요',
         code ? koreanError(e) : '주인공이 크게, 정면으로 나온 사진으로 다시 골라 주세요.',
       );
     } finally {
@@ -130,20 +139,33 @@ export default function PickSubjectScreen() {
   const emptyText = slot === ALL ? '이 기간에는 사진이 없어요.' : '이 달에는 사진이 없어요.';
 
   return (
-    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={styles.head}>
-        <Note>
-          {kind === 'pet' ? '반려동물' : '주인공'}이 크게 나온 사진을 {MIN}~{MAX}장 골라 주세요. ({picked.length}/{MAX})
-        </Note>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          <Chip label="전체" on={slot === ALL} onPress={() => setSlot(ALL)} />
-          {Array.from({ length: SLOTS }, (_, i) => {
-            const { month } = photoMonthOf(from, i + 1);
-            return <Chip key={i} label={`${month}월`} on={slot === i + 1} onPress={() => setSlot(i + 1)} />;
-          })}
-        </ScrollView>
+    <FlowFrame
+      step={2}
+      title="주인공이 잘 나온 사진 3장을 골라 주세요"
+      lead="얼굴이 크게 나온 사진이 좋아요"
+      scroll={false}
+      footer={
+        <>
+          {picked.length < MIN ? <Note>{MIN}~{MAX}장 골라 주세요</Note> : null}
+          <Button
+            label={`${picked.length}장 골랐어요`}
+            onPress={register}
+            disabled={busy || picked.length < MIN}
+          />
+        </>
+      }
+    >
+      <View style={{ gap: 10 }}>
+          <ScrollView horizontal style={{ flexGrow: 0 }} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+            <Chip label="전체" on={slot === ALL} onPress={() => setSlot(ALL)} />
+            {Array.from({ length: SLOTS }, (_, i) => {
+              const { month } = photoMonthOf(from, i + 1);
+              return <Chip key={i} label={`${month}월`} on={slot === i + 1} onPress={() => setSlot(i + 1)} />;
+            })}
+          </ScrollView>
       </View>
       <FlatList
+        style={{ flex: 1 }}
         data={assets}
         numColumns={4}
         keyExtractor={(a) => a.id}
@@ -175,15 +197,11 @@ export default function PickSubjectScreen() {
           );
         }}
       />
-      <View style={{ padding: 16 }}>
-        <Button label="이 사진들로 등록" onPress={register} disabled={busy || picked.length < MIN} />
-      </View>
-    </SafeAreaView>
+    </FlowFrame>
   );
 }
 
 const styles = StyleSheet.create({
-  head: { padding: 16, gap: 10 },
   cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
   mark: {
     position: 'absolute',

@@ -10,7 +10,17 @@ import { useProject } from '@/src/store/project';
  * 앱을 나갔다 와도 마지막 화면으로 돌아올 수 있게 지금 화면을 기록한다.
  * 흐름 화면(기간, 주인공, 사진 찾기)도 넣는다. 안 넣으면 옛 결과가 있는 12달 화면으로 되살아난다 (QA-044)
  */
-const RESUMABLE = ['/range', '/subject', '/analyzing', '/grid', '/design', '/preview', '/export'];
+const RESUMABLE = [
+  '/range',
+  '/subject-search',
+  '/subject',
+  '/subject-confirm',
+  '/analyzing',
+  '/grid',
+  '/design',
+  '/preview',
+  '/export',
+];
 
 export default function RootLayout() {
   const pathname = usePathname();
@@ -31,7 +41,9 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerShadowVisible: false, headerTransparent: false }}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="range" options={{ title: '사진 범위' }} />
+        <Stack.Screen name="subject-search" options={{ title: '주인공 찾기', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="subject" options={{ title: '주인공' }} />
+        <Stack.Screen name="subject-confirm" options={{ title: '주인공 확인' }} />
         <Stack.Screen name="pick-subject" options={{ title: '직접 고르기' }} />
         <Stack.Screen name="analyzing" options={{ title: '사진 고르는 중', headerBackVisible: false, gestureEnabled: false }} />
         {/* 스와이프로 기간 화면에 돌아가면 옛 추천 결과와 어긋나므로 막는다 (QA-043). 기간과 주인공은 grid의 버튼으로 바꾼다 */}

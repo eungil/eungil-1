@@ -16,7 +16,10 @@ import { useProject } from '@/src/store/project';
  */
 const RESUME_STACK: Record<string, Href[]> = {
   '/range': ['/range'],
-  '/subject': ['/subject'],
+  // 주인공 흐름은 찾는 중부터 다시 돈다. 찾는 중이 저장된 선택을 되살려 고르기로 넘긴다 (QA-050)
+  '/subject-search': ['/range', '/subject-search'],
+  '/subject': ['/range', '/subject-search'],
+  '/subject-confirm': ['/range', '/subject-search'],
   '/analyzing': ['/analyzing'],
   '/grid': ['/grid'],
   '/preview': ['/grid', '/preview'],

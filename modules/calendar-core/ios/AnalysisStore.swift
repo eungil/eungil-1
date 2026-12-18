@@ -46,6 +46,14 @@ struct SubjectRecord {
   var pinned: Bool
 }
 
+/// JS로 넘기는 주인공 요약. 벡터는 담지 않는다. 다른 스레드(Task)로 넘기므로 Sendable이다.
+struct SubjectSummary: Codable, Sendable {
+  var id: String
+  var kind: String
+  var count: Int
+  var thumbPath: String
+}
+
 // MARK: - SQLite 캐시
 
 /// 분석 캐시와 주인공 정보를 담는 모듈 전용 SQLite.
@@ -106,6 +114,14 @@ final class AnalysisStore {
         data BLOB NOT NULL
       )
       """)
+    // 기간별 후보 캐시. token은 사진 수와 최근 수정일 등 사진첩 변경 신호(CalendarRules와 Subjects 참고)
+    exec("""
+      CREATE TABLE IF NOT EXISTS period_cache (
+        key TEXT PRIMARY KEY,
+        token TEXT NOT NULL,
+        data BLOB NOT NULL
+      )
+      """)
     exec("""
       CREATE TABLE IF NOT EXISTS subjects (
         id TEXT PRIMARY KEY,
@@ -116,6 +132,32 @@ final class AnalysisStore {
         pinned INTEGER NOT NULL DEFAULT 0
       )
       """)
+    migrateThumbPaths()
+  }
+
+  /// 옛 버전은 주인공 썸네일을 Caches/CalendarCore/subjects에 뒀다. 새 폴더(Application Support)로 옮기고 경로를 고친다.
+  /// 옛 파일이 이미 없으면 경로만 바꾼다. 그러면 다음 찾기에서 같은 사람이 나올 때 썸네일을 다시 만든다.
+  private func migrateThumbPaths() {
+    let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+      .appendingPathComponent("CalendarCore/subjects", isDirectory: true).path
+    let newDir = Subjects.thumbsDirectory.path
+    for s in allSubjects() where s.thumbPath.hasPrefix(caches) {
+      let name = (s.thumbPath as NSString).lastPathComponent
+      let dest = newDir + "/" + name
+      if FileManager.default.fileExists(atPath: s.thumbPath) {
+        try? FileManager.default.removeItem(atPath: dest)
+        try? FileManager.default.moveItem(atPath: s.thumbPath, toPath: dest)
+      }
+      lock.lock()
+      var stmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, "UPDATE subjects SET thumb = ? WHERE id = ?", -1, &stmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(stmt, 1, dest, -1, transient)
+        sqlite3_bind_text(stmt, 2, s.id, -1, transient)
+        sqlite3_step(stmt)
+      }
+      sqlite3_finalize(stmt)
+      lock.unlock()
+    }
   }
 
   private func userVersion() -> Int32 {
@@ -212,15 +254,67 @@ final class AnalysisStore {
     }
   }
 
-  /// 고르지 않은 예전 자동 후보를 지운다(썸네일 파일 포함)
-  func deleteUnpinnedSubjects() {
-    for s in allSubjects() where !s.pinned {
+  /// 이번 찾기에서 다시 맞은(keep) 자동 후보만 남기고, 나머지 자동 후보는 지운다(썸네일 파일 포함).
+  /// 고른 주인공(pinned)은 기간과 무관하게 남는다.
+  func pruneUnpinnedSubjects(keep: Set<String>) {
+    for s in allSubjects() where !s.pinned && !keep.contains(s.id) {
       try? FileManager.default.removeItem(atPath: s.thumbPath)
+      lock.lock()
+      var stmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, "DELETE FROM subjects WHERE id = ?", -1, &stmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(stmt, 1, s.id, -1, transient)
+        sqlite3_step(stmt)
+      }
+      sqlite3_finalize(stmt)
+      lock.unlock()
     }
+    // 사라진 주인공을 가리키는 기간 캐시는 무효화한다
     lock.lock(); defer { lock.unlock() }
-    exec("DELETE FROM subjects WHERE pinned = 0")
+    exec("DELETE FROM period_cache")
   }
 
+  // MARK: 기간별 후보 캐시
+
+  /// 같은 기간(key)과 같은 사진첩 신호(token)일 때만 돌려준다. 주인공 id가 아직 있는지도 확인한다.
+  func cachedSearch(key: String, token: String) -> [SubjectSummary]? {
+    lock.lock()
+    var stmt: OpaquePointer?
+    let ok = sqlite3_prepare_v2(db, "SELECT token, data FROM period_cache WHERE key = ?", -1, &stmt, nil) == SQLITE_OK
+    var stored: Data?
+    var storedToken: String?
+    if ok, sqlite3_step(stmt) == SQLITE_ROW {
+      storedToken = text(stmt, 0)
+      stored = blob(stmt, 1)
+    }
+    sqlite3_finalize(stmt)
+    lock.unlock()
+    guard storedToken == token, let data = stored,
+          let list = try? decoder.decode([SubjectSummary].self, from: data) else { return nil }
+    let existing = Set(allSubjects().map { $0.id })
+    // 주인공 기록이 지워졌으면 캐시를 버리고 다시 찾는다. 썸네일 파일 유무는 보지 않는다.
+    // 파일이 없으면 JS가 실루엣을 보여 주고, 다음 새 찾기에서 identify가 다시 만든다 (REV-1218-06: 그래야 매번 전체 분석을 피한다)
+    guard list.allSatisfy({ existing.contains($0.id) }) else { return nil }
+    // 썸네일 경로와 장수는 캐시가 아니라 지금 기록에서 읽는다(옛 버전 이전 뒤 경로가 바뀌었을 수 있다)
+    let rows = Dictionary(allSubjects().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    return list.compactMap { s in
+      guard let r = rows[s.id] else { return nil }
+      return SubjectSummary(id: s.id, kind: s.kind, count: r.count, thumbPath: r.thumbPath)
+    }
+  }
+
+  func saveSearch(key: String, token: String, list: [SubjectSummary]) {
+    guard let data = try? encoder.encode(list) else { return }
+    lock.lock(); defer { lock.unlock() }
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO period_cache (key, token, data) VALUES (?, ?, ?)", -1, &stmt, nil) == SQLITE_OK else { return }
+    defer { sqlite3_finalize(stmt) }
+    sqlite3_bind_text(stmt, 1, key, -1, transient)
+    sqlite3_bind_text(stmt, 2, token, -1, transient)
+    _ = data.withUnsafeBytes { sqlite3_bind_blob(stmt, 3, $0.baseAddress, Int32(data.count), transient) }
+    sqlite3_step(stmt)
+  }
+
+  /// 사용자가 캐시 지우기를 누르면 고른 주인공 썸네일까지 모두 지운다
   func clear() {
     for s in allSubjects() {
       try? FileManager.default.removeItem(atPath: s.thumbPath)
@@ -228,6 +322,7 @@ final class AnalysisStore {
     lock.lock(); defer { lock.unlock() }
     exec("DELETE FROM analysis_v2")
     exec("DELETE FROM subjects")
+    exec("DELETE FROM period_cache")
     exec("VACUUM")
   }
 

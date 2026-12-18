@@ -21,6 +21,7 @@ export default function SubjectConfirmScreen() {
   const setSubject = useProject((s) => s.setSubject);
   const setSubjectInfo = useProject((s) => s.setSubjectInfo);
   const savedSubject = useProject((s) => s.project.subject);
+  const photoRange = useProject((s) => s.project.photoRange);
   const ready = loaded && selected.length > 0;
 
   // 이어서 만들기로 들어오면 고른 목록이 없다. 찾는 중으로 보내 저장된 선택을 되살린다
@@ -35,7 +36,7 @@ export default function SubjectConfirmScreen() {
   const thumbOf = (id: string) => candidates.find((c) => c.id === id)?.thumbUri ?? savedSubject.info[id]?.thumbUri ?? '';
 
   function start() {
-    setSubject(modeFor(selected.map(kindOf)), selected);
+    setSubject(modeFor(selected.map(kindOf)), selected, `${photoRange.from}~${photoRange.to}`);
     setSubjectInfo(Object.fromEntries(selected.map((id) => [id, { kind: kindOf(id), thumbUri: thumbOf(id) }])));
     router.replace('/analyzing');
   }

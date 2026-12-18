@@ -20,7 +20,7 @@ type ProjectState = {
   reset: () => void;
   load: (project: CalendarProject, picks: Record<number, Pick[]>) => void;
   /** 주인공 화면: 모드와 고른 id만 받는다. 이름과 기념일은 건드리지 않는다 */
-  setSubject: (mode: SubjectMode, ids: string[]) => void;
+  setSubject: (mode: SubjectMode, ids: string[], period?: string) => void;
   /** 고른 주인공의 종류와 썸네일 경로(월별 칩에 쓴다) */
   setSubjectInfo: (info: Record<string, SubjectInfo>) => void;
   /** 꾸미기: 표지 제목에 쓰는 이름. 제목이 기본값이면 같이 바꾼다 */
@@ -46,10 +46,13 @@ export const useProject = create<ProjectState>((set) => ({
   prints: {},
   reset: () => set({ project: newProject(), scan: null, picks: {}, warnings: {}, prints: {} }),
   load: (project, picks) => set({ project, picks, scan: null, warnings: {}, prints: {} }),
-  setSubject: (mode, ids) =>
+  setSubject: (mode, ids, period) =>
     set((s) => {
       // 예전 저장본은 상한 없이 여러 명을 골랐을 수 있다. 여기서도 자른다
-      const p = { ...s.project, subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS), trimmed: 0 } };
+      const p = {
+        ...s.project,
+        subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS), trimmed: 0, period: period ?? s.project.subject.period },
+      };
       return { project: touch({ ...p, title: p.title || defaultTitle(p) }) };
     }),
   setSubjectInfo: (info) =>

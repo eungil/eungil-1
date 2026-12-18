@@ -5,12 +5,20 @@ import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { colors } from '@/src/components/ui';
 
 /**
- * 썸네일 이미지. 얼굴 썸네일은 Caches에 있어 시스템이 지울 수 있다.
- * 못 읽으면(파일 없음, 손상) 빈 칸 대신 사람 실루엣을 보여 준다.
+ * 옛 버전(빌드 10 이하)이 저장한 주인공 썸네일 주소를 새 폴더 주소로 바꾼다.
+ * 네이티브가 열릴 때 파일을 Application Support로 옮기므로(REV-1218-01), 프로젝트에 남은 옛 주소도 이 경로를 가리켜야 한다.
+ */
+export function currentThumbUri(uri: string | null | undefined): string | null | undefined {
+  return uri?.replace('/Library/Caches/CalendarCore/subjects/', '/Library/Application%20Support/CalendarCore/subjects/');
+}
+
+/**
+ * 썸네일 이미지. 얼굴 썸네일 파일이 없거나(옛 버전 이전 실패, 지워짐) 못 읽으면(손상)
+ * 빈 칸 대신 사람 실루엣을 보여 준다.
  * 실패한 주소를 state에 기억하므로 주소가 바뀌면 자동으로 다시 시도한다.
  */
 export function Thumb({
-  uri,
+  uri: rawUri,
   style,
   round = false,
 }: {
@@ -19,6 +27,7 @@ export function Thumb({
   /** 얼굴처럼 원형으로 자를 때 실루엣도 원형으로 맞춘다 */
   round?: boolean;
 }) {
+  const uri = currentThumbUri(rawUri);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const failed = !uri || failedUri === uri;
 

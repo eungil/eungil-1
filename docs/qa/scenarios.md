@@ -225,11 +225,13 @@
 | W-08 | 5명 상한 | 6번째 선택은 안내만 뜬다. 등록한 사람이 상한을 넘으면 목록에만 오르고 안내 후 고르기로 간다 | 기기 18-1, 18-4 | subject.tsx onTap, subjects.ts toggle, addRegistered |
 | W-09 | 다시 고르기 | 확인에서 뒤로 가면 고르기이고 선택이 남는다 | 기기 18-1 | subject-confirm.tsx |
 | W-10 | 같은 기간 다시 찾기 | 기간이 같고 방금 찾았으면 찾는 중 없이 고르기로 가고 선택이 남는다 (QA-055) | 기기 18-5 | subject-search.tsx searchKey |
-| W-11 | 기간을 바꾸고 다시 찾기 | 새 목록에 없는 고른 사람은 빠지고 "뺐어요" 안내가 뜬다 (QA-035) | 기기 18-5 3번 | subjects.ts setCandidates |
-| W-12 | 이어서 만들기 (주인공 있음) | 저장본 경로에 따라 찾는 중에서 되살린다. 선택은 복원되지 않고 안내가 뜬다 (QA-056) | 기기 18-6 | index.tsx RESUME_STACK |
+| W-11 | 기간을 바꾸고 다시 찾기 | 새 목록에 없는 고른 사람은 빠지고 "뺐어요" 안내가 뜬다. 옛 기간의 고른 사람을 native에 넘기지 않는다 (QA-035, QA-060) | 기기 18-5 3번 | subject-search.tsx keep, subjects.ts setCandidates |
+| W-12 | 이어서 만들기 (주인공 있음) | 같은 기간이면 찾는 중에서 고른 사람을 되살린다. 안내 없이 선택이 남는다 (QA-056, 빌드 11부터) | 기기 18-6 3번 | index.tsx RESUME_STACK, pinSubjects |
 | W-13 | 이어서 만들기 (주인공 0명) | 어느 경로든 기간과 찾는 중부터 다시 돈다 | 정적 확인 | index.tsx noSubject |
 | W-14 | 분석 화면 가드 | 주인공 0명, 후보 목록 없음(이어 열기), 후보에 없는 주인공(기간 변경)은 찾는 중으로 보낸다 | 정적 확인 | analyzing.tsx |
 | W-15 | 12달 다시 추천 | 주인공 0명이면 찾는 중으로 보낸다 | 정적 확인 | grid.tsx rerank |
 | W-16 | 찾는 중 백그라운드 | 돌아왔을 때 멈춰 보이면 20초 뒤 건너뛰기로 빠져나갈 수 있다 (찾기 재시작은 없다, QA-057) | 기기 18-13 | subject-search.tsx |
+| W-17 | 업데이트 뒤 옛 썸네일 | 옛 Caches 주인공 썸네일이 Application Support로 옮겨지고, 프로젝트의 옛 주소도 칩에서 읽힌다 (REV-1218-01, QA-061) | 기기 18-14 | AnalysisStore.migrateThumbPaths, OnCreate, Thumb currentThumbUri |
+| W-18 | 찾는 중 뒤로 갔다 재진입 | 같은 기간으로 다시 들어가면 찾기가 새로 돌고 끝난다. 취소된 찾기는 합류하지 않는다 | 기기 18-15 | subject-search.tsx, SubjectJobs.start |
 
-정적 점검 결과 (2026-12-18): typecheck, eslint 통과. 위 W-01 ~ W-16 중 코드를 읽어 확인한 것은 기대대로 짜였다. W-10은 이번 커밋 18feda7에서 고쳤으니 기기 18-5로 확인한다.
+정적 점검 결과 (2026-12-19, 빌드 11 대상): typecheck, eslint 통과. W-01 ~ W-18을 코드로 따라갔다. 12/19에 W-11(QA-060)과 W-12, W-17을 고쳤다. W-10은 18feda7에서 고쳤고 native 쪽 id 재사용과 기간별 캐시는 12/19 점검에서 맞았다. 기간별 캐시는 다른 기간을 거치면 쓰이지 않는다(QA-062, 성능만 해당). 모두 기기 판정은 아직이다.

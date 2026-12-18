@@ -25,8 +25,16 @@ import type {
 declare class CalendarCoreModule extends NativeModule<CalendarCoreModuleEvents> {
   requestPhotoAccess(): Promise<PhotoAccess>;
   scanLibrary(range: DateRange, jobId: string): Promise<ScanSummary>;
-  /** range 안 사진을 표본 추출해 자주 나오는 얼굴·반려동물 묶음을 사진 수 순으로 돌려준다 */
-  detectSubjects(range: DateRange, limit: number, jobId: string): Promise<Subject[]>;
+  /**
+   * range 안 사진을 표본 추출해 자주 나오는 얼굴·반려동물 묶음을 사진 수 순으로 돌려준다.
+   * 같은 range와 limit이면 캐시나 실행 중인 찾기에 합류한다.
+   * keep은 이 달력이 고른 주인공 id다. 이번 찾기에 안 맞아도 keep의 고정된 주인공은 결과 끝에 붙는다.
+   */
+  detectSubjects(range: DateRange, limit: number, jobId: string, keep: string[]): Promise<Subject[]>;
+  /** 같은 range와 limit으로 도는 찾기의 jobId (없으면 null). 합류한 화면이 진행률 이벤트를 받을 때 쓴다 */
+  currentSubjectJob(range: DateRange, limit: number): Promise<string | null>;
+  /** 고른 주인공을 고정한다. 다음 찾기에서 id가 유지되고 빠지지 않는다 */
+  pinSubjects(ids: string[]): Promise<void>;
   registerSubject(assetIds: AssetId[]): Promise<Subject>;
   rankMonths(req: RankRequest, jobId: string): Promise<MonthPick[]>;
   listAssets(query: ListQuery): Promise<Asset[]>;

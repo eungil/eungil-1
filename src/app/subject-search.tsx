@@ -36,8 +36,12 @@ export default function SubjectSearchScreen() {
   const stopRef = useRef<() => void>(() => {});
 
   useEffect(() => {
-    const given = useProject.getState().project.subject.ids;
+    const saved = useProject.getState().project.subject;
+    const given = saved.ids;
     const key = `${photoRange.from}~${photoRange.to}`;
+    // 고른 주인공을 native에 넘겨 되살리는 것은 같은 기간일 때만이다. 기간을 바꿨으면 옛 기간의 고른 사람은 빠진다 (QA-035, W-11)
+    // 저장본에 기간이 없으면(예전 저장본) 같은 기간으로 본다
+    const keep = !saved.period || saved.period === key ? given : [];
     // 같은 기간에서 방금 찾았으면 다시 찾지 않는다. 다시 찾으면 얼굴 id가 새로 생겨 고른 사람이 모두 빠진다
     if (useSubjects.getState().searchKey === key) {
       reuseSearch(given);
@@ -49,8 +53,10 @@ export default function SubjectSearchScreen() {
     const jobId = `detect-${Date.now()}`;
     // 한 번 끝나거나 멈추면 true. 늦게 온 결과와 취소 오류는 무시한다 (QA-051)
     let running = true;
+    // 같은 기간의 찾기가 이미 돌고 있으면 그 jobId로 진행률이 온다. 그 id도 받는다
+    let activeId: string | null = null;
     const sub = CalendarCore.addListener('onAnalyzeProgress', (e) => {
-      if (running && e.jobId === jobId) setProgress({ done: e.done, total: e.total });
+      if (running && (e.jobId === jobId || e.jobId === activeId)) setProgress({ done: e.done, total: e.total });
     });
     const slowTimer = setTimeout(() => {
       if (running) setSlow(true);
@@ -66,9 +72,14 @@ export default function SubjectSearchScreen() {
     };
     stopRef.current = () => end(true);
 
-    CalendarCore.detectSubjects(photoRange, DETECT_LIMIT, jobId)
-      .then((list: Subject[]) => {
-        if (!end(false)) return;
+    CalendarCore.currentSubjectJob(photoRange, DETECT_LIMIT)
+      .then((active: string | null): Promise<Subject[] | null> => {
+        if (!running) return Promise.resolve(null);
+        activeId = active;
+        return CalendarCore.detectSubjects(photoRange, DETECT_LIMIT, jobId, keep);
+      })
+      .then((list: Subject[] | null) => {
+        if (list === null || !end(false)) return;
         setCandidates(list, key);
         if (list.length > 0) router.replace('/subject');
         else router.replace({ pathname: '/pick-subject', params: { from: 'search' } });

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { Subject } from '@/modules/calendar-core';
+import CalendarCore, { type Subject } from '@/modules/calendar-core';
 import { Thumb } from '@/src/components/Thumb';
 import { FlowFrame } from '@/src/components/Flow';
 import { Button, colors, Note, Row } from '@/src/components/ui';
@@ -59,7 +59,11 @@ export default function SubjectScreen() {
           <Button
             label={count === 0 ? '한 명 이상 눌러 주세요' : `${count}명으로 계속`}
             disabled={count === 0 || !loaded}
-            onPress={() => router.push('/subject-confirm')}
+            onPress={() => {
+              // 고른 주인공을 고정해 두면 앱을 껐다 켜도 다음 찾기에서 빠지지 않는다 (QA-056). 실패해도 다음 단계는 그대로 간다
+              CalendarCore.pinSubjects(selected).catch(() => undefined);
+              router.push('/subject-confirm');
+            }}
           />
           <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/pick-subject' })} hitSlop={10} style={styles.link}>
             <Text style={styles.linkText}>찾는 얼굴이 없어요</Text>

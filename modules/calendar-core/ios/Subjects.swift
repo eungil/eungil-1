@@ -108,13 +108,33 @@ enum Subjects {
 
   // MARK: 후보 찾기
 
+  /// 사진첩 변경 신호. 기간 안 후보 사진 수, 가장 최근 수정일(초), 캐시 형식 버전을 묶는다.
+  /// 사진이 추가·삭제·편집되면 값이 바뀌어 캐시가 무효화된다. 세부 기준은 docs 참고(상태 파일 12/18 절).
+  static func searchToken(_ assets: [PHAsset]) -> String {
+    let latest = assets.reduce(0.0) { max($0, PhotoLoader.modified($1)) }
+    return "v1|\(assets.count)|\(Int(latest))"
+  }
+
+  /// 같은 기간(key)을 다시 찾으면 캐시를, 아니면 새로 찾는다.
+  /// 새로 찾을 때 저장된 주인공(고른 것과 자동 후보)과 얼굴·동물 벡터로 맞춰 id를 재사용한다.
+  /// keep은 이 프로젝트가 고른 주인공 id다. 이번 찾기에 안 맞아도 keep에 있는 고른 주인공은 결과 끝에 붙인다(QA-056).
+  /// 캐시에는 이번 찾기에 맞은 것만 넣고, 붙이는 것은 매번 새로 계산한다(keep이 달라도 캐시가 맞도록).
   static func detect(
     assets: [PHAsset],
     monthIndex: (Date) -> Int?,
     limit: Int,
+    key: String,
+    keep: [String],
     progress: (Int, Int) -> Void,
     isCancelled: () -> Bool
-  ) async throws -> [[String: Any]] {
+  ) async throws -> [SubjectSummary] {
+    let token = searchToken(assets)
+    if let cached = AnalysisStore.shared.cachedSearch(key: key, token: token) {
+      let cachedIds = Set(cached.map { $0.id })
+      let rest = AnalysisStore.shared.allSubjects().filter { !cachedIds.contains($0.id) }
+      return cached + leftovers(rest, keep: keep)
+    }
+
     let plan = stratifiedSample(assets, monthIndex: monthIndex, total: sampleSize)
     let sample = plan.assets
     var faces: [Member] = []
@@ -139,7 +159,6 @@ enum Subjects {
       }
     )
 
-    AnalysisStore.shared.deleteUnpinnedSubjects()
     let personLimit = min(max(1, limit), maxPeople)
     // 사람은 많이 나온 순으로 최대 personLimit명, 반려동물은 최대 maxPets마리
     let people = cluster(faces, threshold: faceThreshold)
@@ -151,14 +170,72 @@ enum Subjects {
       .sorted { $0.assetIds.count > $1.assetIds.count }
       .prefix(maxPets)
 
-    var out: [[String: Any]] = []
+    // 저장된 주인공과 맞춰 id를 재사용한다. 고른 주인공(pinned)은 기간과 무관하게 후보 대상이다.
+    // pool은 아직 안 맞은 저장분이다. 맞은 것은 pool에서 빼서 한 주인공이 두 묶음에 붙지 않게 한다.
+    var pool = AnalysisStore.shared.allSubjects()
+    var out: [SubjectSummary] = []
     // 표본은 달마다 뽑아 사진 수가 다르므로, 사진 한 장의 가중치(그 달 사진 수 ÷ 그 달 표본 수)를 더해 추정한다
     for (c, kind) in people.map({ ($0, "person") }) + animals.map({ ($0, "pet") }) {
-      let estimated = c.assetIds.reduce(0.0) { $0 + (plan.weight[$1] ?? 1) }
-      let record = await save(cluster: c, kind: kind, estimatedCount: Int(estimated.rounded()))
-      out.append(json(record))
+      let estimated = Int(c.assetIds.reduce(0.0) { $0 + (plan.weight[$1] ?? 1) }.rounded())
+      let threshold = kind == "person" ? faceThreshold : petThreshold
+      let summary = await identify(cluster: c, kind: kind, count: estimated, threshold: threshold, pool: &pool)
+      out.append(summary)
     }
-    return out
+    // 이번 찾기에 맞은 자동 후보와 고른 주인공만 남기고, 나머지 자동 후보는 지운다
+    AnalysisStore.shared.pruneUnpinnedSubjects(keep: Set(out.map { $0.id }))
+    AnalysisStore.shared.saveSearch(key: key, token: token, list: out)
+    return out + leftovers(pool, keep: keep)
+  }
+
+  /// 이번 찾기에 안 맞은 고른 주인공 중 이 프로젝트가 쓰는 것(keep)만 돌려준다. 다른 달력의 주인공은 섞지 않는다.
+  /// 썸네일 파일이 없어도 뺀다. 그러면 목록에는 남고 JS(Thumb)가 실루엣을 보여 준다 (REV-1218-02, Gilbert 결정).
+  private static func leftovers(_ pool: [SubjectRecord], keep: [String]) -> [SubjectSummary] {
+    let ids = Set(keep)
+    return pool
+      .filter { $0.pinned && ids.contains($0.id) }
+      .map { SubjectSummary(id: $0.id, kind: $0.kind, count: $0.count, thumbPath: $0.thumbPath) }
+  }
+
+  /// 찾은 묶음을 저장된 주인공과 맞춘다. 같은 종류 가운데 중심 거리가 threshold 미만이고 아직 안 쓴 것 중 가장 가까운 것의 id를 쓴다.
+  /// 맞으면 고른 주인공의 중심과 썸네일은 그대로 두고(고른 시점 기준 유지), 자동 후보는 새 중심으로 갱신한다.
+  /// 썸네일 파일이 지워졌으면 다시 만든다.
+  private static func identify(
+    cluster c: Cluster,
+    kind: String,
+    count: Int,
+    threshold: Float,
+    pool: inout [SubjectRecord]
+  ) async -> SubjectSummary {
+    var best: Int?
+    var bestD = threshold
+    for (i, s) in pool.enumerated() where s.kind == kind {
+      let d = Vec.distance(s.centroid, c.centroid)
+      if d < bestD { bestD = d; best = i }
+    }
+    // 맞는 저장분이 없으면 새 id다. 같은 묶음끼리는 다시 맞추지 않으므로 pool에 넣지 않는다
+    guard let i = best else {
+      return await persist(cluster: c, id: newId(), kind: kind, count: count, pinned: false)
+    }
+    // 맞은 것은 pool에서 빼서 다른 묶음이 같은 id를 받지 않게 한다
+    var s = pool.remove(at: i)
+    let fileOK = FileManager.default.fileExists(atPath: s.thumbPath)
+    if !s.pinned {
+      s.centroid = c.centroid
+      s.count = count
+    }
+    if !fileOK {
+      // 썸네일이 지워졌으면 이번 묶음의 얼굴로 다시 만든다
+      let re = await persist(cluster: c, id: s.id, kind: kind, count: count, pinned: s.pinned, keepCentroid: s.centroid)
+      s.thumbPath = re.thumbPath
+      s.count = re.count
+    } else {
+      AnalysisStore.shared.saveSubject(s)
+    }
+    return SubjectSummary(id: s.id, kind: kind, count: s.count, thumbPath: s.thumbPath)
+  }
+
+  static func newId() -> String {
+    "subj_" + UUID().uuidString.prefix(8).lowercased()
   }
 
   /// 범위를 월별로 나눠 달마다 같은 수(total ÷ 달 수)로 뽑는다. 사진이 모자란 달의 몫은 남은 달에 나눠 준다(물 채우기).
@@ -227,25 +304,42 @@ enum Subjects {
     let c = Cluster()
     members.forEach { c.add($0) }
     c.centroid = Vec.mean(members.map { $0.vector })
-    var record = await save(cluster: c, kind: kind, estimatedCount: members.count)
-    record.pinned = true
-    AnalysisStore.shared.saveSubject(record)
-    return json(record)
+    // 이미 저장된 같은 사람(자동 후보 포함)과 맞으면 그 id를 고르고 고정한다. 같은 사람이 두 번 생기지 않게 한다
+    let threshold = kind == "person" ? faceThreshold : petThreshold
+    let existing = AnalysisStore.shared.allSubjects()
+      .filter { $0.kind == kind }
+      .map { ($0, Vec.distance($0.centroid, c.centroid)) }
+      .filter { $0.1 < threshold }
+      .min { $0.1 < $1.1 }?.0
+    if var s = existing {
+      s.pinned = true
+      AnalysisStore.shared.saveSubject(s)
+      return json(SubjectSummary(id: s.id, kind: s.kind, count: s.count, thumbPath: s.thumbPath))
+    }
+    let summary = await persist(cluster: c, id: newId(), kind: kind, count: members.count, pinned: true)
+    return json(summary)
   }
 
   // MARK: 저장
 
-  /// 후보 얼굴 썸네일은 캐시 폴더에 둔다(백업 제외, 기기가 저장 공간이 모자라면 시스템이 지울 수 있다).
-  /// 지워지면 썸네일이 없어지므로 JS는 thumbUri 로딩 실패를 처리해야 한다.
+  /// 주인공 썸네일은 Application Support에 둔다. 캐시 폴더와 달리 시스템이 저장 공간 부족으로 지우지 않는다.
+  /// 백업에서는 뺀다(얼굴 데이터와 같은 취급, AnalysisStore.directory 참고). 기기 간 이전 뒤에는 썸네일이 없으므로 다시 만든다.
   static var thumbsDirectory: URL {
-    let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-    let dir = base.appendingPathComponent("CalendarCore/subjects", isDirectory: true)
+    let dir = AnalysisStore.directory.appendingPathComponent("subjects", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    AnalysisStore.excludeFromBackup(dir)
     return dir
   }
 
-  private static func save(cluster c: Cluster, kind: String, estimatedCount: Int) async -> SubjectRecord {
-    let id = "subj_" + UUID().uuidString.prefix(8).lowercased()
+  /// 묶음을 주인공으로 저장하고 썸네일을 만든다. keepCentroid가 있으면 중심은 그 값을 쓴다(고른 주인공).
+  private static func persist(
+    cluster c: Cluster,
+    id: String,
+    kind: String,
+    count: Int,
+    pinned: Bool,
+    keepCentroid: [Float]? = nil
+  ) async -> SubjectSummary {
     let url = thumbsDirectory.appendingPathComponent("\(id).jpg")
     // 얼굴이 크고 잘 나온 사진으로 카드 썸네일을 만든다. iCloud 원본만 있거나 실패하면 다음 후보로 넘어간다
     let candidates = c.members.sorted { $0.quality * $0.box[2] > $1.quality * $1.box[2] }.prefix(3)
@@ -260,16 +354,16 @@ enum Subjects {
     let record = SubjectRecord(
       id: id,
       kind: kind,
-      centroid: c.centroid,
-      count: estimatedCount,
+      centroid: keepCentroid ?? c.centroid,
+      count: count,
       thumbPath: url.path,
-      pinned: false
+      pinned: pinned
     )
     AnalysisStore.shared.saveSubject(record)
-    return record
+    return SubjectSummary(id: id, kind: kind, count: count, thumbPath: url.path)
   }
 
-  static func json(_ s: SubjectRecord) -> [String: Any] {
+  static func json(_ s: SubjectSummary) -> [String: Any] {
     ["id": s.id, "kind": s.kind, "count": s.count, "thumbUri": URL(fileURLWithPath: s.thumbPath).absoluteString]
   }
 

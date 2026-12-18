@@ -77,15 +77,100 @@ final class JobRegistry {
   }
 }
 
+// MARK: - 주인공 찾기 작업 공유 (B 미리 찾기)
+
+/// 주인공 찾기 작업 하나. 같은 기간(범위와 limit)으로 다시 부르면 이 작업에 합류한다(다시 찾지 않는다).
+/// 다른 기간이면 옛 작업을 취소하고 새로 시작한다. 합류한 호출의 jobId는 aliases에 넣어 같은 작업으로 취소된다.
+final class SubjectJob {
+  let key: String
+  let jobId: String
+  var aliases = Set<String>()
+  var finished = false
+  var task: Task<[SubjectSummary], Error>?
+
+  init(key: String, jobId: String) {
+    self.key = key
+    self.jobId = jobId
+  }
+}
+
+final class SubjectJobs {
+  private let jobs: JobRegistry
+  private var running: SubjectJob?
+  private let lock = NSLock()
+
+  init(jobs: JobRegistry) {
+    self.jobs = jobs
+  }
+
+  /// 같은 키의 작업이 돌고 있으면 합류하고, 아니면 옛 작업을 취소한 뒤 새로 시작한다.
+  /// 반환값의 activeJobId는 진행률 이벤트가 나오는 jobId다(합류했으면 처음 시작한 쪽의 id).
+  func start(
+    key: String,
+    jobId: String,
+    work: @escaping @Sendable () async throws -> [SubjectSummary]
+  ) -> (task: Task<[SubjectSummary], Error>, activeJobId: String) {
+    lock.lock(); defer { lock.unlock() }
+    var previous: Task<[SubjectSummary], Error>?
+    if let r = running, !r.finished, let task = r.task {
+      // 취소가 걸린 작업에는 합류하지 않는다. 합류하면 곧 CANCELLED를 받아 새 찾기가 멈춘 채로 남는다
+      if r.key == key, !jobs.isCancelled(r.jobId) {
+        r.aliases.insert(jobId)
+        return (task, r.jobId)
+      }
+      jobs.cancel(r.jobId)
+      previous = task
+    }
+    let job = SubjectJob(key: key, jobId: jobId)
+    running = job
+    // 옛 작업이 끝난 뒤에 시작한다. 두 작업이 사진 DB(period_cache, subjects)를 동시에 고치지 않게 한다
+    // Task 클로저는 동시 실행 코드라 var를 캡처하면 Swift 5에서도 컴파일 오류다. let으로 옮겨 넘긴다
+    let waitFor = previous
+    job.task = Task {
+      defer { self.finish(job) }
+      _ = try? await waitFor?.value
+      return try await work()
+    }
+    return (job.task!, jobId)
+  }
+
+  /// 실행 중인 같은 키의 jobId (없으면 nil). JS가 진행률 이벤트를 받을 id를 알 때 쓴다.
+  func activeJobId(key: String) -> String? {
+    lock.lock(); defer { lock.unlock() }
+    guard let r = running, !r.finished, r.key == key else { return nil }
+    return r.jobId
+  }
+
+  /// 취소 요청 id를 작업 id로 바꾼다. 합류한 jobId도 같은 작업을 가리킨다.
+  func resolve(_ jobId: String) -> String {
+    lock.lock(); defer { lock.unlock() }
+    if let r = running, r.aliases.contains(jobId) { return r.jobId }
+    return jobId
+  }
+
+  private func finish(_ job: SubjectJob) {
+    lock.lock(); defer { lock.unlock() }
+    job.finished = true
+    if running === job { running = nil }
+    jobs.finish(job.jobId)
+  }
+}
+
 // MARK: - 모듈
 
 public class CalendarCoreModule: Module {
   private let jobs = JobRegistry()
+  private lazy var subjectJobs = SubjectJobs(jobs: jobs)
 
   public func definition() -> ModuleDefinition {
     Name("CalendarCore")
 
     Events("onScanProgress", "onAnalyzeProgress", "onRenderProgress")
+
+    // 모듈이 올라올 때 분석 저장소를 연다. 옛 버전 썸네일 이전(REV-1218-01)이 JS가 주인공 얼굴을 읽기 전에 끝나게 한다
+    OnCreate {
+      _ = AnalysisStore.shared
+    }
 
     AsyncFunction("requestPhotoAccess") { () async -> String in
       let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
@@ -120,26 +205,48 @@ public class CalendarCoreModule: Module {
       return ["dpi": Int(dpi.rounded()), "level": level]
     }
 
+    // 합류한 jobId로 취소하면 공유 작업 전체가 멈춘다(같은 작업을 기다리는 모든 호출이 CANCELLED를 받는다)
     AsyncFunction("cancel") { (jobId: String) in
-      self.jobs.cancel(jobId)
+      self.jobs.cancel(self.subjectJobs.resolve(jobId))
     }
 
-    AsyncFunction("detectSubjects") { (range: DateRangeRecord, limit: Int, jobId: String) async throws -> [[String: Any]] in
+    // 같은 범위와 limit이면 실행 중인 찾기에 합류하고 결과를 같이 받는다. 다른 범위면 옛 찾기를 취소하고 새로 찾는다.
+    // 끝난 같은 범위는 기간별 캐시에서 바로 돌려준다(사진첩이 안 바뀐 동안).
+    // keep은 이 프로젝트가 고른 주인공 id. 같은 기간이 합류 중이면 처음 시작한 호출의 keep을 쓴다
+    AsyncFunction("detectSubjects") { (range: DateRangeRecord, limit: Int, jobId: String, keep: [String]) async throws -> [[String: Any]] in
       try self.ensureAccess()
-      defer { self.jobs.finish(jobId) }
-      let (assets, monthIndex) = try self.rangeAssets(range)
-      return try await Subjects.detect(
-        assets: assets,
-        monthIndex: monthIndex,
-        limit: max(1, limit),
-        progress: { done, total in self.sendEvent("onAnalyzeProgress", ["jobId": jobId, "done": done, "total": total]) },
-        isCancelled: { self.jobs.isCancelled(jobId) }
-      )
+      let n = max(1, limit)
+      let key = Self.subjectKey(range, limit: n)
+      // 이 호출이 작업을 시작할 때만 아래 클로저가 돈다. 그때 이 호출의 jobId가 진행률 id다
+      let (task, _) = self.subjectJobs.start(key: key, jobId: jobId) {
+        let (assets, monthIndex) = try self.rangeAssets(range)
+        return try await Subjects.detect(
+          assets: assets,
+          monthIndex: monthIndex,
+          limit: n,
+          key: key,
+          keep: keep,
+          progress: { done, total in self.sendEvent("onAnalyzeProgress", ["jobId": jobId, "done": done, "total": total]) },
+          isCancelled: { self.jobs.isCancelled(jobId) }
+        )
+      }
+      let list = try await task.value
+      return list.map { Subjects.json($0) }
+    }
+
+    // 같은 범위와 limit으로 돌고 있는 찾기의 jobId (없으면 null). 진행률 이벤트를 받을 때 쓴다
+    AsyncFunction("currentSubjectJob") { (range: DateRangeRecord, limit: Int) -> String? in
+      self.subjectJobs.activeJobId(key: Self.subjectKey(range, limit: max(1, limit)))
     }
 
     AsyncFunction("registerSubject") { (assetIds: [String]) async throws -> [String: Any] in
       try self.ensureAccess()
       return try await Subjects.register(assetIds: assetIds)
+    }
+
+    // JS가 고른 주인공을 확정할 때 부른다. 고정된 주인공은 다음 찾기에서도 id가 유지되고 빠지지 않는다 (QA-056)
+    AsyncFunction("pinSubjects") { (ids: [String]) in
+      AnalysisStore.shared.pin(ids)
     }
 
     // 점수식 S = 0.30Q + 0.30P + 0.20U + 0.20E, 월별 후보 5장
@@ -205,6 +312,11 @@ public class CalendarCoreModule: Module {
         try? FileManager.default.removeItem(at: dir)
       }
     }
+  }
+
+  /// 같은 기간과 같은 limit은 같은 찾기다. 찾기 작업과 기간별 캐시가 이 키로 나뉜다
+  static func subjectKey(_ range: DateRangeRecord, limit: Int) -> String {
+    "\(range.from)~\(range.to)#\(limit)"
   }
 
   // MARK: - 구현

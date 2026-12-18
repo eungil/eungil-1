@@ -33,6 +33,8 @@ export type CalendarProject = {
   subject: {
     mode: SubjectMode;
     ids: string[];
+    /** 주인공을 고른 기간("2026-01~2026-12"). 기간이 바뀌면 고른 주인공을 되살리지 않는다. 예전 저장본은 없다 */
+    period?: string;
     /** 표지 제목에 쓰는 이름 */
     name: string;
     /** 예전 저장본 호환용. 값은 비워 두고 생일은 anniversaries로 옮긴다 */

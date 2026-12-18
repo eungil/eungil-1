@@ -696,3 +696,11 @@ Gilbert 결정 (12/19) 반영:
   - 알려진 경쟁: 같은 달력의 찾기 작업이 도는 중에 삭제하면 찾기가 지운 id를 다시 쓸 수 있다. 실제 흐름에서는 드물다.
 - 결정 3 (QA-062): 손대지 않는다. 기기 18-17 시간을 보고 판단한다.
 - 검사: `npm run typecheck` 종료 0, `npx eslint .` 종료 0, `swiftc -parse` (`AnalysisStore.swift`, `CalendarCoreModule.swift`) 통과. Swift 컴파일은 EAS 빌드 로그에서 확인한다.
+
+## 리뷰 기록 (2026-12-19, 고정 주인공 정리 431b24d..1d31296, reviewer)
+
+- P0: 없음. 직접 고친 것 없음. 사진 원본은 Swift 밖으로 나가지 않는다(주고받는 값은 id와 썸네일 경로). 키 없음, 가운데점과 한자 없음.
+- REV-1219-01 (P1, 열림, hanhae-swift): 찾는 중 삭제 경쟁으로 지운 고정 주인공이 되살아난다. `Subjects.swift` `identify`(232행 `saveSubject(s)`, 썸네일 있을 때)와 고정 경로(315 ~ 316행 `saveSubject`), `persist`(362행)가 찾기 도중 읽어 둔 `SubjectRecord`를 `INSERT OR REPLACE`로 다시 쓴다. `release` 뒤에 실행되면 행이 돌아오고 `pinned`가 참이라 다음 찾기 후보(`pool`, 기간과 무관)에 들어간다. 방향: `AnalysisStore`에 지운 id 집합(프로세스 수명)을 두고 `saveSubject`가 그 id를 건너뛰게 한다. 이 경우 찾기 뒤에 썸네일 파일이 없으니 실루엣으로만 보인다. Swift 컴파일 확인 필요라 이번에는 고치지 않았다. 찾는 중 백그라운드(QA-057)와 겹쳐야 일어나므로 빈도는 낮다.
+- REV-1219-02 (P2, 열림): `deleteCalendar`의 `inUse`는 저장본 하나라도 못 읽으면 주인공 정리 전체를 건너뛴다. 안전 쪽으로 맞다(잘못 지우면 다른 달력의 고정 주인공이 사라진다, 건너뛰면 기록만 남는다). 다만 깨진 JSON 파일 하나가 남아 있으면 이후 모든 삭제에서 정리가 계속 막힌다. 깨진 저장본을 무시하고 나머지 id만 보호하는 방식은 Gilbert 판단.
+- 확인한 것 (문제 없음): 확인 창 취소와 바깥 눌러 닫기 모두 `false`, `finally`에서 `busy` 해제. 권한 거부나 제한은 확인 뒤, 삭제 전에 막힌다. `session.json`은 `projectId`가 일치할 때만 지운다. `releaseSubjects` 실패는 삭제 성공으로 둔다. 새 Swift 함수 셋(`release`)은 `NSLock`을 중첩하지 않는다(`allSubjects`를 잠금 밖에서 부른다). `AsyncFunction` 인자 `[String]`은 기존 `pinSubjects`와 같은 형태.
+- 검사: `npm run typecheck` 종료 0, `npx eslint .` 종료 0, `swiftc -parse` (`AnalysisStore.swift`, `CalendarCoreModule.swift`) 종료 0. Swift 컴파일은 빌드 12 EAS 로그에서 확인한다.

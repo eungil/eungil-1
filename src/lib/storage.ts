@@ -62,15 +62,8 @@ export async function deleteCalendar(projectId: string): Promise<void> {
   } catch {
     inUse = null;
   }
-  for (const name of [`${projectId}.json`, `${projectId}.picks.json`]) {
-    // 파일 하나를 못 지워도 세션과 주인공 정리는 이어서 한다 (QA-064)
-    try {
-      const f = new File(d, name);
-      if (f.exists) f.delete();
-    } catch {
-      // 남은 파일은 다음 삭제 때 다시 시도된다
-    }
-  }
+  removeFile(new File(d, `${projectId}.json`));
+  removeFile(new File(d, `${projectId}.picks.json`));
   // 지운 달력을 가리키는 이어서 만들기 기록은 버린다
   try {
     const session = new File(Paths.document, 'session.json');
@@ -80,13 +73,87 @@ export async function deleteCalendar(projectId: string): Promise<void> {
   }
   const shared = inUse;
   if (shared === null) return;
-  const releasable = removed.filter((id) => !shared.has(id));
-  if (releasable.length === 0) return;
+  await releaseSubjectsSafely(removed.filter((id) => !shared.has(id)));
+}
+
+/** 파일 하나를 지운다. 못 지워도 던지지 않는다. 남은 파일은 다음 정리 때 다시 시도된다 (QA-064) */
+function removeFile(f: File) {
   try {
-    await CalendarCore.releaseSubjects(releasable);
+    if (f.exists) f.delete();
+  } catch {
+    // 실패는 호출한 쪽의 흐름을 막지 않는다
+  }
+}
+
+/** 주인공 기록과 썸네일을 native에서 놓는다. 실패해도 던지지 않는다 (사진과 달력에는 영향이 없다) */
+async function releaseSubjectsSafely(ids: string[]) {
+  if (ids.length === 0) return;
+  try {
+    await CalendarCore.releaseSubjects(ids);
   } catch {
     // 실패는 삭제 결과를 바꾸지 않는다
   }
+}
+
+let pruned: Promise<void> | null = null;
+
+/**
+ * 앱을 켜고 처음 한 번만 돈다 (QA-065, 단일 달력 전제). 이어서 만들기(session.json)가 가리키지 않는
+ * 저장 달력 파일을 모두 지우고, 지운 달력이 고른 주인공 중 세션 달력이 쓰지 않는 것을 놓는다.
+ * 여러 번 불러도 한 번만 돌고, 결과는 항상 resolve된다. 홈 저장본을 읽기 전에 기다린다.
+ */
+export function pruneOnceOnLaunch(): Promise<void> {
+  pruned ??= pruneOrphanCalendars().catch(() => {});
+  return pruned;
+}
+
+/**
+ * 안전 규칙: session.json이 없거나 깨졌거나 가리키는 달력 파일을 읽지 못하면 아무것도 지우지 않는다.
+ * 기준은 session.json의 projectId 하나다. 현재 메모리의 달력은 파일이 있을 때 세션과 id가 같아야 살아남는다.
+ * 세션 달력의 파일 두 개와 그 달력의 주인공은 건드리지 않는다.
+ */
+async function pruneOrphanCalendars(): Promise<void> {
+  const d = dir();
+  if (!d.exists) return;
+  let sessionId: string;
+  let keep: Set<string>;
+  try {
+    const session = new File(Paths.document, 'session.json');
+    if (!session.exists) return;
+    const parsed = JSON.parse(await session.text()) as { projectId?: unknown } | null;
+    if (typeof parsed?.projectId !== 'string' || parsed.projectId === '') return;
+    sessionId = parsed.projectId;
+    const sessionFile = new File(d, `${sessionId}.json`);
+    if (!sessionFile.exists) return;
+    const project = JSON.parse(await sessionFile.text()) as CalendarProject;
+    // 세션 달력이 쓰는 주인공. info의 키도 보호한다 (ids와 어긋나도 지우지 않게)
+    keep = new Set([...(project.subject?.ids ?? []), ...Object.keys(project.subject?.info ?? {})]);
+  } catch {
+    return;
+  }
+
+  const sessionNames = new Set([`${sessionId}.json`, `${sessionId}.picks.json`]);
+  // 지울 달력의 주인공. 읽지 못한 저장본은 주인공을 모른 채 파일만 지운다(놓을 id가 없을 뿐이다)
+  const released = new Set<string>();
+  const orphans: File[] = [];
+  for (const f of d.list()) {
+    if (!(f instanceof File) || !f.name.endsWith('.json') || sessionNames.has(f.name)) continue;
+    orphans.push(f);
+  }
+  for (const f of orphans) {
+    if (f.name.endsWith('.picks.json')) {
+      removeFile(f);
+      continue;
+    }
+    try {
+      for (const id of (JSON.parse(await f.text()) as CalendarProject).subject?.ids ?? []) released.add(id);
+    } catch {
+      // 못 읽는 저장본도 세션이 가리키지 않으면 지운다. 놓을 주인공은 모른다
+    }
+    removeFile(f);
+  }
+  // 세션 달력의 주인공은 keep에 있으므로 놓지 않는다
+  await releaseSubjectsSafely([...released].filter((id) => !keep.has(id)));
 }
 
 export async function saveSession(projectId: string, route: string) {

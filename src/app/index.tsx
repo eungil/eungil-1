@@ -7,7 +7,7 @@ import CalendarCore from '@/modules/calendar-core';
 import { Intro } from '@/src/components/Intro';
 import { Button, colors, Note, Screen } from '@/src/components/ui';
 import { openSupportMail } from '@/src/lib/support';
-import { deleteCalendar, hasSeenIntro, loadLastProject, markIntroSeen, type Saved } from '@/src/lib/storage';
+import { deleteCalendar, hasSeenIntro, loadLastProject, markIntroSeen, pruneOnceOnLaunch, type Saved } from '@/src/lib/storage';
 import { useProject } from '@/src/store/project';
 
 /**
@@ -45,8 +45,11 @@ export default function Onboarding() {
   const cardW = width - 48;
 
   // 흐름 화면에서 뒤로 돌아오면 저장본이 바뀌어 있다(새로 만든 달력 등). 홈에 다시 올 때마다 디스크에서 읽는다
+  // 앱을 켠 뒤 처음 홈에 올 때 세션이 가리키지 않는 옛 달력 파일을 먼저 치운다 (QA-065). 끝난 뒤에 저장본을 읽는다
   const refreshSaved = useCallback(() => {
-    loadLastProject().then(setSaved);
+    pruneOnceOnLaunch()
+      .then(() => loadLastProject())
+      .then(setSaved);
   }, []);
   useFocusEffect(refreshSaved);
 

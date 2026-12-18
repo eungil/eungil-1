@@ -107,6 +107,16 @@ export function pruneOnceOnLaunch(): Promise<void> {
   return pruned;
 }
 
+/** 파일이 기준 시각(ms)보다 먼저 쓰였는지. 시각을 못 읽으면 false (안전 쪽으로 지우지 않는다) */
+function isOlderThan(f: File, cutoff: number): boolean {
+  try {
+    const at = f.info().modificationTime;
+    return typeof at === 'number' && at < cutoff;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * 안전 규칙: session.json이 없거나 깨졌거나 가리키는 달력 파일을 읽지 못하면 아무것도 지우지 않는다.
  * 기준은 session.json의 projectId 하나다. 현재 메모리의 달력은 파일이 있을 때 세션과 id가 같아야 살아남는다.
@@ -117,9 +127,14 @@ async function pruneOrphanCalendars(): Promise<void> {
   if (!d.exists) return;
   let sessionId: string;
   let keep: Set<string>;
+  // session.json을 마지막으로 쓴 시각. 이보다 나중에 쓰인 파일은 세션이 기록하지 못한 최신 달력일 수 있다
+  let cutoff: number;
   try {
     const session = new File(Paths.document, 'session.json');
     if (!session.exists) return;
+    const at = session.info().modificationTime;
+    if (typeof at !== 'number') return;
+    cutoff = at;
     const parsed = JSON.parse(await session.text()) as { projectId?: unknown } | null;
     if (typeof parsed?.projectId !== 'string' || parsed.projectId === '') return;
     sessionId = parsed.projectId;
@@ -141,6 +156,8 @@ async function pruneOrphanCalendars(): Promise<void> {
     orphans.push(f);
   }
   for (const f of orphans) {
+    // 수정 시각을 못 읽거나 세션 기록보다 나중이면 지우지 않는다 (P1-1: saveSession 실패 뒤 새 달력 보호)
+    if (!isOlderThan(f, cutoff)) continue;
     if (f.name.endsWith('.picks.json')) {
       removeFile(f);
       continue;

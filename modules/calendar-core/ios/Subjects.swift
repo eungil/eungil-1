@@ -172,7 +172,8 @@ enum Subjects {
 
     // 저장된 주인공과 맞춰 id를 재사용한다. 고른 주인공(pinned)은 기간과 무관하게 후보 대상이다.
     // pool은 아직 안 맞은 저장분이다. 맞은 것은 pool에서 빼서 한 주인공이 두 묶음에 붙지 않게 한다.
-    var pool = AnalysisStore.shared.allSubjects()
+    // 달력 삭제로 놓은 주인공은 저장분 후보에서 뺀다 (REV-1219-01)
+    var pool = AnalysisStore.shared.allSubjects().filter { !AnalysisStore.shared.isReleased($0.id) }
     var out: [SubjectSummary] = []
     // 표본은 달마다 뽑아 사진 수가 다르므로, 사진 한 장의 가중치(그 달 사진 수 ÷ 그 달 표본 수)를 더해 추정한다
     for (c, kind) in people.map({ ($0, "person") }) + animals.map({ ($0, "pet") }) {
@@ -184,7 +185,8 @@ enum Subjects {
     // 이번 찾기에 맞은 자동 후보와 고른 주인공만 남기고, 나머지 자동 후보는 지운다
     AnalysisStore.shared.pruneUnpinnedSubjects(keep: Set(out.map { $0.id }))
     AnalysisStore.shared.saveSearch(key: key, token: token, list: out)
-    return out + leftovers(pool, keep: keep)
+    // 찾는 도중에 놓인 주인공이 섞였으면 돌려주지 않는다
+    return (out + leftovers(pool, keep: keep)).filter { !AnalysisStore.shared.isReleased($0.id) }
   }
 
   /// 이번 찾기에 안 맞은 고른 주인공 중 이 프로젝트가 쓰는 것(keep)만 돌려준다. 다른 달력의 주인공은 섞지 않는다.
@@ -360,6 +362,8 @@ enum Subjects {
       pinned: pinned
     )
     AnalysisStore.shared.saveSubject(record)
+    // 저장이 막혔으면(달력 삭제로 놓은 id) 방금 쓴 썸네일도 지운다 (REV-1219-01)
+    if AnalysisStore.shared.isReleased(id) { try? FileManager.default.removeItem(at: url) }
     return SubjectSummary(id: id, kind: kind, count: count, thumbPath: url.path)
   }
 

@@ -69,6 +69,8 @@ final class AnalysisStore {
     return e
   }()
   private let decoder = PropertyListDecoder()
+  /// 달력 삭제로 놓은 주인공 id. 프로세스 수명 동안만 둔다. 찾기 도중 읽어 둔 기록으로 다시 쓰이지 않게 막는다 (REV-1219-01)
+  private var released = Set<String>()
   private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
   /// Application Support/CalendarCore. 얼굴 벡터가 들어 있어 iCloud 백업에서 뺀다.
@@ -208,6 +210,8 @@ final class AnalysisStore {
   func saveSubject(_ s: SubjectRecord) {
     let data = Vec.data(s.centroid)
     lock.lock(); defer { lock.unlock() }
+    // 달력 삭제로 놓은 주인공은 다시 쓰지 않는다 (찾기 도중 읽은 기록이 되살리는 것을 막는다)
+    if released.contains(s.id) { return }
     var stmt: OpaquePointer?
     let sql = "INSERT OR REPLACE INTO subjects (id, kind, centroid, count, thumb, pinned) VALUES (?, ?, ?, ?, ?, ?)"
     guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return }
@@ -273,11 +277,24 @@ final class AnalysisStore {
     exec("DELETE FROM period_cache")
   }
 
+  /// 달력 삭제로 놓은 주인공인지. 찾기는 이 값을 보고 목록과 저장에서 뺀다.
+  func isReleased(_ id: String) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    return released.contains(id)
+  }
+
   /// 달력을 지울 때 JS가 부른다. ids는 지운 달력이 고른 주인공 중 다른 저장 달력이 쓰지 않는 것만 온다.
   /// 주인공 기록과 썸네일 파일을 지우고, 지운 id를 담은 기간 캐시 줄만 지운다(다른 기간 캐시는 남긴다).
   func release(ids: [String]) {
     let gone = Set(ids)
     guard !gone.isEmpty else { return }
+    // 먼저 표시해서, 이 뒤에 도는 찾기 저장이 같은 id를 다시 쓰지 못하게 한다
+    lock.lock()
+    released.formUnion(gone)
+    lock.unlock()
+    for id in gone {
+      try? FileManager.default.removeItem(atPath: Subjects.thumbsDirectory.appendingPathComponent("\(id).jpg").path)
+    }
     for s in allSubjects() where gone.contains(s.id) {
       try? FileManager.default.removeItem(atPath: s.thumbPath)
       lock.lock()
@@ -348,6 +365,8 @@ final class AnalysisStore {
   func saveSearch(key: String, token: String, list: [SubjectSummary]) {
     guard let data = try? encoder.encode(list) else { return }
     lock.lock(); defer { lock.unlock() }
+    // 놓은 주인공을 담은 후보 목록은 캐시하지 않는다. 다음 찾기에서 다시 맞춘다 (REV-1219-01)
+    if list.contains(where: { released.contains($0.id) }) { return }
     var stmt: OpaquePointer?
     guard sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO period_cache (key, token, data) VALUES (?, ?, ?)", -1, &stmt, nil) == SQLITE_OK else { return }
     defer { sqlite3_finalize(stmt) }

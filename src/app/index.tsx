@@ -1,5 +1,5 @@
-import { type Href, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -44,8 +44,13 @@ export default function Onboarding() {
   const { width } = useWindowDimensions();
   const cardW = width - 48;
 
-  useEffect(() => {
+  // 흐름 화면에서 뒤로 돌아오면 저장본이 바뀌어 있다(새로 만든 달력 등). 홈에 다시 올 때마다 디스크에서 읽는다
+  const refreshSaved = useCallback(() => {
     loadLastProject().then(setSaved);
+  }, []);
+  useFocusEffect(refreshSaved);
+
+  useEffect(() => {
     hasSeenIntro().then(setIntroSeen, () => setIntroSeen(true));
   }, []);
 
@@ -96,12 +101,14 @@ export default function Onboarding() {
   async function start() {
     setBusy(true);
     try {
+      // 삭제 대상은 화면 상태가 아니라 디스크의 세션 기록으로 다시 읽는다. 상태는 옛 값일 수 있다
+      const current = await loadLastProject();
       // 저장본이 있으면 먼저 묻는다. 사진 권한이 막혀 못 시작하는 경우에도 달력은 지우지 않도록 권한을 달력 삭제보다 먼저 본다
-      if (saved && !(await confirmNewCalendar())) return;
+      if (current && !(await confirmNewCalendar())) return;
       if (!(await ensureAccess())) return;
-      if (saved) {
+      if (current) {
         // 삭제가 실패해도 새 달력 시작은 막지 않는다
-        await deleteCalendar(saved.project.id).catch(() => {});
+        await deleteCalendar(current.project.id).catch(() => {});
         setSaved(null);
       }
       reset();

@@ -63,8 +63,13 @@ export async function deleteCalendar(projectId: string): Promise<void> {
     inUse = null;
   }
   for (const name of [`${projectId}.json`, `${projectId}.picks.json`]) {
-    const f = new File(d, name);
-    if (f.exists) f.delete();
+    // 파일 하나를 못 지워도 세션과 주인공 정리는 이어서 한다 (QA-064)
+    try {
+      const f = new File(d, name);
+      if (f.exists) f.delete();
+    } catch {
+      // 남은 파일은 다음 삭제 때 다시 시도된다
+    }
   }
   // 지운 달력을 가리키는 이어서 만들기 기록은 버린다
   try {

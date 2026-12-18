@@ -67,6 +67,7 @@
 | F-62 | 빌드 B (제출 후보): F-61 수정 반영, EAS production, `altool` 업로드 (`device-test.md` 13절) | hanhae-swift + Gilbert | P0 | S | F-61 | 12/16 | 대기 |
 | F-63 | 스크린샷 새 흐름 (T-27을 F-62 뒤로 옮김) | Gilbert | P1 | S | F-62 | 12/16 | 대기 |
 | F-64 | App Store Connect 제출 (T-29) | Gilbert | P0 | S | F-62, F-41, T-28 | 12/18 | 대기 |
+| F-65 | 고정 주인공 정리 (Gilbert 결정 12/19, 2번). native `releaseSubjects(ids)`가 주인공 기록, 썸네일 파일, 지운 id를 담은 기간 캐시를 지운다. `storage.ts` `deleteCalendar`가 다른 저장 달력이 쓰는 id를 빼고 넘기고, 실패해도 삭제는 성공. QA-054 연장(유지, 닫힘)과 QA-062(시간 기록 뒤 판단)는 코드 없음 | hanhae-swift, hanhae-app | P1 | S | - | 12/19 | 구현 12/19 (커밋 전, 검사 통과). 호출처: 홈(`src/app/index.tsx` start)의 '새 달력 만들기'. 저장본이 있으면 확인 창 뒤 `deleteCalendar`를 await하고 reset. 삭제 실패해도 시작은 막지 않는다. 달력 삭제 화면은 만들지 않는다. 기기 18-19 대기 |
 | T-06 | 실기기 확인 (`scanLibrary`, `listAssets`, `checkPrint`, 권한). F-61에 합침 | Gilbert (hanhae-qa 절차) | P0 | S | T-05 | 12/8 | 대기. F-61에 합침 |
 | T-09 | 온보딩, 권한, 범위, 주인공 화면을 Swift 함수에 연결 | hanhae-app | P0 | M | T-05 | 12/9 | 대체됨 (F-20 ~ F-22, F-31) |
 | T-10 | 얼굴 묶기 정확도 판단: 실사진 3개 | Gilbert + hanhae-qa | P0 | S | T-08 | 12/10 | 확인 필요 (기록 없음) |

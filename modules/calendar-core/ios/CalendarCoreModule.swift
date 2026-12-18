@@ -249,6 +249,11 @@ public class CalendarCoreModule: Module {
       AnalysisStore.shared.pin(ids)
     }
 
+    // 달력 삭제 때 부른다. JS가 다른 저장 달력이 쓰는 id를 빼고 보낸다. 주인공 기록, 썸네일 파일, 지운 id를 담은 기간 캐시를 지운다
+    AsyncFunction("releaseSubjects") { (ids: [String]) in
+      AnalysisStore.shared.release(ids: ids)
+    }
+
     // 점수식 S = 0.30Q + 0.30P + 0.20U + 0.20E, 월별 후보 5장
     AsyncFunction("rankMonths") { (req: RankRequestRecord, jobId: String) async throws -> [[String: Any]] in
       try self.ensureAccess()

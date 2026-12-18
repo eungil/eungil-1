@@ -1,6 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
-import type { Pick } from '@/modules/calendar-core';
+import CalendarCore, { type Pick } from '@/modules/calendar-core';
 import { anniversariesFromLegacy } from '@/src/lib/anniversaries';
 import { PAGE_PRESETS, usablePreset } from '@/src/lib/defaults';
 import { effectiveFont, effectiveTemplate } from '@/src/lib/render';
@@ -32,6 +32,56 @@ export async function saveProject(project: CalendarProject, picks: Record<number
   const d = ensureDir();
   await new File(d, `${project.id}.json`).write(JSON.stringify(project));
   await new File(d, `${project.id}.picks.json`).write(JSON.stringify(picks));
+}
+
+/**
+ * 저장된 달력 하나를 지운다. 달력 파일 두 개를 지우고, 지운 달력이 고른 주인공 중
+ * 다른 저장 달력이 쓰지 않는 것만 native releaseSubjects로 넘긴다 (썸네일과 기간 캐시 정리).
+ * native 정리가 실패해도 삭제는 성공으로 둔다. 주인공 기록이 조금 남을 뿐 사진과 달력에는 영향이 없다.
+ */
+export async function deleteCalendar(projectId: string): Promise<void> {
+  const d = dir();
+  // 지울 달력이 고른 주인공. 파일을 못 읽으면 놓을 주인공을 모를 뿐이라 빈 목록으로 둔다
+  let removed: string[] = [];
+  // 다른 저장 달력이 쓰는 주인공. 읽지 못한 저장본이 있으면 null로 두고 주인공 정리를 건너뛴다(안전 쪽)
+  let inUse: Set<string> | null = new Set<string>();
+  try {
+    const target = new File(d, `${projectId}.json`);
+    if (target.exists) removed = (JSON.parse(await target.text()) as CalendarProject).subject?.ids ?? [];
+    if (d.exists) {
+      for (const f of d.list()) {
+        if (!(f instanceof File) || !f.name.endsWith('.json') || f.name.endsWith('.picks.json')) continue;
+        if (f.name === `${projectId}.json`) continue;
+        try {
+          for (const id of (JSON.parse(await f.text()) as CalendarProject).subject?.ids ?? []) inUse?.add(id);
+        } catch {
+          inUse = null;
+        }
+      }
+    }
+  } catch {
+    inUse = null;
+  }
+  for (const name of [`${projectId}.json`, `${projectId}.picks.json`]) {
+    const f = new File(d, name);
+    if (f.exists) f.delete();
+  }
+  // 지운 달력을 가리키는 이어서 만들기 기록은 버린다
+  try {
+    const session = new File(Paths.document, 'session.json');
+    if (session.exists && (JSON.parse(await session.text()) as { projectId?: string }).projectId === projectId) clearSession();
+  } catch {
+    clearSession();
+  }
+  const shared = inUse;
+  if (shared === null) return;
+  const releasable = removed.filter((id) => !shared.has(id));
+  if (releasable.length === 0) return;
+  try {
+    await CalendarCore.releaseSubjects(releasable);
+  } catch {
+    // 실패는 삭제 결과를 바꾸지 않는다
+  }
 }
 
 export async function saveSession(projectId: string, route: string) {

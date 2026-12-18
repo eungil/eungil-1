@@ -7,7 +7,7 @@ import CalendarCore from '@/modules/calendar-core';
 import { Intro } from '@/src/components/Intro';
 import { Button, colors, Note, Screen } from '@/src/components/ui';
 import { openSupportMail } from '@/src/lib/support';
-import { hasSeenIntro, loadLastProject, markIntroSeen, type Saved } from '@/src/lib/storage';
+import { deleteCalendar, hasSeenIntro, loadLastProject, markIntroSeen, type Saved } from '@/src/lib/storage';
 import { useProject } from '@/src/store/project';
 
 /**
@@ -78,10 +78,32 @@ export default function Onboarding() {
     return true;
   }
 
+  /** 저장된 달력을 지워도 되는지 묻는다. 취소나 바깥을 눌러 닫으면 false */
+  function confirmNewCalendar(): Promise<boolean> {
+    return new Promise((resolve) =>
+      Alert.alert(
+        '새 달력을 만들까요?',
+        '만들던 달력은 지워져요. 이미 내보낸 PDF는 그대로예요.',
+        [
+          { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+          { text: '새로 만들기', style: 'destructive', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ),
+    );
+  }
+
   async function start() {
     setBusy(true);
     try {
+      // 저장본이 있으면 먼저 묻는다. 사진 권한이 막혀 못 시작하는 경우에도 달력은 지우지 않도록 권한을 달력 삭제보다 먼저 본다
+      if (saved && !(await confirmNewCalendar())) return;
       if (!(await ensureAccess())) return;
+      if (saved) {
+        // 삭제가 실패해도 새 달력 시작은 막지 않는다
+        await deleteCalendar(saved.project.id).catch(() => {});
+        setSaved(null);
+      }
       reset();
       router.push('/range');
     } finally {

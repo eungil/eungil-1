@@ -35,6 +35,11 @@ declare class CalendarCoreModule extends NativeModule<CalendarCoreModuleEvents> 
   currentSubjectJob(range: DateRange, limit: number): Promise<string | null>;
   /** 고른 주인공을 고정한다. 다음 찾기에서 id가 유지되고 빠지지 않는다 */
   pinSubjects(ids: string[]): Promise<void>;
+  /**
+   * 지운 달력이 고른 주인공 id를 놓는다. 주인공 기록과 썸네일 파일을 지우고, 지운 id를 담은 기간 캐시를 무효화한다.
+   * ids는 다른 저장 달력이 쓰지 않는 것만 보낸다(앱 쪽 storage.ts가 거른다). 실패해도 달력 삭제는 성공으로 본다.
+   */
+  releaseSubjects(ids: string[]): Promise<void>;
   registerSubject(assetIds: AssetId[]): Promise<Subject>;
   rankMonths(req: RankRequest, jobId: string): Promise<MonthPick[]>;
   listAssets(query: ListQuery): Promise<Asset[]>;

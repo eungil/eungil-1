@@ -273,6 +273,49 @@ final class AnalysisStore {
     exec("DELETE FROM period_cache")
   }
 
+  /// 달력을 지울 때 JS가 부른다. ids는 지운 달력이 고른 주인공 중 다른 저장 달력이 쓰지 않는 것만 온다.
+  /// 주인공 기록과 썸네일 파일을 지우고, 지운 id를 담은 기간 캐시 줄만 지운다(다른 기간 캐시는 남긴다).
+  func release(ids: [String]) {
+    let gone = Set(ids)
+    guard !gone.isEmpty else { return }
+    for s in allSubjects() where gone.contains(s.id) {
+      try? FileManager.default.removeItem(atPath: s.thumbPath)
+      lock.lock()
+      var delStmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, "DELETE FROM subjects WHERE id = ?", -1, &delStmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(delStmt, 1, s.id, -1, transient)
+        sqlite3_step(delStmt)
+      }
+      sqlite3_finalize(delStmt)
+      lock.unlock()
+    }
+    // 기간 캐시 줄을 모아 지운 id를 담은 것만 고른다. 풀 수 없는 줄은 캐시라서 같이 지운다
+    var rows: [(key: String, data: Data)] = []
+    lock.lock()
+    var selStmt: OpaquePointer?
+    if sqlite3_prepare_v2(db, "SELECT key, data FROM period_cache", -1, &selStmt, nil) == SQLITE_OK {
+      while sqlite3_step(selStmt) == SQLITE_ROW {
+        if let key = text(selStmt, 0), let data = blob(selStmt, 1) { rows.append((key, data)) }
+      }
+    }
+    sqlite3_finalize(selStmt)
+    lock.unlock()
+    let staleKeys = rows.filter { row in
+      guard let list = try? decoder.decode([SubjectSummary].self, from: row.data) else { return true }
+      return list.contains { gone.contains($0.id) }
+    }.map { $0.key }
+    lock.lock()
+    for key in staleKeys {
+      var keyStmt: OpaquePointer?
+      if sqlite3_prepare_v2(db, "DELETE FROM period_cache WHERE key = ?", -1, &keyStmt, nil) == SQLITE_OK {
+        sqlite3_bind_text(keyStmt, 1, key, -1, transient)
+        sqlite3_step(keyStmt)
+      }
+      sqlite3_finalize(keyStmt)
+    }
+    lock.unlock()
+  }
+
   // MARK: 기간별 후보 캐시
 
   /// 같은 기간(key)과 같은 사진첩 신호(token)일 때만 돌려준다. 주인공 id가 아직 있는지도 확인한다.

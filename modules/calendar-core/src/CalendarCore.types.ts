@@ -17,6 +17,14 @@ export type ScanSummary = {
 
 export type SubjectKind = 'person' | 'pet';
 
+/**
+ * 사람을 묶은 방식. detectSubjects 결과의 선택 필드다(값이 없으면 알 수 없음).
+ * faceGroup: iOS 27 FaceGroupAnalyzer로 묶음
+ * legacy: 지금 방식(iOS 27 미만, 또는 결과 없음)
+ * legacyAfterError: FaceGroupAnalyzer가 실패하거나 시간 초과해서 지금 방식으로 돌아감
+ */
+export type SubjectGrouping = 'faceGroup' | 'legacy' | 'legacyAfterError';
+
 export type Subject = {
   id: string;
   kind: SubjectKind;
@@ -24,6 +32,8 @@ export type Subject = {
   count: number;
   /** 후보 카드용 얼굴 썸네일 (file://) */
   thumbUri: string;
+  /** 선택 필드. 사람을 묶은 방식 (detectSubjects에만 붙는다, 화면 표시는 아직 없음) */
+  grouping?: SubjectGrouping;
 };
 
 export type SubjectMode = 'child' | 'couple' | 'family' | 'pet' | 'me';

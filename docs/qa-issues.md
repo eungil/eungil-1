@@ -746,3 +746,46 @@ Gilbert 결정 (12/19) 반영:
 - P2 (열림, 리뷰 P2-1 그대로): 정리와 삭제 모두 주인공을 놓는 시점이 파일 삭제 뒤다. 앱 종료 틈이 짧아 빈도는 낮다. 바꾸는 방법: 주인공 id를 먼저 모아 놓고(`releaseSubjects`) 나서 파일을 지운다. 정리 대상은 세션이 아니므로 놓기 뒤 꺼져도 다음 실행에서 다시 정리된다. 이번 점검에서는 P0, P1만 고치는 기준에 따라 손대지 않았다. 빌드 13 올리기 전 Gilbert 판단이 필요하다.
 - 기록 (기존 P2-2, P2-3, QA-066): 그대로 열림. 세션이 없으면 옛 파일이 남는 것은 설계다.
 - 기기 확인: `docs/qa/device-test.md` 18-20 (빌드 13 첫 실행, 옛 빌드가 남긴 달력이 있는 기기). 18-19는 빌드 12 이후 흐름이다.
+
+## 12/22 사람 묶기 FaceGroupAnalyzer 변경 점검 (빌드 14 대상, hanhae-qa, 커밋 전, push 안 함)
+
+범위: 미커밋 변경 `FaceGroups.swift`(새 파일), `Subjects.swift`, `AnalysisStore.swift`, `CalendarCoreModule.swift`, `CalendarCore.types.ts`, `eas.json`. 리뷰 P1과 P2 목록은 Gilbert가 불러 준 내용으로 적었다. 리뷰 기록 원문은 레포에 없다.
+
+검사:
+- `npm run typecheck` 종료 0, `npx eslint .` 종료 0 (수정 뒤 다시 확인).
+- `swiftc -parse` `modules/calendar-core/ios/*.swift` 아홉 개 전부 종료 0 (수정 뒤 다시 확인).
+- 한계: 이 맥의 SDK는 iPhoneOS 26.2이고 `MediaIntelligence`가 없다. 그래서 `#if canImport(MediaIntelligence)` 안쪽(`FaceGroupRunner`, FaceGroupAnalyzer 호출과 인자 이름, `MediaIntelligenceImageAsset`, `FaceGroupAnalyzer.purge`)은 여기서 컴파일되지 않는다. 구문만 확인했다. **빌드 14 EAS 로그(Xcode 27.1)에서 컴파일 오류 0을 확인하기 전에는 기기 시험을 시작하지 않는다.** 이 위험은 P0 후보이지만 코드 결함이라고 확인된 것은 아니어서 P0로 올리지 않는다.
+
+고친 것 (직접 수정, 이번 커밋 전):
+- QA-067 (P1, 처리됨 12/22): 기간 캐시 토큰이 `v1`인 채로 남아 있었다. 업데이트한 기기는 옛 찾기 결과(사람 묶기 옛 방식)를 캐시에서 그대로 받아 새 방식이 안 돌았다. 기간을 다시 찾아도 결과가 같게 보여 빌드 12와 14 비교도 무효가 된다. `searchToken`을 `v2`로 올렸다 (`Subjects.swift` `searchToken`). 옛 캐시는 한 번 빗나가고 다시 찾는다. 번갈아 설치해도 토큰이 달라 서로의 캐시를 쓰지 않는다.
+- QA-068 (P1, 처리됨 12/22, 리뷰는 P2로 분류, 근거 달라 올림): 작업 폴더(`fgin-*`)를 `defer`로 지웠다. 시간 초과(`attempt`의 `.timedOut`)가 나면 함수는 바로 돌아가 폴더를 지우는데, 백그라운드 `FaceGroupRunner`는 아직 `insertOrUpdateAssets`나 `update()`에서 썸네일 파일을 읽는 중일 수 있다. 파일이 없으면 얼굴 없는 자산이 갤러리에 들어가고 `known`에 올라 다음 찾기부터 다시 분석하지 않는다. 캐시 지우기 전까지 영구다. 고침: 폴더 지우기를 백그라운드 작업 클로저 안, 분석기 호출이 끝난 뒤로 옮겼다. 함수가 일찍 끝나는 경로(썸네일 쓰기 실패, 취소)만 `defer`로 지운다 (`handedOff` 플래그).
+  - 확인 필요: API 문서가 파일을 읽는 정확한 시점을 말하지 않는다. 고침은 분석기 호출이 끝날 때까지 파일을 남기므로 어느 시점에 읽어도 안전하다.
+
+열린 P1: 없음 (위 두 건은 처리됨).
+
+리뷰에서 남긴 P2 (Gilbert 불러 준 목록, 열림):
+- QA-069 (P2, 열림): Jaccard 오대응. `takeGalleryMatch`는 갤러리 집합 Jaccard 0.5 이상이면 저장된 주인공에 붙인다. 아이 갤러리(953장)와 엄마 갤러리(600장)가 사진 550장을 같이 가지면 Jaccard가 550 ÷ 1003, 약 0.55로 넘어 엄마 묶음이 아이 주인공에 붙는다. 고정 주인공(pinned)은 중심을 안 바꾸므로 썸네일과 이름이 어긋난 채 남는다. 완화 후보: (a) 1위와 2위 Jaccard 차이가 충분할 때만 붙이기, (b) 갤러리 매칭과 얼굴 중심 거리 둘 다 맞을 때만 붙이기. 값(0.5)은 추정이다. 기기에서 같은 가족 사진이 많은 기간으로 확인한다 (`device-test.md` 19절 2번, 3번).
+- QA-070 (P2, 열림): `deleteAssets` 미사용. 사진 보관함에서 지운 자산이 FaceGroupAnalyzer 갤러리에 남는다. 그러면 `known`과 엔티티 갤러리가 부풀고 Jaccard 분모도 커진다. 지운 자산을 분석기에서 빼는 호출이 필요하다. API 이름은 Xcode 27 SDK에서 확인해야 한다(지금 로컬에 없음).
+- QA-071 (P2, 열림): `try?`가 실패 원인을 삼킨다. `knownAssetIds`, `group`의 `try?`와 `FaceGroupRunner` 안의 `try`가 모두 `legacyAfterError`로만 보인다. 기기에서는 "분석기 오류"와 "시간 초과"를 구분할 수 없다. 고침 후보: `os.Logger`로 오류 종류와 소요 시간을 남기고 `grouping` 값은 그대로 둔다. 로그는 맥 콘솔에서 본다 (Jamf 맥이라 기기 로그 접근은 Gilbert 확인 필요).
+- QA-072 (P2, 열림, 등급 확인): "파일 재읽기 시점"은 QA-068과 같은 원인이다. 리뷰는 P2로 올렸고 여기서는 P1로 고쳤다. 리뷰 등급과 다르면 reviewer와 맞춘다.
+- QA-073 (P2, 뜻 확인 필요): "RC 이미지"는 레포에서 뜻을 찾지 못했다. 코드에서 맞아 보이는 것은 `Subjects.swift`의 분석기 입력 썸네일(512px, JPEG 품질 0.9 재인코딩)이다. 재인코딩 손실이 얼굴 벡터를 바꾸는지는 기기 전에는 알 수 없다. 뜻이 다르면 reviewer가 다시 적는다.
+- QA-074 (P2, 열림): 시간 예산 추정치. `budgetSeconds`는 `max(60, 30 + 새 자산 × 0.04)`이고 0.04초와 `knownAssetIds`의 30초는 실측이 없는 추정치다. 1,500장 표본에서 60 ~ 90초가 나올 수 있다. 찾기 화면은 20초 뒤 건너뛰기를 보여 주므로 대부분 건너뛰기가 뜬다. 기기에서 걸린 시간(`device-test.md` 19절 4번)을 재고 맞춘다.
+
+이번에 새로 본 P2:
+- QA-075 (P2, 열림): iOS 27 미만에서도 `assetFaces`에 표본 1,500장의 얼굴 배열(특징 벡터 포함)을 담는다. 옛 경로에서 쓰이지 않는 메모리다. 고침 후보: `FaceGroups.isAvailable`일 때만 담는다. 사진 30,000장 기기에서 메모리 확인 항목(시나리오 2절)과 같이 본다.
+- QA-076 (P2, 열림): 묶기 단계 진행률이 멈춰 보인다. `groupPeopleWithFaceGroups`의 `progress`는 빈 클로저다. 썸네일 쓰기 뒤부터 분석기가 끝날 때까지 막대가 100%에 머문다. 사용자가 멈춘 것으로 오해할 수 있다.
+- QA-077 (P3, 열림): `detect`의 캐시 경로에서 `leftovers` 결과에는 `grouping`이 안 붙는다. JS는 이 값을 아직 안 쓰므로 영향은 없다. 표시를 붙이면 맞춘다.
+
+확인함, 문제 없음 (코드 추적):
+- 얼굴 상자 좌표: Vision 얼굴 상자는 `topLeft`로 바꾼 0~1 값이고(`Analyzer.swift` 67행), FaceGroups 상자도 왼쪽 위 원점 정규화 값이다. 같은 512px 썸네일 기준이라 IoU 비교가 맞다.
+- iOS 27 미만: `isAvailable`이 false라 `legacy`를 돌려주고, 묶음과 맞춤과 주인공 저장이 옛 경로와 같은 순서로 돈다. 달라지는 것은 (1) 토큰 `v2`로 한 번 다시 찾는 것, (2) 결과에 `grouping: "legacy"` 필드가 붙는 것(JS는 무시), (3) QA-075 메모리, (4) `subject_gallery` 테이블이 생기는 것(쓰지 않으면 빈 테이블) 뿐이다.
+- 주인공 id 유지: 갤러리 대응은 `subject_gallery`에 저장되고 `saveGallery`는 주인공 행이 있을 때만 쓴다. 맞춘 주인공은 `adopt`로 같은 id를 받는다. 앱 재시작 뒤에도 갤러리 집합으로 맞춘다(엔티티 id에 기대지 않는다).
+- pin, release: `pin`은 바뀌지 않는다. `release`와 `pruneUnpinnedSubjects`는 `deleteGallery`를 부른다. 놓기 뒤에 `saveGallery`는 `released`를 보고 막는다. 고아 갤러리 행은 남지 않는다.
+- period_cache: 토큰 바꾸면 옛 캐시는 안 맞는다. 저장 형식(`SubjectSummary.grouping`은 `Codable` 선택 필드)은 옛 캐시를 읽는 데 문제없다.
+- `clear()`는 `subject_gallery`도 지운다. `clearCache`는 `FaceGroups.purge()`로 분석기 작업 폴더를 지운다.
+- 앱 시작 정리(QA-065): `cleanupStaleInputs`는 tmp의 `fgin-*`만 지운다. `projects/`와 `session.json`은 건드리지 않는다.
+- 취소: `attempt`의 취소 확인(200ms 간격)은 찾기 취소와 같은 `isCancelled`를 쓴다. 취소되면 `CancelledException`으로 나간다. 합류(REV-1218-04)는 바뀌지 않았다.
+
+기록 (이번 변경 밖):
+- REV-1218-03(빌드 11 로그 확인 대기)과 빌드 12 EAS 로그 확인은 이번에도 열려 있다.
+- 기기 확인: `docs/qa/device-test.md` 19절(빌드 14 비교), 18-20(빌드 13 항목).

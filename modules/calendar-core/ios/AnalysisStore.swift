@@ -52,6 +52,8 @@ struct SubjectSummary: Codable, Sendable {
   var kind: String
   var count: Int
   var thumbPath: String
+  /// 사람을 묶은 방식(faceGroup, legacy, legacyAfterError). 찾기 결과에만 붙는다. 캐시에도 같이 저장된다
+  var grouping: String? = nil
 }
 
 // MARK: - SQLite 캐시
@@ -132,6 +134,13 @@ final class AnalysisStore {
         count INTEGER NOT NULL,
         thumb TEXT NOT NULL,
         pinned INTEGER NOT NULL DEFAULT 0
+      )
+      """)
+    // 주인공과 FaceGroupAnalyzer 갤러리 자산 집합의 대응. 재실행 때 엔티티와 주인공을 겹침으로 다시 맞춘다
+    exec("""
+      CREATE TABLE IF NOT EXISTS subject_gallery (
+        subject_id TEXT PRIMARY KEY,
+        asset_ids BLOB NOT NULL
       )
       """)
     migrateThumbPaths()
@@ -271,6 +280,7 @@ final class AnalysisStore {
       }
       sqlite3_finalize(stmt)
       lock.unlock()
+      deleteGallery(s.id)
     }
     // 사라진 주인공을 가리키는 기간 캐시는 무효화한다
     lock.lock(); defer { lock.unlock() }
@@ -305,6 +315,7 @@ final class AnalysisStore {
       }
       sqlite3_finalize(delStmt)
       lock.unlock()
+      deleteGallery(s.id)
     }
     // 기간 캐시 줄을 모아 지운 id를 담은 것만 고른다. 풀 수 없는 줄은 캐시라서 같이 지운다
     var rows: [(key: String, data: Data)] = []
@@ -333,6 +344,54 @@ final class AnalysisStore {
     lock.unlock()
   }
 
+  // MARK: 주인공과 FaceGroupAnalyzer 갤러리
+
+  /// 주인공이 가리키는 갤러리 자산 집합. 재실행 때 엔티티와 주인공을 겹침으로 맞추는 데 쓴다
+  func gallery(for subjectId: String) -> Set<String>? {
+    lock.lock(); defer { lock.unlock() }
+    var stmt: OpaquePointer?
+    guard sqlite3_prepare_v2(db, "SELECT asset_ids FROM subject_gallery WHERE subject_id = ?", -1, &stmt, nil) == SQLITE_OK else {
+      return nil
+    }
+    defer { sqlite3_finalize(stmt) }
+    sqlite3_bind_text(stmt, 1, subjectId, -1, transient)
+    guard sqlite3_step(stmt) == SQLITE_ROW, let data = blob(stmt, 0),
+          let ids = try? JSONDecoder().decode([String].self, from: data) else { return nil }
+    return Set(ids)
+  }
+
+  func saveGallery(id: String, assets: [String]) {
+    guard let data = try? JSONEncoder().encode(assets) else { return }
+    lock.lock(); defer { lock.unlock() }
+    // 달력 삭제로 놓은 주인공은 다시 쓰지 않는다 (saveSubject와 같은 규칙)
+    if released.contains(id) { return }
+    var stmt: OpaquePointer?
+    // 주인공 행이 있을 때만 쓴다. 저장이 막힌 주인공(persist 실패, 놓음)에 고아 갤러리 행이 남지 않게 한 문장으로 묶었다
+    let sql = """
+      INSERT OR REPLACE INTO subject_gallery (subject_id, asset_ids)
+      SELECT ?, ? WHERE EXISTS (SELECT 1 FROM subjects WHERE id = ?)
+      """
+    guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
+      return
+    }
+    defer { sqlite3_finalize(stmt) }
+    sqlite3_bind_text(stmt, 1, id, -1, transient)
+    _ = data.withUnsafeBytes { sqlite3_bind_blob(stmt, 2, $0.baseAddress, Int32(data.count), transient) }
+    sqlite3_bind_text(stmt, 3, id, -1, transient)
+    sqlite3_step(stmt)
+  }
+
+  /// 주인공을 지울 때 갤러리 대응 기록도 지운다. 호출하는 쪽은 lock을 잡고 있으면 안 된다
+  private func deleteGallery(_ id: String) {
+    lock.lock(); defer { lock.unlock() }
+    var stmt: OpaquePointer?
+    if sqlite3_prepare_v2(db, "DELETE FROM subject_gallery WHERE subject_id = ?", -1, &stmt, nil) == SQLITE_OK {
+      sqlite3_bind_text(stmt, 1, id, -1, transient)
+      sqlite3_step(stmt)
+    }
+    sqlite3_finalize(stmt)
+  }
+
   // MARK: 기간별 후보 캐시
 
   /// 같은 기간(key)과 같은 사진첩 신호(token)일 때만 돌려준다. 주인공 id가 아직 있는지도 확인한다.
@@ -358,7 +417,7 @@ final class AnalysisStore {
     let rows = Dictionary(allSubjects().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     return list.compactMap { s in
       guard let r = rows[s.id] else { return nil }
-      return SubjectSummary(id: s.id, kind: s.kind, count: r.count, thumbPath: r.thumbPath)
+      return SubjectSummary(id: s.id, kind: s.kind, count: r.count, thumbPath: r.thumbPath, grouping: s.grouping)
     }
   }
 
@@ -384,6 +443,7 @@ final class AnalysisStore {
     lock.lock(); defer { lock.unlock() }
     exec("DELETE FROM analysis_v2")
     exec("DELETE FROM subjects")
+    exec("DELETE FROM subject_gallery")
     exec("DELETE FROM period_cache")
     exec("VACUUM")
   }

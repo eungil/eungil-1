@@ -170,6 +170,8 @@ public class CalendarCoreModule: Module {
     // 모듈이 올라올 때 분석 저장소를 연다. 옛 버전 썸네일 이전(REV-1218-01)이 JS가 주인공 얼굴을 읽기 전에 끝나게 한다
     OnCreate {
       _ = AnalysisStore.shared
+      // 지난번 찾기가 중간에 끊겨 tmp에 남은 FaceGroupAnalyzer 입력 폴더를 지운다
+      FaceGroups.cleanupStaleInputs()
     }
 
     AsyncFunction("requestPhotoAccess") { () async -> String in
@@ -311,8 +313,10 @@ public class CalendarCoreModule: Module {
       )
     }
 
-    AsyncFunction("clearCache") { () -> Void in
+    AsyncFunction("clearCache") { () async -> Void in
       AnalysisStore.shared.clear()
+      // 주인공 대응 기록을 지웠으므로 FaceGroupAnalyzer 갤러리도 같이 지운다(작업 폴더 데이터)
+      await FaceGroups.purge()
       for dir in [PhotoLoader.originalsDirectory, Renderer.previewsDirectory, Renderer.exportsDirectory] {
         try? FileManager.default.removeItem(at: dir)
       }

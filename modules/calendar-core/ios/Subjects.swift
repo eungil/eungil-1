@@ -36,6 +36,12 @@ enum Subjects {
     let quality: Float
   }
 
+  /// 찾은 사람 묶음. gallery는 FaceGroupAnalyzer가 준 전체 자산 집합이고, 지금 방식이면 nil이다
+  struct PersonGroup {
+    let cluster: Cluster
+    let gallery: [String]?
+  }
+
   final class Cluster {
     var members: [Member] = []
     var centroid: [Float] = []
@@ -112,7 +118,8 @@ enum Subjects {
   /// 사진이 추가·삭제·편집되면 값이 바뀌어 캐시가 무효화된다. 세부 기준은 docs 참고(상태 파일 12/18 절).
   static func searchToken(_ assets: [PHAsset]) -> String {
     let latest = assets.reduce(0.0) { max($0, PhotoLoader.modified($1)) }
-    return "v1|\(assets.count)|\(Int(latest))"
+    // v2: 사람 묶기 방식(FaceGroupAnalyzer)이 들어와 옛 v1 캐시를 쓰지 않는다. 업데이트한 기기가 옛 결과를 계속 보지 않게 한다 (빌드 14, P1)
+    return "v2|\(assets.count)|\(Int(latest))"
   }
 
   /// 같은 기간(key)을 다시 찾으면 캐시를, 아니면 새로 찾는다.
@@ -139,6 +146,8 @@ enum Subjects {
     let sample = plan.assets
     var faces: [Member] = []
     var pets: [Member] = []
+    // FaceGroupAnalyzer 결과의 얼굴 상자를 Vision 얼굴과 맞출 때 쓴다
+    var assetFaces: [String: [FaceInfo]] = [:]
 
     try await Batch.runChunked(
       sample,
@@ -150,6 +159,7 @@ enum Subjects {
       },
       collect: { pair in
         let (id, a) = pair
+        assetFaces[id] = a.faces
         for f in a.faces where !f.print.isEmpty {
           faces.append(Member(assetId: id, vector: Vec.floats(f.print), box: f.box, quality: f.quality))
         }
@@ -161,10 +171,18 @@ enum Subjects {
 
     let personLimit = min(max(1, limit), maxPeople)
     // 사람은 많이 나온 순으로 최대 personLimit명, 반려동물은 최대 maxPets마리
-    let people = cluster(faces, threshold: faceThreshold)
+    // 사람은 iOS 27 FaceGroupAnalyzer로 묶는다. 쓸 수 없거나 실패하면 지금 방식으로 묶는다
+    let fg = try await groupPeopleWithFaceGroups(
+      sample: sample,
+      assetFaces: assetFaces,
+      limit: personLimit,
+      isCancelled: isCancelled
+    )
+    let people: [PersonGroup] = fg.groups ?? cluster(faces, threshold: faceThreshold)
       .filter { $0.assetIds.count >= minCount }
       .sorted { $0.assetIds.count > $1.assetIds.count }
       .prefix(personLimit)
+      .map { PersonGroup(cluster: $0, gallery: nil) }
     let animals = cluster(pets, threshold: petThreshold)
       .filter { $0.assetIds.count >= minCount }
       .sorted { $0.assetIds.count > $1.assetIds.count }
@@ -176,17 +194,37 @@ enum Subjects {
     var pool = AnalysisStore.shared.allSubjects().filter { !AnalysisStore.shared.isReleased($0.id) }
     var out: [SubjectSummary] = []
     // 표본은 달마다 뽑아 사진 수가 다르므로, 사진 한 장의 가중치(그 달 사진 수 ÷ 그 달 표본 수)를 더해 추정한다
-    for (c, kind) in people.map({ ($0, "person") }) + animals.map({ ($0, "pet") }) {
+    for g in people {
+      let c = g.cluster
       let estimated = Int(c.assetIds.reduce(0.0) { $0 + (plan.weight[$1] ?? 1) }.rounded())
-      let threshold = kind == "person" ? faceThreshold : petThreshold
-      let summary = await identify(cluster: c, kind: kind, count: estimated, threshold: threshold, pool: &pool)
+      // 갤러리 겹침으로 저장된 주인공을 먼저 맞추고, 못 맞추면 얼굴 중심 거리로 맞춘다(옛 주인공 이어받기)
+      var matched: SubjectRecord?
+      if let gallery = g.gallery {
+        matched = takeGalleryMatch(gallery, pool: &pool)
+      }
+      let summary: SubjectSummary
+      if let record = matched {
+        summary = await adopt(record, cluster: c, kind: "person", count: estimated)
+      } else {
+        summary = await identify(cluster: c, kind: "person", count: estimated, threshold: faceThreshold, pool: &pool)
+      }
+      if let gallery = g.gallery {
+        AnalysisStore.shared.saveGallery(id: summary.id, assets: gallery)
+      }
       out.append(summary)
     }
+    for c in animals {
+      let estimated = Int(c.assetIds.reduce(0.0) { $0 + (plan.weight[$1] ?? 1) }.rounded())
+      out.append(await identify(cluster: c, kind: "pet", count: estimated, threshold: petThreshold, pool: &pool))
+    }
+    // 묶는 방식 표시를 이번 결과에 붙인다. 캐시에도 같이 저장된다
+    out = out.map { withGrouping($0, fg.grouping) }
     // 이번 찾기에 맞은 자동 후보와 고른 주인공만 남기고, 나머지 자동 후보는 지운다
     AnalysisStore.shared.pruneUnpinnedSubjects(keep: Set(out.map { $0.id }))
     AnalysisStore.shared.saveSearch(key: key, token: token, list: out)
     // 찾는 도중에 놓인 주인공이 섞였으면 돌려주지 않는다
-    return (out + leftovers(pool, keep: keep)).filter { !AnalysisStore.shared.isReleased($0.id) }
+    return (out + leftovers(pool, keep: keep).map { withGrouping($0, fg.grouping) })
+      .filter { !AnalysisStore.shared.isReleased($0.id) }
   }
 
   /// 이번 찾기에 안 맞은 고른 주인공 중 이 프로젝트가 쓰는 것(keep)만 돌려준다. 다른 달력의 주인공은 섞지 않는다.
@@ -219,7 +257,12 @@ enum Subjects {
       return await persist(cluster: c, id: newId(), kind: kind, count: count, pinned: false)
     }
     // 맞은 것은 pool에서 빼서 다른 묶음이 같은 id를 받지 않게 한다
-    var s = pool.remove(at: i)
+    return await adopt(pool.remove(at: i), cluster: c, kind: kind, count: count)
+  }
+
+  /// 맞은 저장분을 이번 묶음으로 갱신한다. 고른 주인공의 중심과 썸네일은 그대로 두고, 자동 후보만 새 중심으로 바꾼다.
+  private static func adopt(_ record: SubjectRecord, cluster c: Cluster, kind: String, count: Int) async -> SubjectSummary {
+    var s = record
     let fileOK = FileManager.default.fileExists(atPath: s.thumbPath)
     if !s.pinned {
       s.centroid = c.centroid
@@ -234,6 +277,143 @@ enum Subjects {
       AnalysisStore.shared.saveSubject(s)
     }
     return SubjectSummary(id: s.id, kind: kind, count: s.count, thumbPath: s.thumbPath)
+  }
+
+  /// 찾은 사람 묶음의 갤러리 자산 집합을 저장된 사람 주인공과 비교해 가장 많이 겹치는 것을 고른다.
+  /// Jaccard 0.5 이상이면 맞은 것으로 보고 pool에서 뺀다(한 주인공이 두 묶음에 붙지 않게).
+  private static func takeGalleryMatch(_ gallery: [String], pool: inout [SubjectRecord]) -> SubjectRecord? {
+    let target = Set(gallery)
+    guard !target.isEmpty else { return nil }
+    var best: Int?
+    var bestJ: Float = galleryMatchMin
+    for (i, s) in pool.enumerated() where s.kind == "person" {
+      guard let saved = AnalysisStore.shared.gallery(for: s.id), !saved.isEmpty else { continue }
+      let inter = Float(saved.intersection(target).count)
+      let union = Float(saved.union(target).count)
+      let j = inter / union
+      if j >= bestJ {
+        bestJ = j
+        best = i
+      }
+    }
+    guard let i = best else { return nil }
+    return pool.remove(at: i)
+  }
+
+  /// 갤러리 겹침으로 주인공을 맞추는 최소 Jaccard 값
+  static let galleryMatchMin: Float = 0.5
+  /// Vision 얼굴 상자와 FaceGroupAnalyzer 얼굴 상자를 같은 얼굴로 볼 최소 IoU
+  static let faceMatchIoU: Float = 0.3
+
+  /// 두 상자의 겹침 비율(IoU). a는 왼쪽 위 원점 [x, y, w, h], b는 같은 기준의 CGRect다.
+  static func iou(_ a: [Float], _ b: CGRect) -> Float {
+    let ra = CGRect(x: CGFloat(a[0]), y: CGFloat(a[1]), width: CGFloat(a[2]), height: CGFloat(a[3]))
+    let inter = ra.intersection(b)
+    guard !inter.isNull, inter.width > 0, inter.height > 0 else { return 0 }
+    let i = inter.width * inter.height
+    let u = ra.width * ra.height + b.width * b.height - i
+    return u > 0 ? Float(i / u) : 0
+  }
+
+  /// iOS 27 FaceGroupAnalyzer로 찾기 표본의 사람을 묶는다. 쓸 수 없거나 실패하면 nil이고, 호출한 쪽이 지금 방식으로 묶는다.
+  /// 썸네일 JPEG는 임시 폴더에 다 쓴 뒤 넘기고 끝나면 지운다. 묶음 구성원은 FaceGroupAnalyzer가 정하고,
+  /// 대표 벡터(중심)는 그 묶음 얼굴들의 Vision 특징 벡터로 지금과 같이 만든다.
+  private static func groupPeopleWithFaceGroups(
+    sample: [PHAsset],
+    assetFaces: [String: [FaceInfo]],
+    limit: Int,
+    isCancelled: () -> Bool
+  ) async throws -> PeopleGrouping {
+    guard FaceGroups.isAvailable else { return PeopleGrouping(groups: nil, grouping: "legacy") }
+    // 갤러리 조회도 시간 제한을 둔다. 못 받으면 지금 방식으로 간다
+    let knownTry = await FaceGroups.attempt(seconds: 30, isCancelled: isCancelled) {
+      await FaceGroups.knownAssetIds()
+    }
+    let known: Set<String>
+    switch knownTry {
+    case .finished(let k?): known = k
+    case .cancelled: throw CancelledException()
+    default: return PeopleGrouping(groups: nil, grouping: "legacyAfterError")
+    }
+    let fresh = sample.filter { !known.contains($0.localIdentifier) }
+
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("fgin-\(UUID().uuidString)", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    // 작업 폴더는 FaceGroupAnalyzer가 파일을 다 읽은 뒤에만 지운다. 시간 초과로 버려도 백그라운드 작업이 끝날 때까지 남긴다 (P1)
+    var handedOff = false
+    defer { if !handedOff { try? FileManager.default.removeItem(at: dir) } }
+
+    var inputs: [FaceGroups.Input] = []
+    try await Batch.runChunked(
+      fresh,
+      progress: { _, _ in },
+      isCancelled: isCancelled,
+      work: { (asset: PHAsset) async -> FaceGroups.Input? in
+        guard let image = await PhotoLoader.image(asset, side: Analyzer.thumbSide, network: false),
+              let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.9) else { return nil }
+        let url = dir.appendingPathComponent(UUID().uuidString + ".jpg")
+        // 원자적 쓰기: 다 쓰기 전에는 파일이 나타나지 않는다. 잘린 파일은 얼굴 0개로 조용히 나온다(포럼 840870)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+        return FaceGroups.Input(assetId: asset.localIdentifier, url: url)
+      },
+      collect: { inputs.append($0) }
+    )
+
+    // 갤러리에 이미 있는 자산도 얼굴이 필요하다. 썸네일을 못 쓴 자산은 analyzer에 없으므로 조회 대상에서 뺀다
+    let ready = Set(inputs.map { $0.assetId }).union(known)
+    let wanted = sample.map { $0.localIdentifier }.filter { ready.contains($0) }
+    // 시간 제한은 새 자산 수로 정한다. 넘거나 취소되면 FaceGroupAnalyzer 결과를 버리고 지금 방식으로 간다
+    let budget = FaceGroups.budgetSeconds(freshCount: inputs.count)
+    let frozenInputs = inputs
+    let groupTry = await FaceGroups.attempt(seconds: budget, isCancelled: isCancelled) {
+      let out = await FaceGroups.group(inputs: frozenInputs, wanted: wanted)
+      try? FileManager.default.removeItem(at: dir)
+      return out
+    }
+    handedOff = true
+    let grouped: FaceGroups.Output
+    switch groupTry {
+    case .finished(let out?): grouped = out
+    case .cancelled: throw CancelledException()
+    default: return PeopleGrouping(groups: nil, grouping: "legacyAfterError")
+    }
+
+    var byEntity: [String: Cluster] = [:]
+    for f in grouped.faces {
+      guard let entity = f.entityId else { continue }
+      let c = byEntity[entity] ?? Cluster()
+      byEntity[entity] = c
+      c.assetIds.insert(f.assetId)
+      // 얼굴 상자가 가장 많이 겹치는 Vision 얼굴의 특징 벡터와 품질을 쓴다
+      guard let ours = assetFaces[f.assetId],
+            let best = ours.max(by: { iou($0.box, f.bounds) < iou($1.box, f.bounds) }),
+            iou(best.box, f.bounds) >= faceMatchIoU,
+            !best.print.isEmpty else { continue }
+      c.add(Member(assetId: f.assetId, vector: Vec.floats(best.print), box: best.box, quality: best.quality))
+    }
+
+    let groups = byEntity
+      .filter { $0.value.assetIds.count >= minCount && !$0.value.centroid.isEmpty }
+      .sorted { $0.value.assetIds.count > $1.value.assetIds.count }
+      .prefix(limit)
+      .map { PersonGroup(cluster: $0.value, gallery: grouped.entityAssets[$0.key] ?? []) }
+    // 사람이 하나도 안 남으면 지금 방식으로 묶는다(조용히 0명이 되지 않게)
+    if groups.isEmpty { return PeopleGrouping(groups: nil, grouping: "legacy") }
+    return PeopleGrouping(groups: groups, grouping: "faceGroup")
+  }
+
+  /// 사람 묶기 결과와 그 방식 표시 값. 표시 값은 JS의 grouping 필드가 된다
+  /// faceGroup: FaceGroupAnalyzer로 묶음. legacy: 지금 방식(못 쓰거나 결과가 없음). legacyAfterError: FaceGroupAnalyzer 실패나 시간 초과 뒤 지금 방식
+  struct PeopleGrouping {
+    let groups: [PersonGroup]?
+    let grouping: String
+  }
+
+  private static func withGrouping(_ s: SubjectSummary, _ grouping: String) -> SubjectSummary {
+    var t = s
+    t.grouping = grouping
+    return t
   }
 
   static func newId() -> String {
@@ -368,7 +548,10 @@ enum Subjects {
   }
 
   static func json(_ s: SubjectSummary) -> [String: Any] {
-    ["id": s.id, "kind": s.kind, "count": s.count, "thumbUri": URL(fileURLWithPath: s.thumbPath).absoluteString]
+    var out: [String: Any] = ["id": s.id, "kind": s.kind, "count": s.count, "thumbUri": URL(fileURLWithPath: s.thumbPath).absoluteString]
+    // 선택 필드. 값이 있을 때만 넣는다(faceGroup, legacy, legacyAfterError)
+    if let g = s.grouping { out["grouping"] = g }
+    return out
   }
 
   /// 얼굴 둘레를 넉넉히 포함한 정사각형

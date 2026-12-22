@@ -6,14 +6,18 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "image": "macos-tahoe-26.6-xcode-27.1"
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
     },
     "preview": {
       "distribution": "internal"
     },
     "production": {
       "autoIncrement": true,
-      "image": "macos-tahoe-26.6-xcode-27.1"
+      "ios": {
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      }
     }
   },
   "submit": {

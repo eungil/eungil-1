@@ -9,6 +9,10 @@ import MediaIntelligence
 /// 인스턴스는 프로세스에 하나만 둔다. 둘 이상이면 Core Data 모델을 두 번 등록해 앱이 죽는다(포럼 840889).
 /// 작업 폴더는 Application Support/CalendarCore/facegroups이고 백업에서 뺀다.
 /// 엔티티 id가 재실행 뒤에도 같은지는 문서에 없다. 그래서 주인공과 엔티티의 대응은 Subjects가 자산 집합 겹침으로 맞춘다.
+///
+/// 기다리는 시간과 작업은 분리한다(12/23). 분석 작업은 Task 하나로 돌고 호출한 쪽이 시간을 넘어도 취소하지 않는다.
+/// 작업은 actor 게이트에서 한 번에 하나씩 돌고, 끝나면 넣은 자산을 `inserted.txt`에 적는다.
+/// 그래서 다음 찾기는 이미 넣은 자산을 다시 넣지 않고 갱신과 조회만 한다.
 enum FaceGroups {
   struct Input: Sendable {
     /// 사진 보관함 localIdentifier (asset id로 쓴다)
@@ -46,30 +50,134 @@ enum FaceGroups {
     return dir
   }
 
-  /// 갤러리에 이미 들어간 자산 id. 못 쓰면 nil
-  static func knownAssetIds() async -> Set<String>? {
+  // MARK: 이미 넣은 자산 (분석기를 부르지 않고 파일로 기억한다)
+
+  private static let knownLock = NSLock()
+  private static var knownCache: Set<String>?
+
+  private static var knownFile: URL {
+    workingDirectory.appendingPathComponent("inserted.txt")
+  }
+
+  /// 잠금을 잡은 상태에서만 부른다
+  private static func loadKnownLocked() -> Set<String> {
+    if let knownCache { return knownCache }
+    let text = (try? String(contentsOf: knownFile, encoding: .utf8)) ?? ""
+    let set = Set(text.split(separator: "\n").map(String.init))
+    knownCache = set
+    return set
+  }
+
+  /// 지금까지 분석기에 넣은 자산 id 전체
+  static func knownSnapshot() -> Set<String> {
+    knownLock.lock(); defer { knownLock.unlock() }
+    return loadKnownLocked()
+  }
+
+  /// 분석기에 넣기가 끝난 자산 id를 적는다. 다시 넣어도 해가 없지만(idempotent) 시간이 든다
+  static func recordInserted(_ ids: [String]) {
+    knownLock.lock(); defer { knownLock.unlock() }
+    var set = loadKnownLocked()
+    let before = set.count
+    set.formUnion(ids)
+    guard set.count != before else { return }
+    knownCache = set
+    try? set.sorted().joined(separator: "\n").write(to: knownFile, atomically: true, encoding: .utf8)
+  }
+
+  /// 캐시 지우기 때 기록을 지운다. 분석기 작업 폴더를 지우는 자리에서 같이 부른다
+  static func clearKnown() {
+    knownLock.lock(); defer { knownLock.unlock() }
+    knownCache = []
+    try? FileManager.default.removeItem(at: knownFile)
+  }
+
+  // MARK: 분석 작업
+
+  /// 진행 중인 작업 하나. wanted는 찾기 표본, assets는 이 작업이 넣기로 한 자산이다 (QA-079)
+  struct Job {
+    let wanted: Set<String>
+    let assets: Set<String>
+    let freshCount: Int
+    let task: Task<Output?, Never>
+  }
+
+  private static let jobLock = NSLock()
+  /// 진행 중인 작업. 키는 작업 폴더 이름(fgin-...)이다. 폴더를 지울 때 함께 뺀다
+  private static var jobs: [String: Job] = [:]
+  /// 마지막으로 만든 작업. 새 작업은 이 작업 뒤에 돈다. 그래야 앞 작업이 넣은 자산을 뒤 작업이 보고 다시 넣지 않는다
+  private static var tail: Task<Output?, Never>?
+
+  /// 같은 표본(wanted 집합)의 작업이 돌고 있으면 그 작업을 돌려준다. 호출한 쪽은 썸네일을 다시 만들지 않는다
+  static func runningJob(wanted: [String]) -> Job? {
+    let key = Set(wanted)
+    jobLock.lock(); defer { jobLock.unlock() }
+    return jobs.values.first { $0.wanted == key }
+  }
+
+  /// 진행 중인 작업이 넣기로 한 자산. 새 찾기는 이 자산의 썸네일을 다시 만들지 않는다
+  static func queuedAssetIds() -> Set<String> {
+    jobLock.lock(); defer { jobLock.unlock() }
+    return jobs.values.reduce(into: Set<String>()) { $0.formUnion($1.assets) }
+  }
+
+  /// 새 작업을 큐에 넣는다. 그사이 같은 표본의 작업이 생겼으면 그 작업에 합류한다(joined = true). 합류면 호출한 쪽은 입력 폴더를 지운다.
+  /// 호출한 쪽이 기다리기를 그만둬도 작업은 끝까지 돈다. 작업이 끝나면 cleanup 폴더(썸네일)를 지운다.
+  /// 쓸 수 없으면 nil(지금 방식으로 묶는다).
+  static func startGroup(inputs: [Input], wanted: [String], cleanup: URL) -> (job: Job, joined: Bool)? {
     #if canImport(MediaIntelligence)
     if #available(iOS 27.0, *) {
-      return try? await FaceGroupRunner.shared.knownAssetIds()
+      let key = Set(wanted)
+      jobLock.lock(); defer { jobLock.unlock() }
+      if let running = jobs.values.first(where: { $0.wanted == key }) {
+        return (running, true)
+      }
+      // 큐에 서 있는 동안에도 앱 시작 정리가 이 폴더를 지우지 못하게 먼저 표시한다
+      markActive(cleanup)
+      let prev = tail
+      let task = Task<Output?, Never> {
+        _ = await prev?.value
+        return try? await FaceGroupRunner.shared.run(inputs: inputs, wanted: wanted, cleanup: cleanup)
+      }
+      tail = task
+      let job = Job(
+        wanted: key,
+        assets: Set(inputs.map { $0.assetId }),
+        freshCount: inputs.count,
+        task: task
+      )
+      jobs[cleanup.lastPathComponent] = job
+      return (job, false)
     }
     #endif
     return nil
   }
 
-  /// 새 자산을 넣고 묶은 뒤 wanted 자산의 얼굴과 엔티티 갤러리를 돌려준다. 실패하면 nil(지금 방식으로 묶는다)
-  static func group(inputs: [Input], wanted: [String]) async -> Output? {
-    #if canImport(MediaIntelligence)
-    if #available(iOS 27.0, *) {
-      return try? await FaceGroupRunner.shared.run(inputs: inputs, wanted: wanted)
-    }
-    #endif
-    return nil
+  // MARK: 진행 중인 입력 폴더 (앱 시작 정리에서 뺀다, QA-068)
+
+  private static let activeLock = NSLock()
+  private static var activeNames = Set<String>()
+
+  private static func markActive(_ dir: URL) {
+    activeLock.lock(); defer { activeLock.unlock() }
+    activeNames.insert(dir.lastPathComponent)
   }
 
-  /// 찾기 한 번에 FaceGroupAnalyzer에 주는 시간(초). 30초 + 새 자산 한 장당 0.04초, 최소 60초.
-  /// 1,500장이면 90초다. 0.04초는 추정치이고 실측이 없다(12/22 기준). 기기 로그가 나오면 맞춘다.
+  /// 작업이 끝난 뒤에만 부른다. 입력 폴더를 지우고 표시를 뺀다
+  /// 잠금 순서는 jobLock, activeLock 순이다(startGroup과 같다)
+  static func releaseInput(_ dir: URL) {
+    jobLock.lock(); defer { jobLock.unlock() }
+    activeLock.lock(); defer { activeLock.unlock() }
+    try? FileManager.default.removeItem(at: dir)
+    activeNames.remove(dir.lastPathComponent)
+    jobs[dir.lastPathComponent] = nil
+  }
+
+  /// 찾기 한 번에 기다리는 시간(초). 120초 + 새 자산 한 장당 0.08초, 최대 240초.
+  /// 0.08초는 추정치다(실측 없음, 12/23). 옛 0.04초보다 두 배 여유를 둔 값이다.
+  /// 1,500장 첫 찾기는 240초다. 새 자산이 없을 때도 갱신과 조회에 120초를 준다.
   static func budgetSeconds(freshCount: Int) -> Double {
-    max(60, 30 + Double(freshCount) * 0.04)
+    min(240, 120 + Double(freshCount) * 0.08)
   }
 
   enum Attempt<T: Sendable>: Sendable {
@@ -96,32 +204,34 @@ enum FaceGroups {
     }
   }
 
-  /// op를 백그라운드 태스크로 돌리고 결과를 기다린다. 시간이 넘거나 isCancelled가 참이면 태스크를 취소하고 돌아간다.
-  /// framework 호출은 취소로 멈추지 않을 수 있다. 그때도 actor 게이트는 호출마다 시간 제한을 받는다
-  /// (대기 중인 호출은 취소된 태스크로 표시되어 본 작업 없이 나간다). 그래서 게이트가 영구 대기로 남지 않는다.
-  static func attempt<T: Sendable>(
+  /// job의 결과를 기다린다. 시간이 넘거나 취소되면 기다림만 그만두고 job은 건드리지 않는다.
+  /// 기다리는 동안 onTick에 경과 비율(0 이상, 시간 초과 때 1 이상 가능)을 0.5초마다 알린다.
+  static func waitFor<T: Sendable>(
+    _ job: Task<T?, Never>,
     seconds: Double,
     isCancelled: () -> Bool,
-    _ op: @escaping @Sendable () async -> T?
+    onTick: (Double) -> Void
   ) async -> Attempt<T> {
     let slot = Slot<T>()
-    let task = Task { slot.set(await op()) }
-    let deadline = Date().addingTimeInterval(seconds)
+    let watcher = Task { slot.set(await job.value) }
+    let start = Date()
     while true {
       let state = slot.take()
       if state.done { return .finished(state.value) }
       if isCancelled() {
-        task.cancel()
+        watcher.cancel()
         return .cancelled
       }
-      if Date() >= deadline {
-        task.cancel()
+      let elapsed = Date().timeIntervalSince(start)
+      if elapsed >= seconds {
+        watcher.cancel()
         return .timedOut
       }
+      onTick(elapsed / seconds)
       do {
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(500))
       } catch {
-        task.cancel()
+        watcher.cancel()
         return .cancelled
       }
     }
@@ -131,12 +241,14 @@ enum FaceGroups {
   static func cleanupStaleInputs() {
     let tmp = FileManager.default.temporaryDirectory
     let names = (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? []
-    for name in names where name.hasPrefix("fgin-") {
+    // 잠금을 잡은 채로 지워, 그사이 표시되는 작업 폴더가 없게 한다
+    activeLock.lock(); defer { activeLock.unlock() }
+    for name in names where name.hasPrefix("fgin-") && !activeNames.contains(name) {
       try? FileManager.default.removeItem(at: tmp.appendingPathComponent(name))
     }
   }
 
-  /// 캐시 지우기 때 갤러리를 지운다. 인스턴스를 놓고 작업 폴더 안 데이터를 지운다
+  /// 캐시 지우기 때 갤러리를 지운다. 인스턴스를 놓고 작업 폴더 안 데이터와 넣은 자산 기록을 지운다
   static func purge() async {
     #if canImport(MediaIntelligence)
     if #available(iOS 27.0, *) {
@@ -147,7 +259,7 @@ enum FaceGroups {
 }
 
 #if canImport(MediaIntelligence)
-/// FaceGroupAnalyzer를 감싼 싱글턴. actor라서 호출이 한 번에 하나씩만 돈다.
+/// FaceGroupAnalyzer를 감싼 싱글턴. 작업은 게이트에서 한 번에 하나씩 돈다.
 @available(iOS 27.0, *)
 actor FaceGroupRunner {
   static let shared = FaceGroupRunner()
@@ -156,7 +268,7 @@ actor FaceGroupRunner {
   private var busy = false
   private var waiters: [CheckedContinuation<Void, Never>] = []
 
-  /// actor는 await 중에 다른 호출이 끼어든다. 찾기, 갤러리 조회, 지우기를 한 번에 하나씩 줄 세운다.
+  /// 작업을 한 번에 하나씩 줄 세운다. 줄 서 있는 작업은 앞 작업이 끝나야 시작하므로 같은 자산을 두 번 넣지 않는다.
   private func exclusive<T>(_ body: () async throws -> T) async rethrows -> T {
     if busy {
       await withCheckedContinuation { waiters.append($0) }
@@ -176,37 +288,36 @@ actor FaceGroupRunner {
     return a
   }
 
-  func knownAssetIds() async throws -> Set<String> {
-    try await exclusive {
-      try Task.checkCancellation()
-      let a = try self.instance()
-      var out = Set<String>()
-      for try await id in a.allAssetIDs {
-        out.insert(id.rawValue)
-      }
-      return out
-    }
-  }
-
-  func run(inputs: [FaceGroups.Input], wanted: [String]) async throws -> FaceGroups.Output {
-    try await exclusive { try await self.runLocked(inputs: inputs, wanted: wanted) }
+  /// 작업 하나. 이미 넣은 자산은 건너뛰고(넣기 기록), 새 자산만 넣은 뒤 갱신하고 얼굴을 읽는다.
+  /// 끝나면 작업 폴더를 지운다. 작업 파일은 넣기가 끝난 뒤에만 지워진다.
+  func run(inputs: [FaceGroups.Input], wanted: [String], cleanup: URL) async throws -> FaceGroups.Output {
+    defer { FaceGroups.releaseInput(cleanup) }
+    return try await exclusive { try await self.runLocked(inputs: inputs, wanted: wanted) }
   }
 
   private func runLocked(inputs: [FaceGroups.Input], wanted: [String]) async throws -> FaceGroups.Output {
-    // 게이트를 기다리는 동안 시간이 넘어 취소된 호출은 framework를 건드리지 않고 나간다
-    try Task.checkCancellation()
     let a = try instance()
-    if !inputs.isEmpty {
-      let assets: [MediaIntelligenceImageAsset] = inputs.map { input in
+    // 줄 서 있는 동안 앞 작업이 넣은 자산은 이 시점 기록으로 건너뛴다. 썸네일 파일이 없는 자산도 뺀다
+    let known = FaceGroups.knownSnapshot()
+    let fresh = inputs.filter {
+      !known.contains($0.assetId) && FileManager.default.fileExists(atPath: $0.url.path)
+    }
+    if !fresh.isEmpty {
+      let assets: [MediaIntelligenceImageAsset] = fresh.map { input in
         MediaIntelligenceImageAsset(id: MediaIntelligenceImageAsset.ID(input.assetId), kind: .url(input.url))
       }
       let added = try await a.insertOrUpdateAssets(assets)
       for try await _ in added {}
+      FaceGroups.recordInserted(fresh.map { $0.assetId })
     }
     try await a.update()
 
+    let now = FaceGroups.knownSnapshot()
+    let readyIds = wanted.filter { now.contains($0) }
+    guard !readyIds.isEmpty else { return FaceGroups.Output(faces: [], entityAssets: [:]) }
+
     var faces: [FaceGroups.Face] = []
-    let wantedIds = wanted.map { MediaIntelligenceImageAsset.ID($0) }
+    let wantedIds = readyIds.map { MediaIntelligenceImageAsset.ID($0) }
     let found = try a.fetchFaces(in: wantedIds)
     for try await pair in found {
       for f in pair.faces {
@@ -236,6 +347,7 @@ actor FaceGroupRunner {
   func purge() async {
     await exclusive {
       self.analyzer = nil
+      FaceGroups.clearKnown()
       try? await FaceGroupAnalyzer.purge(workingDirectory: FaceGroups.workingDirectory)
     }
   }

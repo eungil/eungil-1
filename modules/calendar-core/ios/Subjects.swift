@@ -28,6 +28,11 @@ enum Subjects {
   /// 허브 판정: 전체 얼굴의 이 비율을 넘고, 이 수보다 많이 묶인 묶음을 다시 묶는다
   static let hubShare = 0.4
   static let hubMinCount = 50
+  /// 순도 검사를 할 최소 얼굴 수. 이보다 적으면 우연에 흔들려 섞임으로 판단하지 않는다
+  static let purityMinFaces = 10
+  /// 순도 검사: 묶음 얼굴을 옛 임계값(faceThreshold)으로 다시 묶었을 때 가장 큰 하위 묶음 비율이 이보다 작으면 섞인 묶음
+  /// 12/23 기준 추정치다(실측 없음). 아이 얼굴은 1년 사이 퍼져 하위 묶음이 잘게 나뉠 수 있어, 이 값을 낮추는 쪽으로 보수적이다
+  static let purityMinTopShare = 0.5
 
   struct Member {
     let assetId: String
@@ -119,7 +124,8 @@ enum Subjects {
   static func searchToken(_ assets: [PHAsset]) -> String {
     let latest = assets.reduce(0.0) { max($0, PhotoLoader.modified($1)) }
     // v2: 사람 묶기 방식(FaceGroupAnalyzer)이 들어와 옛 v1 캐시를 쓰지 않는다. 업데이트한 기기가 옛 결과를 계속 보지 않게 한다 (빌드 14, P1)
-    return "v2|\(assets.count)|\(Int(latest))"
+    // v3: 순도 검사(섞인 묶음 제외)가 들어와 v2 캐시에 섞인 묶음이 남지 않게 한다 (12/23)
+    return "v3|\(assets.count)|\(Int(latest))"
   }
 
   /// 같은 기간(key)을 다시 찾으면 캐시를, 아니면 새로 찾는다.
@@ -148,10 +154,13 @@ enum Subjects {
     var pets: [Member] = []
     // FaceGroupAnalyzer 결과의 얼굴 상자를 Vision 얼굴과 맞출 때 쓴다
     var assetFaces: [String: [FaceInfo]] = [:]
+    // 진행률 구간: 분석(표본 수) 다음에 FaceGroupAnalyzer 구간(표본 수의 절반)을 둔다. 분석기를 못 쓰면 구간은 0이다
+    let fgSpan = FaceGroups.isAvailable ? max(1, sample.count / 2) : 0
+    let analysisTotal = sample.count + fgSpan
 
     try await Batch.runChunked(
       sample,
-      progress: progress,
+      progress: { done, _ in progress(done, analysisTotal) },
       isCancelled: isCancelled,
       work: { (asset: PHAsset) async -> (String, Analysis)? in
         guard let a = await Analyzer.analysis(for: asset) else { return nil }
@@ -170,19 +179,21 @@ enum Subjects {
     )
 
     let personLimit = min(max(1, limit), maxPeople)
-    // 사람은 많이 나온 순으로 최대 personLimit명, 반려동물은 최대 maxPets마리
     // 사람은 iOS 27 FaceGroupAnalyzer로 묶는다. 쓸 수 없거나 실패하면 지금 방식으로 묶는다
+    // 두 경로 모두 사람 묶음 후보 전부를 많이 나온 순으로 돌려주고, 순도 검사 뒤에 personLimit명까지 자른다
     let fg = try await groupPeopleWithFaceGroups(
       sample: sample,
       assetFaces: assetFaces,
-      limit: personLimit,
-      isCancelled: isCancelled
+      isCancelled: isCancelled,
+      report: { fraction in
+        progress(sample.count + Int(Double(fgSpan) * fraction), analysisTotal)
+      }
     )
-    let people: [PersonGroup] = fg.groups ?? cluster(faces, threshold: faceThreshold)
+    let allPeople: [PersonGroup] = fg.groups ?? cluster(faces, threshold: faceThreshold)
       .filter { $0.assetIds.count >= minCount }
       .sorted { $0.assetIds.count > $1.assetIds.count }
-      .prefix(personLimit)
       .map { PersonGroup(cluster: $0, gallery: nil) }
+    // 반려동물은 최대 maxPets마리 (순도 검사 대상 아님)
     let animals = cluster(pets, threshold: petThreshold)
       .filter { $0.assetIds.count >= minCount }
       .sorted { $0.assetIds.count > $1.assetIds.count }
@@ -192,6 +203,10 @@ enum Subjects {
     // pool은 아직 안 맞은 저장분이다. 맞은 것은 pool에서 빼서 한 주인공이 두 묶음에 붙지 않게 한다.
     // 달력 삭제로 놓은 주인공은 저장분 후보에서 뺀다 (REV-1219-01)
     var pool = AnalysisStore.shared.allSubjects().filter { !AnalysisStore.shared.isReleased($0.id) }
+    // 순도 검사: 여러 사람이 섞인 묶음은 후보에서 뺀다. 고정 주인공과 맞는 묶음은 섞여 보여도 빼지 않는다
+    let people: [PersonGroup] = Array(allPeople
+      .filter { !isMixed($0.cluster) || matchesPinned($0, pool: pool) }
+      .prefix(personLimit))
     var out: [SubjectSummary] = []
     // 표본은 달마다 뽑아 사진 수가 다르므로, 사진 한 장의 가중치(그 달 사진 수 ÷ 그 달 표본 수)를 더해 추정한다
     for g in people {
@@ -219,9 +234,15 @@ enum Subjects {
     }
     // 묶는 방식 표시를 이번 결과에 붙인다. 캐시에도 같이 저장된다
     out = out.map { withGrouping($0, fg.grouping) }
-    // 이번 찾기에 맞은 자동 후보와 고른 주인공만 남기고, 나머지 자동 후보는 지운다
-    AnalysisStore.shared.pruneUnpinnedSubjects(keep: Set(out.map { $0.id }))
-    AnalysisStore.shared.saveSearch(key: key, token: token, list: out)
+    // 이번 찾기에 맞은 자동 후보와 고른 주인공만 남기고, 나머지 자동 후보는 지운다.
+    // 시간 초과나 오류로 옛 경로가 된 찾기는 지우지 않는다. 기다리던 분석 결과가 곧 맞을 수 있다 (QA-083)
+    if fg.grouping != "legacyAfterError" {
+      AnalysisStore.shared.pruneUnpinnedSubjects(keep: Set(out.map { $0.id }))
+    }
+    // 시간 초과로 옛 경로가 된 결과는 캐시하지 않는다. 다음 찾기는 분석기 결과를 다시 받는다 (12/23)
+    if fg.grouping != "legacyAfterError" {
+      AnalysisStore.shared.saveSearch(key: key, token: token, list: out)
+    }
     // 찾는 도중에 놓인 주인공이 섞였으면 돌려주지 않는다
     return (out + leftovers(pool, keep: keep).map { withGrouping($0, fg.grouping) })
       .filter { !AnalysisStore.shared.isReleased($0.id) }
@@ -315,69 +336,100 @@ enum Subjects {
     return u > 0 ? Float(i / u) : 0
   }
 
+  /// 순도 검사: 묶음 얼굴을 옛 임계값(faceThreshold)으로 다시 묶어 가장 큰 하위 묶음 비율을 본다.
+  /// 비율이 purityMinTopShare보다 작으면 여러 사람이 섞인 묶음이다. 얼굴이 purityMinFaces개 미만이면 판단하지 않는다.
+  /// 대표 벡터(중심)가 섞인 묶음은 평균이라 여러 사람 사이에 놓여, 찾기 때 엉뚱한 사진까지 주인공으로 잡는다.
+  static func isMixed(_ c: Cluster) -> Bool {
+    let n = c.members.count
+    guard n >= purityMinFaces else { return false }
+    let top = clusterOnce(c.members, threshold: faceThreshold).map { $0.members.count }.max() ?? n
+    return Double(top) / Double(n) < purityMinTopShare
+  }
+
+  /// 고정(pinned) 사람 주인공과 맞는 묶음인지. 갤러리 Jaccard 기준(galleryMatchMin)이나 중심 거리(faceThreshold)로 본다.
+  private static func matchesPinned(_ g: PersonGroup, pool: [SubjectRecord]) -> Bool {
+    let pinned = pool.filter { $0.kind == "person" && $0.pinned }
+    guard !pinned.isEmpty else { return false }
+    if let gallery = g.gallery, !gallery.isEmpty {
+      let target = Set(gallery)
+      for s in pinned {
+        guard let saved = AnalysisStore.shared.gallery(for: s.id), !saved.isEmpty else { continue }
+        let j = Float(saved.intersection(target).count) / Float(saved.union(target).count)
+        if j >= galleryMatchMin { return true }
+      }
+    }
+    return pinned.contains { Vec.distance($0.centroid, g.cluster.centroid) < faceThreshold }
+  }
+
   /// iOS 27 FaceGroupAnalyzer로 찾기 표본의 사람을 묶는다. 쓸 수 없거나 실패하면 nil이고, 호출한 쪽이 지금 방식으로 묶는다.
+  /// 묶음은 자르지 않고 사람 수가 많은 순으로 모두 돌려준다(순도 검사 뒤에 자른다).
   /// 썸네일 JPEG는 임시 폴더에 다 쓴 뒤 넘기고 끝나면 지운다. 묶음 구성원은 FaceGroupAnalyzer가 정하고,
   /// 대표 벡터(중심)는 그 묶음 얼굴들의 Vision 특징 벡터로 지금과 같이 만든다.
   private static func groupPeopleWithFaceGroups(
     sample: [PHAsset],
     assetFaces: [String: [FaceInfo]],
-    limit: Int,
-    isCancelled: () -> Bool
+    isCancelled: () -> Bool,
+    report: (Double) -> Void
   ) async throws -> PeopleGrouping {
     guard FaceGroups.isAvailable else { return PeopleGrouping(groups: nil, grouping: "legacy") }
-    // 갤러리 조회도 시간 제한을 둔다. 못 받으면 지금 방식으로 간다
-    let knownTry = await FaceGroups.attempt(seconds: 30, isCancelled: isCancelled) {
-      await FaceGroups.knownAssetIds()
-    }
-    let known: Set<String>
-    switch knownTry {
-    case .finished(let k?): known = k
-    case .cancelled: throw CancelledException()
-    default: return PeopleGrouping(groups: nil, grouping: "legacyAfterError")
-    }
-    let fresh = sample.filter { !known.contains($0.localIdentifier) }
+    // 썸네일 확인 전: 같은 표본의 작업이 돌고 있으면 썸네일을 다시 만들지 않고 그 작업에 합류한다 (QA-079)
+    let wanted = sample.map { $0.localIdentifier }
+    let job: FaceGroups.Job
+    if let running = FaceGroups.runningJob(wanted: wanted) {
+      job = running
+    } else {
+      // 이미 넣은 자산은 파일 기록으로, 큐에 있는 자산은 진행 중 작업으로 안다. 둘 다 썸네일을 만들지 않는다
+      let known = FaceGroups.knownSnapshot()
+      let queued = FaceGroups.queuedAssetIds()
+      let fresh = sample.filter {
+        !known.contains($0.localIdentifier) && !queued.contains($0.localIdentifier)
+      }
 
-    let dir = FileManager.default.temporaryDirectory
-      .appendingPathComponent("fgin-\(UUID().uuidString)", isDirectory: true)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    // 작업 폴더는 FaceGroupAnalyzer가 파일을 다 읽은 뒤에만 지운다. 시간 초과로 버려도 백그라운드 작업이 끝날 때까지 남긴다 (P1)
-    var handedOff = false
-    defer { if !handedOff { try? FileManager.default.removeItem(at: dir) } }
+      let dir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("fgin-\(UUID().uuidString)", isDirectory: true)
+      try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      // 작업 폴더는 FaceGroupAnalyzer가 파일을 다 읽은 뒤에만 지운다. 시간 초과로 버려도 백그라운드 작업이 끝날 때까지 남긴다 (P1)
+      var handedOff = false
+      defer { if !handedOff { try? FileManager.default.removeItem(at: dir) } }
 
-    var inputs: [FaceGroups.Input] = []
-    try await Batch.runChunked(
-      fresh,
-      progress: { _, _ in },
-      isCancelled: isCancelled,
-      work: { (asset: PHAsset) async -> FaceGroups.Input? in
-        guard let image = await PhotoLoader.image(asset, side: Analyzer.thumbSide, network: false),
-              let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.9) else { return nil }
-        let url = dir.appendingPathComponent(UUID().uuidString + ".jpg")
-        // 원자적 쓰기: 다 쓰기 전에는 파일이 나타나지 않는다. 잘린 파일은 얼굴 0개로 조용히 나온다(포럼 840870)
-        guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
-        return FaceGroups.Input(assetId: asset.localIdentifier, url: url)
-      },
-      collect: { inputs.append($0) }
-    )
+      var inputs: [FaceGroups.Input] = []
+      try await Batch.runChunked(
+        fresh,
+        progress: { done, total in report(0.3 * Double(done) / Double(max(total, 1))) },
+        isCancelled: isCancelled,
+        work: { (asset: PHAsset) async -> FaceGroups.Input? in
+          guard let image = await PhotoLoader.image(asset, side: Analyzer.thumbSide, network: false),
+                let data = UIImage(cgImage: image).jpegData(compressionQuality: 0.9) else { return nil }
+          let url = dir.appendingPathComponent(UUID().uuidString + ".jpg")
+          // 원자적 쓰기: 다 쓰기 전에는 파일이 나타나지 않는다. 잘린 파일은 얼굴 0개로 조용히 나온다(포럼 840870)
+          guard (try? data.write(to: url, options: .atomic)) != nil else { return nil }
+          return FaceGroups.Input(assetId: asset.localIdentifier, url: url)
+        },
+        collect: { inputs.append($0) }
+      )
 
-    // 갤러리에 이미 있는 자산도 얼굴이 필요하다. 썸네일을 못 쓴 자산은 analyzer에 없으므로 조회 대상에서 뺀다
-    let ready = Set(inputs.map { $0.assetId }).union(known)
-    let wanted = sample.map { $0.localIdentifier }.filter { ready.contains($0) }
-    // 시간 제한은 새 자산 수로 정한다. 넘거나 취소되면 FaceGroupAnalyzer 결과를 버리고 지금 방식으로 간다
-    let budget = FaceGroups.budgetSeconds(freshCount: inputs.count)
-    let frozenInputs = inputs
-    let groupTry = await FaceGroups.attempt(seconds: budget, isCancelled: isCancelled) {
-      let out = await FaceGroups.group(inputs: frozenInputs, wanted: wanted)
-      try? FileManager.default.removeItem(at: dir)
-      return out
+      // 시간 제한은 새 자산 수로 정한다. 넘으면 기다리기만 그만두고 옛 경로로 간다.
+      // 분석 작업은 계속 돌아 넣은 자산이 남고, 작업 폴더는 작업이 끝날 때 지운다 (기록은 FaceGroups가 맡는다)
+      // 썸네일을 못 쓴 자산은 분석기에 없으므로 결과 조회 대상에서 빠진다. 대상은 표본 전체
+      guard let started = FaceGroups.startGroup(inputs: inputs, wanted: wanted, cleanup: dir) else {
+        return PeopleGrouping(groups: nil, grouping: "legacyAfterError")
+      }
+      // 그사이 같은 표본의 작업이 생겼으면 합류하고, 이 폴더는 defer에서 지운다
+      handedOff = !started.joined
+      job = started.job
     }
-    handedOff = true
+    let budget = FaceGroups.budgetSeconds(freshCount: job.freshCount)
+    let waited = await FaceGroups.waitFor(job.task, seconds: budget, isCancelled: isCancelled) { elapsed in
+      // 기다리는 동안 진행률을 시간 기준으로 올린다. 99%까지만 올리고, 끝나면 100%로 맞춘다 (QA-076)
+      report(0.3 + 0.7 * min(0.99, elapsed))
+    }
     let grouped: FaceGroups.Output
-    switch groupTry {
+    switch waited {
     case .finished(let out?): grouped = out
     case .cancelled: throw CancelledException()
     default: return PeopleGrouping(groups: nil, grouping: "legacyAfterError")
     }
+    report(1.0)
 
     var byEntity: [String: Cluster] = [:]
     for f in grouped.faces {
@@ -396,7 +448,6 @@ enum Subjects {
     let groups = byEntity
       .filter { $0.value.assetIds.count >= minCount && !$0.value.centroid.isEmpty }
       .sorted { $0.value.assetIds.count > $1.value.assetIds.count }
-      .prefix(limit)
       .map { PersonGroup(cluster: $0.value, gallery: grouped.entityAssets[$0.key] ?? []) }
     // 사람이 하나도 안 남으면 지금 방식으로 묶는다(조용히 0명이 되지 않게)
     if groups.isEmpty { return PeopleGrouping(groups: nil, grouping: "legacy") }

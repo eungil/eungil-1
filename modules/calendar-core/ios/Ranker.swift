@@ -34,26 +34,14 @@ enum Ranker {
   }
 
   /// 마지막 추천에서 주인공이 나온 사진 (listAssets subjectOnly용).
-  /// 여러 작업과 JS 호출이 동시에 읽고 쓰므로 락으로 보호한다.
-  private static let subjectLock = NSLock()
-  private static var lastSubjectAssetIds = Set<String>()
-  /// 주인공 한 명씩 본 사진 집합 (listAssets subjectId용). 키는 주인공 id.
-  private static var lastSubjectMembers: [String: Set<String>] = [:]
-
+  /// 저장은 AnalysisStore(subject_assets 테이블)가 맡는다. 앱을 다시 켜도 남는다.
   static var subjectAssetIds: Set<String> {
-    subjectLock.lock(); defer { subjectLock.unlock() }
-    return lastSubjectAssetIds
+    AnalysisStore.shared.rankAllSubjectAssets()
   }
 
+  /// 주인공 한 명이 나온 사진 (listAssets subjectId용). 마지막 추천 기준.
   static func subjectAssetIds(for subjectId: String) -> Set<String> {
-    subjectLock.lock(); defer { subjectLock.unlock() }
-    return lastSubjectMembers[subjectId] ?? []
-  }
-
-  private static func setSubjectState(all: Set<String>, members: [String: Set<String>]) {
-    subjectLock.lock(); defer { subjectLock.unlock() }
-    lastSubjectAssetIds = all
-    lastSubjectMembers = members
+    AnalysisStore.shared.rankSubjectAssets(for: subjectId)
   }
 
   static func rank(
@@ -207,7 +195,7 @@ enum Ranker {
         u: u
       ))
     })
-    setSubjectState(all: subjectHits, members: subjectMembers)
+    AnalysisStore.shared.saveRankSubjects(all: subjectHits, members: subjectMembers)
 
     // 2) E 이벤트: 그날 찍은 사진 수를 그 달 안에서 정규화 → 최종 점수
     var maxPerMonth: [Int: Int] = [:]

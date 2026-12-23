@@ -19,7 +19,7 @@ struct RankRequestRecord: Record {
 struct ListQueryRecord: Record {
   @Field var year: Int = 2026
   @Field var month: Int = 1
-  /// 마지막 추천의 주인공 사진 전체로 거른다 (subjectId가 비었을 때만)
+  /// 마지막 추천의 주인공 사진 전체로 거른다 (subjectId가 비었을 때만). 그 집합이 비면(추천 전, 주인공 없음) 전체가 아니라 빈 목록
   @Field var subjectOnly: Bool = false
   /// 빈 문자열이면 거르지 않는다. 있으면 그 주인공이 나온 사진만 (마지막 추천 기준, 없으면 빈 목록)
   @Field var subjectId: String = ""
@@ -415,11 +415,12 @@ public class CalendarCoreModule: Module {
           let until = cal.date(byAdding: .month, value: 1, to: from) else {
       throw InvalidRangeException("\(query.year)-\(query.month)")
     }
-    // subjectId면 그 주인공 사진만(없으면 빈 결과), subjectOnly면 마지막 추천에서 주인공이 나온 사진 전부
+    // subjectId면 그 주인공 사진만, subjectOnly면 마지막 추천에서 주인공이 나온 사진 전부.
+    // 두 경우 모두 집합이 비면 빈 목록이다. 전체를 돌려주면 '주인공만 보기'가 조용히 전체 사진이 된다
     let onlyIds: Set<String>?
     if !query.subjectId.isEmpty {
       onlyIds = Ranker.subjectAssetIds(for: query.subjectId)
-    } else if query.subjectOnly && !Ranker.subjectAssetIds.isEmpty {
+    } else if query.subjectOnly {
       onlyIds = Ranker.subjectAssetIds
     } else {
       onlyIds = nil

@@ -16,12 +16,14 @@ import { useSubjects } from '@/src/store/subjects';
 
 const PAGE = 120;
 
-/** 주인공 칩 필터. 'all'이 전체, 나머지는 주인공 id다 */
-type Filter = 'all' | string;
+/** 사진 고르기 필터. 'subjects'는 주인공 모두, 'all'은 모든 사진, 나머지는 주인공 id다 */
+type Filter = 'subjects' | 'all' | string;
 
-/** listAssets 인자. 전체일 때는 subjectId 키를 넣지 않는다(네이티브 디코딩이 undefined를 거부할 수 있다, REV-1211-04) */
+/** listAssets 인자. 주인공 모두/모든 사진일 때는 subjectId 키를 넣지 않는다(네이티브 디코딩이 undefined를 거부할 수 있다, REV-1211-04) */
 function filterQuery(f: Filter) {
-  return f === 'all' ? { subjectOnly: false } : { subjectOnly: false, subjectId: f };
+  if (f === 'subjects') return { subjectOnly: true };
+  if (f === 'all') return { subjectOnly: false };
+  return { subjectOnly: false, subjectId: f };
 }
 
 /** 월 상세(또는 표지): 추천 후보 5장, 주인공별 사진, 그 달 전체 사진, 크롭, 메모 */
@@ -45,13 +47,19 @@ export default function MonthScreen() {
   const fh = Math.min((fw * frame.h) / frame.w, 420);
   const fwFit = (fh * frame.w) / frame.h;
 
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>('subjects');
   const [viewMonth, setViewMonth] = useState(isCover ? 1 : m);
   const [checked, setChecked] = useState<{ key: string; check: PrintCheck | null } | null>(null);
 
-  // 주인공 칩은 고른 주인공만 보인다. 주인공을 빼서 목록에서 사라졌으면 전체로 돌아간다
+  // 주인공이 한 명도 없으면 칩 줄이 없으니 모든 사진으로 동작한다.
+  // 고른 주인공을 빼서 목록에서 사라졌으면 주인공 모두로 돌아간다
   const subjectIds = project.subject.ids;
-  const activeFilter: Filter = filter !== 'all' && subjectIds.includes(filter) ? filter : 'all';
+  const activeFilter: Filter =
+    subjectIds.length === 0
+      ? 'all'
+      : filter === 'all' || filter === 'subjects' || subjectIds.includes(filter)
+        ? filter
+        : 'subjects';
 
   // 후보: 표지는 열두 달 대표, 달은 그 달 추천 5장
   const candidates = isCover
@@ -118,7 +126,10 @@ export default function MonthScreen() {
       ? '사진 목록을 불러오지 못했어요. 다시 열어 주세요.'
       : activeFilter === 'all'
         ? '사진이 없어요.'
-        : '이 주인공이 나온 사진이 없어요. 추천을 마친 뒤에 주인공별로 볼 수 있어요.';
+        : activeFilter === 'subjects'
+          ? "이 달에는 주인공이 나온 사진이 없어요. '모든 사진'에서 골라 주세요."
+          : '이 주인공이 나온 사진이 없어요. 추천을 마친 뒤에 주인공별로 볼 수 있어요.';
+  const showAllButton = !error && activeFilter === 'subjects' && !loading && assets.length === 0;
 
   const header = (
     <View style={styles.header}>
@@ -181,9 +192,9 @@ export default function MonthScreen() {
 
       {subjectIds.length > 0 ? (
         <>
-          <Label>주인공별 보기</Label>
+          <Label>사진 고르기</Label>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-            <Chip label="전체" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
+            <Chip label="주인공 모두" on={activeFilter === 'subjects'} onPress={() => setFilter('subjects')} />
             {subjectIds.map((id, i) => {
               // 저장된 주인공 정보를 먼저 쓴다. 앱을 다시 켜서 후보 목록이 비어 있어도 얼굴이 보인다
               const info = project.subject.info[id] ?? knownSubjects.find((c) => c.id === id);
@@ -198,6 +209,7 @@ export default function MonthScreen() {
                 />
               );
             })}
+            <Chip label="모든 사진" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
           </ScrollView>
         </>
       ) : null}
@@ -226,7 +238,14 @@ export default function MonthScreen() {
         numColumns={4}
         keyExtractor={(a) => a.id}
         ListHeaderComponent={header}
-        ListEmptyComponent={loading ? undefined : <Text style={styles.none}>{emptyText}</Text>}
+        ListEmptyComponent={
+          loading ? undefined : (
+            <View style={styles.emptyBox}>
+              <Text style={styles.none}>{emptyText}</Text>
+              {showAllButton ? <Button label="모든 사진 보기" kind="secondary" onPress={() => setFilter('all')} /> : null}
+            </View>
+          )
+        }
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (assets.length === 0 || assets.length % PAGE !== 0) return;
@@ -298,5 +317,6 @@ const styles = StyleSheet.create({
   subjectLabel: { fontSize: 14, color: colors.ink },
   cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
   cellOn: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3, borderColor: colors.accent },
-  none: { textAlign: 'center', color: colors.quiet, marginTop: 20, paddingHorizontal: 24 },
+  emptyBox: { gap: 12, alignItems: 'center', marginTop: 20, paddingHorizontal: 24 },
+  none: { textAlign: 'center', color: colors.quiet },
 });

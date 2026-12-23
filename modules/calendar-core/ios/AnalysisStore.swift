@@ -73,6 +73,10 @@ final class AnalysisStore {
   private let decoder = PropertyListDecoder()
   /// 달력 삭제로 놓은 주인공 id. 프로세스 수명 동안만 둔다. 찾기 도중 읽어 둔 기록으로 다시 쓰이지 않게 막는다 (REV-1219-01)
   private var released = Set<String>()
+  /// subject_assets를 메모리에 올린 것. nil이면 아직 안 읽었거나 지운 뒤라서 다음 읽기에 DB에서 다시 올린다. lock으로 보호한다
+  private var rankCache: [String: Set<String>]?
+  /// subject_assets에서 '주인공이 나온 사진 전체'를 뜻하는 키
+  static let allSubjectsKey = ""
   private let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
   /// Application Support/CalendarCore. 얼굴 벡터가 들어 있어 iCloud 백업에서 뺀다.
@@ -141,6 +145,14 @@ final class AnalysisStore {
       CREATE TABLE IF NOT EXISTS subject_gallery (
         subject_id TEXT PRIMARY KEY,
         asset_ids BLOB NOT NULL
+      )
+      """)
+    // 마지막 추천(rankMonths)의 주인공 사진. subject_id가 "" 인 줄은 '주인공이 나온 사진 전체'다 (subj_ 접두어 id와 겹치지 않는다)
+    exec("""
+      CREATE TABLE IF NOT EXISTS subject_assets (
+        subject_id TEXT NOT NULL,
+        asset_id TEXT NOT NULL,
+        PRIMARY KEY (subject_id, asset_id)
       )
       """)
     migrateThumbPaths()
@@ -270,7 +282,10 @@ final class AnalysisStore {
   /// 이번 찾기에서 다시 맞은(keep) 자동 후보만 남기고, 나머지 자동 후보는 지운다(썸네일 파일 포함).
   /// 고른 주인공(pinned)은 기간과 무관하게 남는다.
   func pruneUnpinnedSubjects(keep: Set<String>) {
+    var removedIds: [String] = []
+    defer { deleteRankSubjects(removedIds) }
     for s in allSubjects() where !s.pinned && !keep.contains(s.id) {
+      removedIds.append(s.id)
       try? FileManager.default.removeItem(atPath: s.thumbPath)
       lock.lock()
       var stmt: OpaquePointer?
@@ -305,6 +320,7 @@ final class AnalysisStore {
     for id in gone {
       try? FileManager.default.removeItem(atPath: Subjects.thumbsDirectory.appendingPathComponent("\(id).jpg").path)
     }
+    deleteRankSubjects(Array(gone))
     for s in allSubjects() where gone.contains(s.id) {
       try? FileManager.default.removeItem(atPath: s.thumbPath)
       lock.lock()
@@ -444,8 +460,82 @@ final class AnalysisStore {
     exec("DELETE FROM analysis_v2")
     exec("DELETE FROM subjects")
     exec("DELETE FROM subject_gallery")
+    exec("DELETE FROM subject_assets")
+    rankCache = nil
     exec("DELETE FROM period_cache")
     exec("VACUUM")
+  }
+
+  // MARK: 마지막 추천의 주인공 사진 (listAssets subjectOnly, subjectId)
+
+  /// rankMonths가 끝나면 이번 결과로 통째로 바꾼다. 앱을 다시 켜도 subjectOnly 목록이 비지 않게 DB에 남긴다.
+  func saveRankSubjects(all: Set<String>, members: [String: Set<String>]) {
+    lock.lock(); defer { lock.unlock() }
+    exec("BEGIN IMMEDIATE")
+    exec("DELETE FROM subject_assets")
+    var stmt: OpaquePointer?
+    if sqlite3_prepare_v2(db, "INSERT OR REPLACE INTO subject_assets (subject_id, asset_id) VALUES (?, ?)", -1, &stmt, nil) == SQLITE_OK {
+      func put(_ subjectId: String, _ assetIds: Set<String>) {
+        for assetId in assetIds {
+          sqlite3_bind_text(stmt, 1, subjectId, -1, transient)
+          sqlite3_bind_text(stmt, 2, assetId, -1, transient)
+          sqlite3_step(stmt)
+          sqlite3_reset(stmt)
+        }
+      }
+      put(Self.allSubjectsKey, all)
+      for (subjectId, assetIds) in members {
+        put(subjectId, assetIds)
+      }
+    }
+    sqlite3_finalize(stmt)
+    exec("COMMIT")
+    rankCache = [Self.allSubjectsKey: all].merging(members) { _, new in new }
+  }
+
+  /// 주인공 한 명이 나온 사진. 빈 id면 빈 집합이다.
+  func rankSubjectAssets(for subjectId: String) -> Set<String> {
+    guard !subjectId.isEmpty else { return [] }
+    lock.lock(); defer { lock.unlock() }
+    return loadedRankCache()[subjectId] ?? []
+  }
+
+  /// 주인공이 나온 사진 전체
+  func rankAllSubjectAssets() -> Set<String> {
+    lock.lock(); defer { lock.unlock() }
+    return loadedRankCache()[Self.allSubjectsKey] ?? []
+  }
+
+  /// 호출하는 쪽은 lock을 잡고 있어야 한다. 캐시가 없으면 DB에서 올린다.
+  private func loadedRankCache() -> [String: Set<String>] {
+    if let rankCache { return rankCache }
+    var loaded: [String: Set<String>] = [:]
+    var stmt: OpaquePointer?
+    if sqlite3_prepare_v2(db, "SELECT subject_id, asset_id FROM subject_assets", -1, &stmt, nil) == SQLITE_OK {
+      while sqlite3_step(stmt) == SQLITE_ROW {
+        guard let subjectId = text(stmt, 0), let assetId = text(stmt, 1) else { continue }
+        loaded[subjectId, default: []].insert(assetId)
+      }
+    }
+    sqlite3_finalize(stmt)
+    rankCache = loaded
+    return loaded
+  }
+
+  /// 지운 주인공의 마지막 추천 사진을 지운다. 주인공 기록을 지울 때(놓기, 자동 후보 정리) 같이 부른다. lock을 잡고 있으면 안 된다
+  private func deleteRankSubjects(_ ids: [String]) {
+    guard !ids.isEmpty else { return }
+    lock.lock(); defer { lock.unlock() }
+    var stmt: OpaquePointer?
+    if sqlite3_prepare_v2(db, "DELETE FROM subject_assets WHERE subject_id = ?", -1, &stmt, nil) == SQLITE_OK {
+      for id in ids {
+        sqlite3_bind_text(stmt, 1, id, -1, transient)
+        sqlite3_step(stmt)
+        sqlite3_reset(stmt)
+      }
+    }
+    sqlite3_finalize(stmt)
+    rankCache = nil
   }
 
   // MARK: 도우미

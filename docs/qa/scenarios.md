@@ -259,3 +259,24 @@
 iOS 27 미만: `isAvailable`이 false라 옛 경로와 같은 순서로 묶고 맞춘다. 차이는 QA-067(토큰, 한 번 재분석), 결과 `grouping: "legacy"` 필드, QA-075(메모리 한 가지)뿐이다.
 
 한계: iOS 27 경로(`FaceGroupRunner`, 분석기 API)는 로컬 SDK에 없어 컴파일을 못 했다. EAS 로그에서 확인한다 (`docs/qa-issues.md` 12/22 절).
+
+## 14. 주인공 사진 집합과 월 화면 필터 (빌드 15 대상, 정적 추적, 2026-12-23)
+
+판정은 기기에서 한다: `docs/qa/device-test.md` 20절. 아래는 코드를 따라간 결과다. 자동 점검은 typecheck와 eslint 종료 0, `swiftc -parse` 전 파일 0이다.
+
+| 대상 | 추적 결과 |
+|---|---|
+| 기본값 '주인공 모두' | `useState<Filter>('subjects')`. `filterQuery`는 `subjectOnly: true`만 보낸다. 통과 (코드) |
+| 주인공이 한 명도 없을 때 | `activeFilter`가 `all`이 되고 칩 줄이 숨는다. 전체 사진을 보여 준다. 의도된 동작이다. 통과 (코드) |
+| 빈 집합이면 빈 배열 | `subjectOnly`일 때 집합이 비면 `onlyIds`가 빈 집합이라 빈 결과다. 예전처럼 전체로 떨어지지 않는다. 통과 (코드) |
+| 주인공별 칩 | `subjectId`가 빈 집합이면 빈 목록. 칩 전환 시 `listKey`가 바뀌어 다시 읽는다. 통과 (코드) |
+| '모든 사진' 칩과 더 불러오기 | 첫 읽기와 페이지 읽기 모두 같은 `filterQuery`를 쓴다. 통과 (코드) |
+| 빈 상태 문구와 '모든 사진 보기' | `subjects` 필터에서 목록이 비고 로딩이 끝났을 때만 버튼이 뜬다. 오류 상태에서는 안 뜬다. 통과 (코드) |
+| SQLite 저장과 재시작 | `saveRankSubjects`가 `subject_assets`를 통째로 바꾼다. 읽기는 첫 호출 때 DB에서 캐시를 올린다. 앱을 껐다 켜도 남는다. 기기 확인 필요 (20절 5번) |
+| 잠금 | 모든 접근은 `AnalysisStore.lock` 하나로 직렬화된다. `exec`은 잠그지 않는다. 중첩 잠금이 없어 교착은 보이지 않는다. 통과 (코드) |
+| 지우기와 정리 | `clear`, `release`, `pruneUnpinnedSubjects`(defer), 자동 후보 정리가 모두 `deleteRankSubjects`를 거친다. 다만 '주인공 모두'(`""` 키)는 놓기 때 줄지 않는다. QA-089 |
+| 놓은 주인공 재저장 | `saveRankSubjects`가 `released`를 거르지 않는다. QA-088 (P2) |
+| 캡처 제외 | `CalendarRules.isCandidate`는 스크린샷 유형과 연사 비대표만 뺀다. 카톡 저장 이미지는 빠지지 않을 수 있다. QA-092 (P2, 기획 결정 필요) |
+| 추천 전 빈 상태 문구 | 문구가 같다. 추천 전과 추천 뒤 빈 목록을 나누지 않는다. QA-090 |
+
+P0와 P1은 없다. P2는 QA-088, 089, 090, 091, 092다.

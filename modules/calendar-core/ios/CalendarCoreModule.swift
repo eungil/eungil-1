@@ -31,7 +31,7 @@ struct PageSpecRecord: Record {
   @Field var preset: String = "wall-a4"
   @Field var widthMm: Double = 210
   @Field var heightMm: Double = 297
-  @Field var bleedMm: Double = 3
+  @Field var bleedMm: Double = 2
   @Field var safeMm: Double = 5
   @Field var photoWidthMm: Double = 210
   @Field var photoHeightMm: Double = 160

@@ -120,16 +120,18 @@ enum FontNames {
 }
 
 /// 색 (templates.md 2절). 순수 검정 금지, 본문은 #222222.
+/// CMYK 값(0~1). RGB 원색을 옮긴 임시 값이라 인쇄소 교정지로 확인해야 한다(docs/design/templates.md 색 표).
+/// 본문 검정은 K100만(리치 블랙 금지). 회색 계열은 K만 쓴다.
 enum Palette {
-  static let ink = UIColor(hex: 0x222222)
-  static let quiet = UIColor(hex: 0x6E6E73)
-  static let red = UIColor(hex: 0xC62828)
-  static let blue = UIColor(hex: 0x1C66BF)
-  static let accent = UIColor(hex: 0xB53B0B)
-  static let line = UIColor(hex: 0x9A9AA0)
-  static let photoMissing = UIColor(hex: 0xE9EBEE)
+  static let ink = PrintInk(c: 0, m: 0, y: 0, k: 1)            // 기존 #222222 → 본문 K100
+  static let quiet = PrintInk(c: 0, m: 0, y: 0, k: 0.6)        // #6E6E73
+  static let red = PrintInk(c: 0, m: 0.92, y: 0.88, k: 0.05)   // #C62828
+  static let blue = PrintInk(c: 0.86, m: 0.55, y: 0, k: 0.02)  // #1C66BF
+  static let accent = PrintInk(c: 0, m: 0.80, y: 0.94, k: 0.12) // #B53B0B
+  static let line = PrintInk(c: 0, m: 0, y: 0, k: 0.4)         // #9A9AA0
+  static let photoMissing = PrintInk(c: 0, m: 0, y: 0, k: 0.08) // #E9EBEE
   /// 폴라로이드(숨김) 전용
-  static let paper = UIColor(hex: 0xFAF7F2)
+  static let paper = PrintInk(c: 0, m: 0.02, y: 0.05, k: 0)    // #FAF7F2
 }
 
 extension UIColor {
@@ -478,13 +480,18 @@ struct Fonts {
 // MARK: - 그리기
 
 /// 페이지 한 장을 현재 UIKit 컨텍스트에 그린다.
-struct PageDrawer {
+final class PageDrawer {
   let layout: Layout
   let fonts: Fonts
+  /// true면 PDF용: 사진을 CMYK로 바꾸고, 투명 효과(꽉 찬 표지 스크림)를 불투명 비트맵으로 평탄화한다.
+  /// false면 미리보기(PNG)용 RGB 그리기.
+  let cmyk: Bool
+  private(set) var currentContext: CGContext?
 
-  init(layout: Layout) {
+  init(layout: Layout, cmyk: Bool = false) {
     self.layout = layout
     self.fonts = Fonts(serif: layout.project.font == "serif")
+    self.cmyk = cmyk
   }
 
   private static let monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
@@ -492,7 +499,8 @@ struct PageDrawer {
   /// 한 페이지를 그리고, 이 페이지에서 생긴 경고 문구를 돌려준다.
   @discardableResult
   func draw(index: Int, image: CGImage?, in ctx: CGContext) -> [String] {
-    UIColor.white.setFill()
+    currentContext = ctx
+    ctx.setFillColor(PrintInk.white.cg)
     ctx.fill(CGRect(origin: .zero, size: layout.pageSize))
     if index == 0 {
       drawCover(image: image, ctx: ctx)
@@ -513,7 +521,11 @@ struct PageDrawer {
 
   private func drawCover(image: CGImage?, ctx: CGContext) {
     let frame = layout.photoFrame(cover: true)
-    drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
+    if cmyk && layout.template == "fullbleed" {
+      drawFlattenedFullbleedCover(image: image, ctx: ctx)
+    } else {
+      drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
+    }
     let title = (layout.project.title?.isEmpty == false ? layout.project.title! : nil)
       ?? layout.project.subject?.name.flatMap { $0.isEmpty ? nil : "\($0)의 한 해" }
       ?? "한 해"
@@ -521,29 +533,16 @@ struct PageDrawer {
 
     let sheet = layout.sheet
     if layout.template == "fullbleed" {
-      // 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
-      let pageH = layout.pageSize.height
-      let yTop = layout.py(sheet.gradientTop), yBottom = layout.py(sheet.gradientBottom)
-      if let g = CGGradient(
-        colorsSpace: CGColorSpaceCreateDeviceRGB(),
-        colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.6).cgColor] as CFArray,
-        locations: [0, 1]
-      ) {
-        ctx.saveGState()
-        ctx.clip(to: CGRect(x: 0, y: yTop, width: layout.pageSize.width, height: yBottom - yTop))
-        ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: yTop), end: CGPoint(x: 0, y: yBottom), options: [])
-        ctx.restoreGState()
-      }
-      UIColor(white: 0, alpha: 0.6).setFill()
-      ctx.fill(CGRect(x: 0, y: yBottom, width: layout.pageSize.width, height: pageH - yBottom))
+      // PDF에서는 스크림이 평탄화 비트맵에 이미 들어 있다. 미리보기만 여기서 알파로 그린다.
+      if !cmyk { drawScrim(ctx: ctx) }
 
       let titleFont = fonts.title(sheet.fbTitleSize)
       let yearBox = sheet.fbCoverYear
       let yearFont = fonts.sans(yearBox.size, .bold)
       // 제목은 아래 끝 기준 y(fbTitleBottom)에 맞추고, 2줄이면 위로 자란다
-      text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: .white,
+      text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: PrintInk.white,
            lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
-      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: .white, align: .left)
+      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: PrintInk.white, align: .left)
     } else {
       let titleBox = sheet.coverTitle
       let yearBox = sheet.coverYear
@@ -551,6 +550,47 @@ struct PageDrawer {
       let yearFont = fonts.sans(yearBox.size, .bold)
       text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: Palette.ink, align: .left)
     }
+  }
+
+  /// 꽉 찬 표지 스크림(미리보기용 알파 그리기). 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
+  private func drawScrim(ctx: CGContext) {
+    let sheet = layout.sheet
+    let pageH = layout.pageSize.height
+    let yTop = layout.py(sheet.gradientTop), yBottom = layout.py(sheet.gradientBottom)
+    if let g = CGGradient(
+      colorsSpace: CGColorSpaceCreateDeviceRGB(),
+      colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.6).cgColor] as CFArray,
+      locations: [0, 1]
+    ) {
+      ctx.saveGState()
+      ctx.clip(to: CGRect(x: 0, y: yTop, width: layout.pageSize.width, height: yBottom - yTop))
+      ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: yTop), end: CGPoint(x: 0, y: yBottom), options: [])
+      ctx.restoreGState()
+    }
+    ctx.setFillColor(CGColor(gray: 0, alpha: 0.6))
+    ctx.fill(CGRect(x: 0, y: yBottom, width: layout.pageSize.width, height: pageH - yBottom))
+  }
+
+  /// PDF 꽉 찬 표지: 사진, 스크림을 300dpi RGB 비트맵 한 장에 합쳐 굳힌 뒤 CMYK 이미지로 넣는다.
+  /// PDF에 투명 그룹, SMask, 알파 채우기가 남지 않는다. 글자는 이 위에 벡터로 그린다.
+  private func drawFlattenedFullbleedCover(image: CGImage?, ctx: CGContext) {
+    let s = CGFloat(Layout.printDpi / 72)
+    let size = layout.pageSize
+    let pw = Int((size.width * s).rounded()), ph = Int((size.height * s).rounded())
+    guard let bmp = CGContext(
+      data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ) else {
+      drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: ctx)
+      return
+    }
+    // 위에서 아래로 쓰는 좌표(pt)를 픽셀로 옮긴다
+    bmp.translateBy(x: 0, y: CGFloat(ph))
+    bmp.scaleBy(x: s, y: -s)
+    drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: bmp, toCMYK: false)
+    drawScrim(ctx: bmp)
+    guard let flat = bmp.makeImage(), let cmykImage = PrintImage.cmyk(flat) else { return }
+    PrintImage.draw(cmykImage, in: CGRect(origin: .zero, size: size), ctx: ctx)
   }
 
   /// 뒷표지: 흰 종이, 연도 가운데. 선택 메모는 MVP에서 넣지 않는다(templates.md 12절 5항)
@@ -568,7 +608,7 @@ struct PageDrawer {
     drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx)
     if let px = spec.panelX, let py = spec.panelY, let pw = spec.panelW, let ph = spec.panelH {
       // 불투명 흰 패널(직사각형). 투명도를 쓰지 않아 PDF 평탄화 위험을 없앤다
-      UIColor.white.setFill()
+      ctx.setFillColor(PrintInk.white.cg)
       ctx.fill(layout.mmRect(px, py, pw, ph))
     }
     return drawCalendar(month: month, grid: layout.grid(spec), ctx: ctx)
@@ -577,7 +617,7 @@ struct PageDrawer {
   // MARK: 폴라로이드 (숨김, 기능 플래그 꺼짐)
 
   private func drawPolaroid(month: Int, image: CGImage?, ctx: CGContext) -> [String] {
-    Palette.paper.setFill()
+    ctx.setFillColor(Palette.paper.cg)
     ctx.fill(CGRect(origin: .zero, size: layout.pageSize))
     let frame = layout.photoFrame(cover: false)
     let border = layout.mm(4)
@@ -586,7 +626,7 @@ struct PageDrawer {
     let card = CGRect(x: frame.minX - border, y: frame.minY - border, width: frame.width + border * 2, height: frame.height + border + memoH)
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: layout.mm(0.8)), blur: layout.mm(2.5), color: UIColor(white: 0, alpha: 0.18).cgColor)
-    UIColor.white.setFill()
+    ctx.setFillColor(PrintInk.white.cg)
     ctx.fill(card)
     ctx.restoreGState()
     drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx, extendToBleed: false)
@@ -631,10 +671,10 @@ struct PageDrawer {
   // MARK: 사진
 
   /// crop 영역을 frame에 aspect fill로 그리고, 가능하면 종이 끝 변은 재단 여백까지 이어 그린다
-  private func drawPhoto(_ image: CGImage?, crop: [Double], frame: CGRect, ctx: CGContext, extendToBleed: Bool = true) {
+  private func drawPhoto(_ image: CGImage?, crop: [Double], frame: CGRect, ctx: CGContext, extendToBleed: Bool = true, toCMYK: Bool = true) {
     let target = extendToBleed ? layout.photoBleedRect(frame) : frame
     guard let image else {
-      Palette.photoMissing.setFill()
+      ctx.setFillColor(Palette.photoMissing.cg)
       ctx.fill(target)
       return
     }
@@ -675,9 +715,14 @@ struct PageDrawer {
       }
     }
     guard let cropped = image.cropping(to: ext.integral) else { return }
+    // PDF 사진은 CMYK 비트맵으로 넣는다. 미리보기(RGB)나 평탄화 중간 단계는 RGB 그대로
+    // 칸 크기(300dpi 픽셀)로 줄여 CMYK로 만든다. 원본 해상도 CMYK 사본을 피하려는 것
+    let pxScale = CGFloat(Layout.printDpi / 72)
+    let pxSize = CGSize(width: target.width * pxScale, height: target.height * pxScale)
+    let picture = (toCMYK && cmyk) ? (PrintImage.cmyk(cropped, size: pxSize) ?? cropped) : cropped
     ctx.saveGState()
     ctx.clip(to: target)
-    UIImage(cgImage: cropped).draw(in: target)
+    PrintImage.draw(picture, in: target, ctx: ctx)
     ctx.restoreGState()
   }
 
@@ -712,7 +757,7 @@ struct PageDrawer {
       text(l, in: cellRect(g, col: i, y: g.weekdayTop, height: g.weekdayHeight), font: weekFont, color: color, align: PrintStyle.textAlignment)
     }
     // 요일 구분선: 격자 L부터 R까지, 0.25pt
-    ctx.setStrokeColor(Palette.line.cgColor)
+    ctx.setStrokeColor(Palette.line.cg)
     ctx.setLineWidth(0.25)
     ctx.move(to: CGPoint(x: g.left, y: g.ruleY))
     ctx.addLine(to: CGPoint(x: g.left + g.width, y: g.ruleY))
@@ -753,7 +798,7 @@ struct PageDrawer {
 
       var labelY = cellY + padTop + dayFont.lineHeight + gap
       // 라벨 한 줄을 그린다. 말줄임이 일어났으면 true
-      func drawLabel(_ s: String, color: UIColor) -> Bool {
+      func drawLabel(_ s: String, color: PrintInk) -> Bool {
         let w = (s as NSString).size(withAttributes: [.font: labelFont]).width
         text(s, in: cellRect(g, col: col, y: labelY, height: labelStep, labelWidth: labelCap),
              font: labelFont, color: color, align: PrintStyle.textAlignment)
@@ -793,29 +838,19 @@ struct PageDrawer {
 
   // MARK: 글자
 
+  /// 글자는 폰트가 아니라 글리프 경로(도형)로 그린다. PDF에 /Font 리소스가 남지 않는다.
   private func text(
     _ s: String,
     in rect: CGRect,
     font: UIFont,
-    color: UIColor,
+    color: PrintInk,
     lines: Int = 1,
     align: NSTextAlignment = .left,
     bottom: Bool = false,
     lineMultiple: CGFloat = 1
   ) {
-    let style = NSMutableParagraphStyle()
-    style.alignment = align
-    style.lineBreakMode = lines == 1 ? .byTruncatingTail : .byWordWrapping
-    style.lineHeightMultiple = lineMultiple
-    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color, .paragraphStyle: style]
-    let str = NSAttributedString(string: s, attributes: attrs)
-    var r = rect
-    if bottom {
-      let h = str.boundingRect(with: CGSize(width: rect.width, height: rect.height), options: [.usesLineFragmentOrigin], context: nil).height
-      r.origin.y = rect.maxY - ceil(h)
-      r.size.height = ceil(h)
-    }
-    str.draw(with: r, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
+    guard let ctx = currentContext else { return }
+    GlyphText.draw(s, in: rect, font: font, ink: color, ctx: ctx, lines: lines, align: align, bottom: bottom, lineMultiple: lineMultiple)
   }
 }
 
@@ -859,7 +894,7 @@ enum Renderer {
     try requireMvpPage(page)
     try Fonts.verify(serif: project.font == "serif")
     let layout = Layout(project: project, page: page)
-    let drawer = PageDrawer(layout: layout)
+    let drawer = PageDrawer(layout: layout, cmyk: true)
     var warnings: [String] = []
     if (project.holidays ?? []).isEmpty {
       warnings.append("\(project.calendarYear)년 공휴일 목록이 없어 공휴일 표시가 없어요")

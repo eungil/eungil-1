@@ -812,3 +812,23 @@ Gilbert 결정 (12/19) 반영:
 - 기기 확인: 앱을 끄고 켠 뒤 '주인공 모두'가 그대로 나오는지, 달력 삭제 뒤 주인공 칩과 목록이 맞는지, 캐시 지우기 뒤 빈 상태 문구와 '모든 사진 보기' 버튼이 뜨는지.
 
 - QA-092 (P2, 열림, QA 12/23): 캡처 제외 기대와 코드가 어긋날 수 있다. `CalendarRules.isCandidate`는 PHAsset의 스크린샷 유형(`photoScreenshot`)만 뺀다. 카톡 저장 이미지는 보통 일반 사진으로 저장되므로 주인공이 나오면 '주인공 모두'에 남는다. 기획이 '카톡 저장 이미지 제외'를 뜻한다면 제외 규칙(파일 출처, 크기, 비율 등)을 PM이 정해야 한다. 지금은 코드를 바꾸지 않고 기기 절차 20절 2번에 기록만 받는다.
+
+## 리뷰 기록 (2026-12-25, 인쇄 PDF 레드프린팅 맞춤 미커밋 변경, reviewer)
+
+대상: 미커밋 `Renderer.swift`, `CalendarCoreModule.swift`, `export.tsx`, `defaults.ts`, 새 파일 `PrintOutput.swift`. 로컬은 swiftc -parse, typecheck, eslint만 가능. 컴파일과 PDF 색은 EAS 빌드와 교정으로 확인해야 한다.
+
+- QA-093 (P1, 해결 12/25 reviewer): 사진 CMYK 변환을 단순 공식에서 ColorSync로 바꿈. `PrintImage.cmyk`가 genericCMYK 비트맵 컨텍스트에 sRGB 이미지를 그리고, 칸 크기(300dpi 픽셀)로 줄여서 만든다. 원본 해상도 CMYK 사본과 중간 RGB 배열 세 벌을 없앴다.
+- QA-094 (P2, 열림): `drawFlattenedFullbleedCover`의 비트맵 생성 실패 경로가 스크림 없이 사진만 그린다. 흰 제목이 사진 위에 놓인다. 실패는 거의 없지만, 실패하면 경고를 내고 표지 스크림을 굳힌 다른 경로를 만들어야 한다.
+- QA-095 (P2, 열림, 기기 확인): 글자 줄 위치(단일 줄 기준선은 top + ascender, 여러 줄은 CTFrame 기준)가 기존 NSAttributedString 결과와 1pt 안쪽으로 같은지 PDF를 펼쳐 눈으로 확인. 특히 제목 줄간격 1.3과 말줄임.
+- QA-096 (P2, 열림, 교정 확인): `PrintInk.cg`는 미리보기에서도 genericCMYK 색을 쓴다. ColorSync가 RGB로 바꾸어 그리므로 미리보기는 RGB 결과다. 인쇄 PDF 색 공간이 DeviceCMYK로 나오는지(ICCBased로 나오는지) PDF를 열어 확인한다.
+- QA-097 (P2, 숨김 기능): 폴라로이드 그림자(`setShadow`, 알파 0.18)가 투명 효과다. 기능 플래그가 꺼져 있어 지금은 PDF에 나오지 않는다. 켜기 전에 평탄화하거나 제거한다.
+- QA-098 (P3): `UIColor(hex:)` 확장과 `Palette` 옛 RGB 주석이 쓰이지 않는다. 정리 대상.
+
+## QA 점검 (2026-12-25, 인쇄 PDF 레드프린팅 맞춤 미커밋 변경, hanhae-qa)
+
+검사: typecheck 종료 0, eslint 종료 0, `swiftc -parse` 전 파일 0. 추가로 `swiftc -typecheck`를 iOS 26.2 SDK로 돌림 (ExpoModulesCore는 임시 스텁, `CalendarCoreModule.swift`는 제외). 실제 EAS 컴파일은 아직 확인 전.
+
+- QA-099 (P0, 고침 12/25 QA): `PrintOutput.swift`의 `CTFontGetAscender`는 CoreText에 없는 이름이라 컴파일이 실패한다. `CTFontGetAscent`로 바꿔 고쳤다. 타입 체크에서만 잡혔고 `swiftc -parse`는 통과했다. 컴파일 오류가 더 있는지는 EAS 빌드 로그에서 확인한다.
+- QA-100 (P2, 열림): `drawFlattenedFullbleedCover`에서 `PrintImage.cmyk`가 nil이면 `guard ... else { return }`으로 아무것도 그리지 않는다. 표지 사진과 스크림이 모두 없어져 흰 종이에 흰 제목만 남는다. 경고 없이 조용히 실패한다. 고침 후보: RGB 평탄화 이미지를 그대로 넣고 경고 문구를 낸다. QA-094와 같은 함수지만 실패 원인이 다르다.
+- QA-101 (P2, 열림, 기기 확인): 꽉 찬 표지 평탄화 때 메모리가 한꺼번에 든다. RGB 300dpi 비트맵(2480 x 3508, 약 26MB)과 CMYK 사본(약 35MB), 원본 사진 디코드가 겹친다. 사진이 많은 달력을 연속으로 내보낼 때 메모리 경고가 나는지 기기에서 본다(`docs/qa/device-test.md` 21절).
+- QA-102 (P3, 기록): 검사 스크립트는 PDF 색 공간과 투명도를 구조로 본다. 교정지 색 차이는 스크립트가 알 수 없다.

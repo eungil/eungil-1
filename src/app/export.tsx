@@ -166,7 +166,7 @@ export default function ExportScreen() {
       `판형: ${PRESET_NAME[spec.preset]} ${spec.widthMm}×${spec.heightMm}mm (재단 전 ${spec.widthMm + spec.bleedMm * 2}×${spec.heightMm + spec.bleedMm * 2}mm)`,
       `재단 여백: 사방 ${spec.bleedMm}mm, 안전 영역: 재단선 안쪽 ${spec.safeMm}mm`,
       `페이지: 표지 1 + 월 12 + 뒷표지 1 = ${PAGE_COUNT}쪽, 단면`,
-      `해상도: 300dpi, 색상: RGB PDF`,
+      `해상도: 300dpi, 색상: CMYK PDF (재단 여백 사방 ${spec.bleedMm}mm, 글자는 아웃라인, 투명 효과 없음)`,
     ].join('\n');
   }
 
@@ -174,7 +174,7 @@ export default function ExportScreen() {
     <Screen title="인쇄 파일">
       <Label>받을 판형</Label>
       <Text style={styles.spec}>
-        {PRESET_NAME[page.preset]} {page.widthMm}×{page.heightMm}mm, 재단 여백 사방 {page.bleedMm}mm, 300dpi RGB PDF, {PAGE_COUNT}쪽
+        {PRESET_NAME[page.preset]} {page.widthMm}×{page.heightMm}mm, 재단 여백 사방 {page.bleedMm}mm, 300dpi CMYK PDF, {PAGE_COUNT}쪽
       </Text>
 
       <Label>인쇄 전 확인</Label>
@@ -191,7 +191,7 @@ export default function ExportScreen() {
                 : '해상도 확인 중…'
           }
         />
-        <CheckLine ok warn text="RGB 파일이라 화면보다 조금 어둡게 나올 수 있어요" />
+        <CheckLine ok warn text="CMYK로 바꿔 넣어 화면과 색이 조금 다를 수 있어요. 인쇄소 교정지로 확인하세요" />
       </View>
 
       {step.kind === 'originals' ? (

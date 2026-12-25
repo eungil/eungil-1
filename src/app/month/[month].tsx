@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -26,8 +26,19 @@ function filterQuery(f: Filter) {
   return { subjectOnly: false, subjectId: f };
 }
 
-/** 월 상세(또는 표지): 추천 후보 5장, 주인공별 사진, 그 달 전체 사진, 크롭, 메모 */
+/**
+ * 월 상세(또는 표지). 다음 달로 갈 때 replace로 같은 화면을 갈아 끼우는데, 달마다 상태(보기 달, 필터, 목록)를 새로 잡도록 key를 준다.
+ */
 export default function MonthScreen() {
+  const { month } = useLocalSearchParams<{ month: string }>();
+  return <MonthView key={month} />;
+}
+
+/**
+ * 월 상세(또는 표지). 위에는 미리보기를 고정하고, 아래 목록만 스크롤한다.
+ * 목록 맨 앞에는 추천 후보(표지는 열두 달 대표)를 올린다.
+ */
+function MonthView() {
   const { month } = useLocalSearchParams<{ month: string }>();
   const isCover = month === 'cover';
   const m = isCover ? 0 : Number(month);
@@ -38,13 +49,15 @@ export default function MonthScreen() {
   const knownSubjects = useSubjects((s) => s.candidates);
   const isPro = usePro((s) => s.status) === 'pro';
   const page = printTarget(isPro);
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   const slot = isCover ? null : project.months.find((x) => x.month === m);
   const current = isCover ? project.cover : slot!;
   const frame = photoFrameMm(page, project.template, isCover);
+  // 미리보기 상한: 창 높이 700pt 미만(작은 화면)은 33%, 이상은 40%. 넘으면 높이에 맞춰 폭을 다시 잡는다(인쇄 비율 유지)
   const fw = Math.min(width - 48, 360);
-  const fh = Math.min((fw * frame.h) / frame.w, 420);
+  const previewCap = height < 700 ? 0.33 : 0.4;
+  const fh = Math.min((fw * frame.h) / frame.w, height * previewCap);
   const fwFit = (fh * frame.w) / frame.h;
 
   const [filter, setFilter] = useState<Filter>('subjects');
@@ -66,13 +79,32 @@ export default function MonthScreen() {
     ? project.months.map((x) => x.assetId).filter((id): id is string => !!id)
     : (picks[m] ?? []).map((p) => p.assetId);
   const reasons = isCover ? {} : Object.fromEntries((picks[m] ?? []).map((p) => [p.assetId, p.reasons]));
+  const badgeText = isCover ? '대표' : '추천';
 
   // 목록은 키(기간, 달, 주인공 필터)와 함께 저장한다. 키가 다르면 아직 로딩 중이다
   const listKey = `${project.photoRange.from}|${viewMonth}|${activeFilter}`;
   const [listing, setListing] = useState<{ key: string; assets: Asset[]; error: boolean } | null>(null);
   const loading = listing?.key !== listKey;
+  // assets는 서버에서 받은 원본 목록이다. 페이지 계산(length % PAGE)은 이 길이로만 한다
   const assets = listing?.key === listKey ? listing.assets : [];
   const error = listing?.key === listKey && listing.error;
+
+  // 추천 후보를 목록 맨 앞으로 올린다. 표지는 열두 달 대표라 어느 달을 보든 올리고,
+  // 달은 그 달을 보고 있을 때만 올린다.
+  // 후보가 로딩된 목록에 있으면 그 항목을 쓴다. 아직 없는 후보(첫 페이지 밖, 표지의 다른 달)는
+  // '주인공 모두'와 '모든 사진'에서만 바로 올린다. 후보는 이미 주인공 기준으로 뽑힌 사진이라 이 두 필터는 어기지 않는다.
+  // 특정 주인공 필터에서는 목록에 실제로 든 후보만 올라간다
+  type PinItem = { id: string; thumbUri: string };
+  const pinnable = isCover || viewMonth === m ? candidates : [];
+  const broadFilter = activeFilter === 'subjects' || activeFilter === 'all';
+  const assetById = new Map(assets.map((a) => [a.id, a]));
+  const pinned: PinItem[] = pinnable.flatMap((id): PinItem[] => {
+    const hit = assetById.get(id);
+    if (hit) return [{ id, thumbUri: hit.thumbUri }];
+    return broadFilter ? [{ id, thumbUri: `ph://${id}` }] : [];
+  });
+  const pinnedIds = new Set(pinned.map((a) => a.id));
+  const displayAssets: PinItem[] = [...pinned, ...assets.filter((a) => !pinnedIds.has(a.id))];
 
   useEffect(() => {
     let alive = true;
@@ -121,6 +153,14 @@ export default function MonthScreen() {
   }
 
   const title = isCover ? '표지' : `${m}월`;
+  // 다음 달: 표지는 1월로, 12월에는 다음 달이 없어 버튼을 숨긴다
+  const nextMonth = isCover ? 1 : m < 12 ? m + 1 : null;
+
+  function goNextMonth() {
+    if (nextMonth === null) return;
+    // 뒤로가기 기록이 쌓이지 않게 replace로 갈아 끼운다
+    router.replace({ pathname: '/month/[month]', params: { month: String(nextMonth) } });
+  }
   const emptyText =
     error
       ? '사진 목록을 불러오지 못했어요. 다시 열어 주세요.'
@@ -131,91 +171,91 @@ export default function MonthScreen() {
           : '이 주인공이 나온 사진이 없어요. 추천을 마친 뒤에 주인공별로 볼 수 있어요.';
   const showAllButton = !error && activeFilter === 'subjects' && !loading && assets.length === 0;
 
-  const header = (
-    <View style={styles.header}>
+  // 고정 영역 안내: 흐림 경고가 있으면 그 문구, 없으면 조작 안내
+  const warn = !!check && check.level !== 'ok';
+  const guide = warn
+    ? `${check.dpi}dpi. ${check.level === 'bad' ? '인쇄하면 많이 흐려요. 덜 확대하거나 다른 사진을 골라 주세요.' : '조금 흐릴 수 있어요.'}`
+    : '두 손가락으로 확대해서 자를 곳을 정해요';
+  const restoreVisible = !!slot && slot.locked && !!restorable;
+
+  // 위에 고정되는 미리보기 영역. 목록은 이 아래에서만 스크롤한다
+  const fixed = (
+    <View style={styles.fixed}>
       {current.assetId ? (
-        <CropEditor
-          key={current.assetId}
-          uri={`ph://${current.assetId}`}
-          crop={current.crop}
-          width={fwFit}
-          height={fh}
-          borderColor={printColor(check)}
-          onChange={onCrop}
-        />
+        <View style={styles.previewWrap}>
+          <CropEditor
+            key={current.assetId}
+            uri={`ph://${current.assetId}`}
+            crop={current.crop}
+            width={fwFit}
+            height={fh}
+            borderColor={printColor(check)}
+            onChange={onCrop}
+          />
+        </View>
       ) : (
         <View style={[styles.emptyFrame, { width: fwFit, height: fh }]}>
           <Text style={{ color: colors.quiet }}>아래에서 사진을 골라 주세요</Text>
         </View>
       )}
-      {check && check.level !== 'ok' ? (
-        <Note tone="error">
-          {check.dpi}dpi. {check.level === 'bad' ? '인쇄하면 많이 흐려요. 덜 확대하거나 다른 사진을 골라 주세요.' : '조금 흐릴 수 있어요.'}
-        </Note>
-      ) : current.assetId ? (
-        <Note>두 손가락으로 확대하고 끌어서 자를 곳을 정해요.</Note>
-      ) : null}
-
-      {candidates.length > 0 ? (
-        <>
-          <Label>{isCover ? '열두 달 사진에서 고르기' : '추천 후보'}</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {candidates.map((id) => (
-              <Pressable key={id} onPress={() => choose(id)} style={[styles.cand, id === current.assetId && styles.candOn]}>
-                <Image source={{ uri: `ph://${id}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                {reasons[id]?.[0] ? <Text style={styles.reason}>{reasons[id][0]}</Text> : null}
-              </Pressable>
-            ))}
-          </ScrollView>
-        </>
-      ) : null}
-
-      {slot ? (
-        <>
-          {MEMO_ENABLED ? (
-            <>
-              <Label>메모 (폴라로이드 템플릿에 들어가요)</Label>
-              <TextInput
-                value={slot.memo}
-                onChangeText={(memo) => updateMonth(m, { memo })}
-                placeholder="예: 첫 바다 여행"
-                maxLength={30}
-                style={styles.input}
-              />
-            </>
+      {current.assetId ? (
+        <View style={styles.infoRow}>
+          <View style={styles.infoText}>
+            <Note tone={warn ? 'error' : 'quiet'}>{guide}</Note>
+          </View>
+          {restoreVisible ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={restoreRecommended}
+              hitSlop={4}
+              style={styles.restoreBtn}
+            >
+              <Text style={styles.restoreText}>추천으로 되돌리기</Text>
+            </Pressable>
           ) : null}
-          {slot.locked && restorable ? (
-            <Button label="추천 사진으로 되돌리기" kind="secondary" onPress={restoreRecommended} />
-          ) : null}
-        </>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  // 스크롤 영역 맨 위: (메모 켜졌을 때) 메모, 주인공 칩, 달 칩, 로딩 문구
+  const listHeader = (
+    <View style={styles.listHeader}>
+      {slot && MEMO_ENABLED ? (
+        <View style={styles.padded}>
+          <Label>메모 (폴라로이드 템플릿에 들어가요)</Label>
+          <TextInput
+            value={slot.memo}
+            onChangeText={(memo) => updateMonth(m, { memo })}
+            placeholder="예: 첫 바다 여행"
+            maxLength={30}
+            style={styles.input}
+          />
+        </View>
       ) : null}
 
       {subjectIds.length > 0 ? (
-        <>
-          <Label>사진 고르기</Label>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-            <Chip label="주인공 모두" on={activeFilter === 'subjects'} onPress={() => setFilter('subjects')} />
-            {subjectIds.map((id, i) => {
-              // 저장된 주인공 정보를 먼저 쓴다. 앱을 다시 켜서 후보 목록이 비어 있어도 얼굴이 보인다
-              const info = project.subject.info[id] ?? knownSubjects.find((c) => c.id === id);
-              const label = info?.kind === 'pet' ? `반려동물 ${i + 1}` : `주인공 ${i + 1}`;
-              return (
-                <SubjectChip
-                  key={id}
-                  label={label}
-                  thumbUri={info?.thumbUri}
-                  on={activeFilter === id}
-                  onPress={() => setFilter(id)}
-                />
-              );
-            })}
-            <Chip label="모든 사진" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
-          </ScrollView>
-        </>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <Chip label="주인공 모두" on={activeFilter === 'subjects'} onPress={() => setFilter('subjects')} />
+          {subjectIds.map((id, i) => {
+            // 저장된 주인공 정보를 먼저 쓴다. 앱을 다시 켜서 후보 목록이 비어 있어도 얼굴이 보인다
+            const info = project.subject.info[id] ?? knownSubjects.find((c) => c.id === id);
+            const label = info?.kind === 'pet' ? `반려동물 ${i + 1}` : `주인공 ${i + 1}`;
+            return (
+              <SubjectChip
+                key={id}
+                label={label}
+                thumbUri={info?.thumbUri}
+                on={activeFilter === id}
+                onPress={() => setFilter(id)}
+              />
+            );
+          })}
+          <Chip label="모든 사진" on={activeFilter === 'all'} onPress={() => setFilter('all')} />
+        </ScrollView>
       ) : null}
 
-      <Label>달별로 보기</Label>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
         {Array.from({ length: 12 }, (_, i) => (
           <Chip
             key={i}
@@ -225,48 +265,100 @@ export default function MonthScreen() {
           />
         ))}
       </ScrollView>
-      {loading ? <Note>사진을 불러오는 중…</Note> : null}
+      {loading ? (
+        <View style={styles.padded}>
+          <Note>사진을 불러오는 중…</Note>
+        </View>
+      ) : null}
     </View>
   );
 
   return (
     <>
-      <Stack.Screen options={{ title }} />
-      <FlatList
-        style={{ backgroundColor: colors.bg }}
-        data={assets}
-        numColumns={4}
-        keyExtractor={(a) => a.id}
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          loading ? undefined : (
-            <View style={styles.emptyBox}>
-              <Text style={styles.none}>{emptyText}</Text>
-              {showAllButton ? <Button label="모든 사진 보기" kind="secondary" onPress={() => setFilter('all')} /> : null}
-            </View>
-          )
-        }
-        onEndReachedThreshold={0.5}
-        onEndReached={() => {
-          if (assets.length === 0 || assets.length % PAGE !== 0) return;
-          const { year, month: mm } = photoMonthOf(project.photoRange.from, viewMonth);
-          CalendarCore.listAssets({ year, month: mm, offset: assets.length, limit: PAGE, ...filterQuery(activeFilter) })
-            .then((more) =>
-              setListing((prev) =>
-                prev && prev.key === listKey
-                  ? { ...prev, assets: [...prev.assets, ...more.filter((x) => !prev.assets.some((y) => y.id === x.id))] }
-                  : prev,
-              ),
-            )
-            .catch(() => {});
+      <Stack.Screen
+        options={{
+          title,
+          headerBackVisible: false,
+          headerLeft: () => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="열두 달로 돌아가기"
+              onPress={() => router.back()}
+              hitSlop={4}
+              style={styles.headerBtn}
+            >
+              <Text style={styles.headerBtnText}>‹ 열두 달</Text>
+            </Pressable>
+          ),
+          headerRight:
+            nextMonth === null
+              ? undefined
+              : () => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`다음 달, ${nextMonth}월로`}
+                    onPress={goNextMonth}
+                    hitSlop={4}
+                    style={styles.headerBtn}
+                  >
+                    <Text style={styles.headerBtnText}>다음 달 ›</Text>
+                  </Pressable>
+                ),
         }}
-        renderItem={({ item }) => (
-          <Pressable style={styles.cell} onPress={() => choose(item.id)}>
-            <Image source={{ uri: item.thumbUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
-            {item.id === current.assetId ? <View style={styles.cellOn} /> : null}
-          </Pressable>
-        )}
       />
+      <View style={styles.screen}>
+        {fixed}
+        <FlatList
+          style={styles.list}
+          data={displayAssets}
+          numColumns={4}
+          keyExtractor={(a) => a.id}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={
+            loading ? undefined : (
+              <View style={styles.emptyBox}>
+                <Text style={styles.none}>{emptyText}</Text>
+                {showAllButton ? <Button label="모든 사진 보기" kind="secondary" onPress={() => setFilter('all')} /> : null}
+              </View>
+            )
+          }
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            if (assets.length === 0 || assets.length % PAGE !== 0) return;
+            const { year, month: mm } = photoMonthOf(project.photoRange.from, viewMonth);
+            CalendarCore.listAssets({ year, month: mm, offset: assets.length, limit: PAGE, ...filterQuery(activeFilter) })
+              .then((more) =>
+                setListing((prev) =>
+                  prev && prev.key === listKey
+                    ? { ...prev, assets: [...prev.assets, ...more.filter((x) => !prev.assets.some((y) => y.id === x.id))] }
+                    : prev,
+                ),
+              )
+              .catch(() => {});
+          }}
+          renderItem={({ item }) => {
+            const recommended = pinnedIds.has(item.id);
+            const why = recommended ? (reasons[item.id] ?? []).join(', ') : '';
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: item.id === current.assetId }}
+                accessibilityLabel={recommended ? `${badgeText} 사진${why ? `, 추천 이유 ${why}` : ''}` : '사진'}
+                style={styles.cell}
+                onPress={() => choose(item.id)}
+              >
+                <Image source={{ uri: item.thumbUri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                {recommended ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{badgeText}</Text>
+                  </View>
+                ) : null}
+                {item.id === current.assetId ? <View style={styles.cellOn} /> : null}
+              </Pressable>
+            );
+          }}
+        />
+      </View>
     </>
   );
 }
@@ -287,7 +379,30 @@ function SubjectChip({ label, thumbUri, on, onPress }: { label: string; thumbUri
 }
 
 const styles = StyleSheet.create({
-  header: { padding: 24, gap: 10 },
+  // 터치 영역 44pt 이상. 글자 크기와 색은 theme의 기존 값(accent)을 쓴다
+  headerBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 6 },
+  headerBtnText: { fontSize: 16, fontWeight: '600', color: colors.accent },
+  screen: { flex: 1, backgroundColor: colors.bg },
+  // 고정 미리보기 영역. 아래쪽 옅은 그림자로 목록과 경계를 나눈다
+  fixed: {
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 12,
+    gap: 10,
+    backgroundColor: colors.soft,
+    zIndex: 1,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  previewWrap: { alignSelf: 'center' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  infoText: { flex: 1 },
+  // 터치 영역 44pt 이상
+  restoreBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 },
+  restoreText: { fontSize: 15, fontWeight: '600', color: colors.accent },
   emptyFrame: {
     alignSelf: 'center',
     alignItems: 'center',
@@ -297,9 +412,10 @@ const styles = StyleSheet.create({
     borderColor: colors.quiet,
     borderRadius: 4,
   },
-  cand: { width: 84, height: 112, borderRadius: 8, overflow: 'hidden', borderWidth: 2, borderColor: 'transparent', justifyContent: 'flex-end' },
-  candOn: { borderColor: colors.accent },
-  reason: { fontSize: 10, color: '#fff', backgroundColor: '#0007', paddingHorizontal: 4, paddingVertical: 2 },
+  list: { flex: 1, backgroundColor: colors.bg },
+  listHeader: { paddingTop: 12, paddingBottom: 8, gap: 10 },
+  padded: { paddingHorizontal: 24, gap: 6 },
+  chipRow: { paddingHorizontal: 24, gap: 6, alignItems: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
   subjectChip: {
     flexDirection: 'row',
@@ -316,7 +432,11 @@ const styles = StyleSheet.create({
   subjectThumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.soft },
   subjectLabel: { fontSize: 14, color: colors.ink },
   cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
+  // 고른 사진: accent 3px 테두리
   cellOn: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3, borderColor: colors.accent },
+  // 추천(또는 대표) 배지: 왼쪽 위, accent 배경 흰 글자
+  badge: { position: 'absolute', top: 4, left: 4, backgroundColor: colors.accent, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  badgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
   emptyBox: { gap: 12, alignItems: 'center', marginTop: 20, paddingHorizontal: 24 },
   none: { textAlign: 'center', color: colors.quiet },
 });

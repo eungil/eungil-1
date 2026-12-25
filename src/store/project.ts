@@ -66,7 +66,12 @@ export const useProject = create<ProjectState>((set) => ({
       return { project: touch({ ...s.project, title, subject: { ...s.project.subject, name } }) };
     }),
   setPhotoRange: (from, to, calendarYear) =>
-    set((s) => ({ project: touch({ ...s.project, photoRange: { from, to }, calendarYear }) })),
+    set((s) => {
+      // 기본 제목("2026 달력" 등)을 그대로 쓰고 있었다면 새 연도의 기본 제목으로 바꾼다. 직접 쓴 제목은 건드리지 않는다
+      const next = { ...s.project, photoRange: { from, to }, calendarYear };
+      const title = s.project.title === defaultTitle(s.project) ? defaultTitle(next) : s.project.title;
+      return { project: touch({ ...next, title }) };
+    }),
   setScan: (scan) => set({ scan }),
   applyPicks: (result) =>
     set((s) => {

@@ -105,7 +105,7 @@ export default function PreviewScreen() {
           <Note>화면보다 인쇄물이 조금 어둡게 나올 수 있어요.</Note>
         )}
         {error ? <Note tone="error">{error}</Note> : null}
-        <Button label="꾸미기" kind="secondary" onPress={() => router.push('/design')} />
+        <Button label="꾸미기로 돌아가기" kind="secondary" onPress={() => router.back()} />
         <Button label="인쇄 파일 만들기" onPress={() => router.push('/export')} />
       </View>
     </SafeAreaView>

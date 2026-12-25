@@ -832,3 +832,24 @@ Gilbert 결정 (12/19) 반영:
 - QA-100 (P2, 열림): `drawFlattenedFullbleedCover`에서 `PrintImage.cmyk`가 nil이면 `guard ... else { return }`으로 아무것도 그리지 않는다. 표지 사진과 스크림이 모두 없어져 흰 종이에 흰 제목만 남는다. 경고 없이 조용히 실패한다. 고침 후보: RGB 평탄화 이미지를 그대로 넣고 경고 문구를 낸다. QA-094와 같은 함수지만 실패 원인이 다르다.
 - QA-101 (P2, 열림, 기기 확인): 꽉 찬 표지 평탄화 때 메모리가 한꺼번에 든다. RGB 300dpi 비트맵(2480 x 3508, 약 26MB)과 CMYK 사본(약 35MB), 원본 사진 디코드가 겹친다. 사진이 많은 달력을 연속으로 내보낼 때 메모리 경고가 나는지 기기에서 본다(`docs/qa/device-test.md` 21절).
 - QA-102 (P3, 기록): 검사 스크립트는 PDF 색 공간과 투명도를 구조로 본다. 교정지 색 차이는 스크립트가 알 수 없다.
+
+## 리뷰 (2026-12-26, 미커밋 9개 파일, reviewer)
+
+고친 것(P0, P1): 표지 후보 합치기(표지 대표 12장이 1월 목록에 있을 때만 올라가던 문제), 기본 제목 연도 갱신(`setPhotoRange`), 표지 제목 기본값 판정을 이 달력 연도로만(사용자가 쓴 "2026 달력"을 지우던 문제).
+
+- REV-001 (P1, 기기 확인 필요): JPEG CMYK 표지와 사진. ImageIO가 쓴 Adobe 마커 JPEG를 Quartz가 PDF에 넣을 때 `/Decode [1 0 1 0 1 0 1 0]`을 붙이는지, 색이 반전되지 않는지 실제 PDF로 확인한다. 이 맥에서는 불가. 확인 방법: EAS 기기에서 내보낸 PDF를 Acrobat과 Preview로 열어 사진 색을 비교하고, `scripts/check-print-pdf.py`의 Decode INFO 줄을 본다. JPEG 실패 폴백은 코드에 있다.
+- REV-002 (P2): 첫 페이지(120장) 밖의 추천 후보는 특정 주인공 필터에서 목록 맨 앞에 안 올라간다(로딩된 목록 기준). 전체 목록 스크롤에서는 그대로 보인다.
+- REV-003 (P2): 기존 저장본에 남은 옛 기본 제목("2026 달력")은 새 연도에서 그대로 보인다. 꾸미기 화면의 표지 제목 칸을 비우면 기본값으로 돌아간다. 출시 전이라 마이그레이션은 하지 않았다.
+- REV-004 (P2): 표지 JPEG 인코딩 시 `PrintImage.jpeg`가 CMYK 비트맵을 한 번 더 복사한다. 기기에서 메모리를 본다(QA-101과 함께).
+- REV-005 (P2): 검사 스크립트의 Form XObject 재귀 호출은 색 공간 상태를 상속하지 않는다(기본 GRAY로 시작). 현재 생성 PDF에서는 영향이 없다고 보지만 Form 안 색을 세는 경우 INFO가 틀릴 수 있다.
+- REV-006 (P3): 검사 스크립트 `"smask":(` 들여쓰기 한 칸 누락.
+
+## QA 점검 (2026-12-26, 빌드 17 전, 미커밋 11개 파일, hanhae-qa)
+
+검사: `npm run typecheck` 종료 0, `npx eslint .` 종료 0, `swiftc -parse` modules/calendar-core/ios/*.swift 전부 0, `python3 -I -m py_compile scripts/check-print-pdf.py` 0. P0 없음. P1 없음(리뷰에서 고친 P0, P1 세 건은 확인했다). 컴파일과 실제 흐름은 EAS 빌드 17 로그와 기기에서 본다.
+
+- QA-103 (P2, 열림): 달 상세의 표지 후보가 중복되면 목록 맨 앞에 같은 id가 두 번 올라간다. `pinned`를 만들 때 중복 제거를 하지 않는다. 표지의 열두 달 대표 중 두 달이 같은 사진을 쓰면 FlatList key가 겹친다. 중복 자체는 `choose()`가 다른 달이 쓰는 사진을 막지 않아서 생긴다(기존 동작). 고침 후보: `pinned`를 id 기준으로 중복 제거(한 줄), 그리고 `choose()`에서 다른 달 사용 여부 경고. 재현은 기기에서 같은 사진을 두 달에 고르고 표지 화면을 본다.
+- QA-104 (P3, 열림): 이름이 있는 달력에서 사용자가 표지 제목을 "2027 달력"으로 직접 쓰면, Renderer의 `coverTitle`이 기본값으로 보고 "이름의"로 바꿔 그린다. 직접 쓴 글을 덮는 경우다. 고침 후보: 이름이 있을 때는 "이름의 연도"만 기본값으로 판정한다.
+- REV-006 확인: 검사 스크립트 `"smask":(` 들여쓰기는 그대로 남음(P3, 기능 영향 없음).
+- 정적 추적 OK: `design` 모달 해제 뒤 `preview`의 "꾸미기로 돌아가기"는 `router.back()`으로 design에 돌아간다. RESUME_STACK의 `/design`, `/preview`, `/export` 순서는 grid, design, preview, export와 맞다. `month/[month]`의 "다음 달"은 `replace`라 뒤로가기 한 번이면 열두 달로 돌아간다. 12월은 `headerRight`가 undefined라 버튼이 없다. `setSubjectName`과 `setPhotoRange`의 기본 제목 갱신은 `defaultTitle`과 같은 기준이다.
+- 미확인(기기): REV-001 JPEG CMYK 반전 여부, QA-101 메모리 피크, 표지 JPEG 용량 예상치 30MB와 70MB. 기기 절차 22절.

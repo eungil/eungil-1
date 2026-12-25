@@ -526,9 +526,7 @@ final class PageDrawer {
     } else {
       drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
     }
-    let title = (layout.project.title?.isEmpty == false ? layout.project.title! : nil)
-      ?? layout.project.subject?.name.flatMap { $0.isEmpty ? nil : "\($0)의 한 해" }
-      ?? "한 해"
+    let title = coverTitle(year: "\(layout.project.calendarYear)")
     let year = "\(layout.project.calendarYear)"
 
     let sheet = layout.sheet
@@ -540,16 +538,34 @@ final class PageDrawer {
       let yearBox = sheet.fbCoverYear
       let yearFont = fonts.sans(yearBox.size, .bold)
       // 제목은 아래 끝 기준 y(fbTitleBottom)에 맞추고, 2줄이면 위로 자란다
-      text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: PrintInk.white,
-           lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
+      if let title {
+        text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: PrintInk.white,
+             lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
+      }
       text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: PrintInk.white, align: .left)
     } else {
       let titleBox = sheet.coverTitle
       let yearBox = sheet.coverYear
-      text(title, in: layout.textRect(titleBox, font: fonts.title(titleBox.size)), font: fonts.title(titleBox.size), color: Palette.ink, align: .left)
+      if let title {
+        text(title, in: layout.textRect(titleBox, font: fonts.title(titleBox.size)), font: fonts.title(titleBox.size), color: Palette.ink, align: .left)
+      }
       let yearFont = fonts.sans(yearBox.size, .bold)
       text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: Palette.ink, align: .left)
     }
+  }
+
+  /// 표지 제목 줄. 연도가 큰 글자로 따로 나오므로 연도만 담은 기본값은 중복을 피한다.
+  /// - 제목이 비었거나 앱이 채운 기본값("2027 달력", "보리의 2027")이면: 이름이 있으면 "보리의", 없으면 nil(제목 줄 생략)
+  /// - 사용자가 직접 쓴 제목은 그대로 쓴다
+  private func coverTitle(year: String) -> String? {
+    let typed = (layout.project.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let name = (layout.project.subject?.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    // 기본값은 이 달력 연도로만 판정한다. 다른 연도의 "2026 달력"은 사용자가 쓴 글로 보고 그대로 둔다
+    let isDefault = typed.isEmpty
+      || typed == "\(year) 달력"
+      || (!name.isEmpty && typed == "\(name)의 \(year)")
+    if !isDefault { return typed }
+    return name.isEmpty ? nil : "\(name)의"
   }
 
   /// 꽉 찬 표지 스크림(미리보기용 알파 그리기). 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
@@ -590,7 +606,9 @@ final class PageDrawer {
     drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: bmp, toCMYK: false)
     drawScrim(ctx: bmp)
     guard let flat = bmp.makeImage(), let cmykImage = PrintImage.cmyk(flat) else { return }
-    PrintImage.draw(cmykImage, in: CGRect(origin: .zero, size: size), ctx: ctx)
+    // JPEG 압축본이 실패하면 CMYK 비트맵 그대로 쓴다
+    let picture = PrintImage.jpeg(cmykImage) ?? cmykImage
+    PrintImage.draw(picture, in: CGRect(origin: .zero, size: size), ctx: ctx)
   }
 
   /// 뒷표지: 흰 종이, 연도 가운데. 선택 메모는 MVP에서 넣지 않는다(templates.md 12절 5항)
@@ -719,7 +737,11 @@ final class PageDrawer {
     // 칸 크기(300dpi 픽셀)로 줄여 CMYK로 만든다. 원본 해상도 CMYK 사본을 피하려는 것
     let pxScale = CGFloat(Layout.printDpi / 72)
     let pxSize = CGSize(width: target.width * pxScale, height: target.height * pxScale)
-    let picture = (toCMYK && cmyk) ? (PrintImage.cmyk(cropped, size: pxSize) ?? cropped) : cropped
+    // CMYK 사진은 JPEG(DCT)로 압축해 넣는다(용량). JPEG가 실패하면 CMYK 비트맵, 그것도 실패하면 원본
+    var picture = cropped
+    if toCMYK && cmyk, let c = PrintImage.cmyk(cropped, size: pxSize) {
+      picture = PrintImage.jpeg(c) ?? c
+    }
     ctx.saveGState()
     ctx.clip(to: target)
     PrintImage.draw(picture, in: target, ctx: ctx)

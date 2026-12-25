@@ -50,7 +50,8 @@ export default function RootLayout() {
         {/* 스와이프로 기간 화면에 돌아가면 옛 추천 결과와 어긋나므로 막는다 (QA-043). 기간과 주인공은 grid의 버튼으로 바꾼다 */}
         <Stack.Screen name="grid" options={{ title: '12개월', headerBackVisible: false, gestureEnabled: false }} />
         <Stack.Screen name="month/[month]" options={{ title: '사진 바꾸기' }} />
-        <Stack.Screen name="design" options={{ title: '꾸미기', presentation: 'modal' }} />
+        {/* 흐름의 한 단계라 모달이 아니라 일반 화면으로 쌓는다. 모달 안에서 미리보기로 가면 내리기 제스처와 겹친다 */}
+        <Stack.Screen name="design" options={{ title: '꾸미기' }} />
         <Stack.Screen name="preview" options={{ title: '미리보기' }} />
         <Stack.Screen name="export" options={{ title: '인쇄 파일' }} />
       </Stack>

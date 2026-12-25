@@ -22,13 +22,13 @@ const RESUME_STACK: Record<string, Href[]> = {
   '/subject-confirm': ['/range', '/subject-search'],
   '/analyzing': ['/analyzing'],
   '/grid': ['/grid'],
-  '/preview': ['/grid', '/preview'],
-  '/design': ['/grid', '/preview', '/design'],
-  '/export': ['/grid', '/preview', '/export'],
+  '/design': ['/grid', '/design'],
+  '/preview': ['/grid', '/design', '/preview'],
+  '/export': ['/grid', '/design', '/preview', '/export'],
 };
 
 const EXAMPLES = [
-  { title: '지우의 2027', tint: '#ffd8a8', note: '아이 사진으로 만든 벽걸이 달력' },
+  { title: '우리 아이의 2027', tint: '#ffd8a8', note: '아이 사진으로 만든 벽걸이 달력' },
   { title: '우리 가족 2027', tint: '#c3fae8', note: '가족 단체 사진을 달마다 한 장씩' },
   { title: '보리의 한 해', tint: '#d0bfff', note: '반려동물 사진으로 만든 탁상 달력' },
 ];

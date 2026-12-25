@@ -11,7 +11,7 @@ import { useProject } from '@/src/store/project';
 import type { Anniversary, TemplateId } from '@/src/types/project';
 
 /**
- * 미리보기에서 여는 꾸미기 시트: 템플릿, 글꼴, 요일, 이름, 표지 제목, 기념일 목록.
+ * 흐름의 두 번째 단계(12달 다음, 미리보기 전): 이름, 템플릿, 글꼴, 요일, 표지 제목, 기념일 목록.
  * 기념일은 이름과 월, 일을 고른다. 연도는 받지 않고 매년 반복한다.
  */
 export default function DesignScreen() {
@@ -68,6 +68,16 @@ export default function DesignScreen() {
 
   return (
     <Screen title="꾸미기">
+      <Label>이름</Label>
+      <Note>이름은 표지 제목에 들어가요. 비워도 돼요.</Note>
+      <TextInput
+        value={project.subject.name}
+        onChangeText={setSubjectName}
+        placeholder="예: 민지"
+        maxLength={12}
+        style={styles.nameInput}
+      />
+
       <Label>템플릿</Label>
       <View style={styles.templates}>
         {TEMPLATES.map((t) => (
@@ -101,15 +111,6 @@ export default function DesignScreen() {
         <Chip label="일요일" on={project.weekStart === 'sun'} onPress={() => setDesign({ weekStart: 'sun' })} />
         <Chip label="월요일" on={project.weekStart === 'mon'} onPress={() => setDesign({ weekStart: 'mon' })} />
       </Row>
-
-      <Label>이름</Label>
-      <TextInput
-        value={project.subject.name}
-        onChangeText={setSubjectName}
-        placeholder="예: 민지 (표지 제목에 써요)"
-        maxLength={12}
-        style={styles.input}
-      />
 
       <Label>표지 제목</Label>
       <TextInput
@@ -194,7 +195,7 @@ export default function DesignScreen() {
         <Button label="기념일 추가" kind="secondary" onPress={openNew} />
       )}
 
-      <Button label="꾸미기 마치기" onPress={() => router.back()} />
+      <Button label="다음: 미리보기" onPress={() => router.push('/preview')} />
     </Screen>
   );
 }
@@ -234,6 +235,7 @@ const styles = StyleSheet.create({
   tplName: { fontSize: 14, fontWeight: '600', color: colors.ink },
   tplDesc: { fontSize: 11, color: colors.quiet, textAlign: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
+  nameInput: { borderWidth: 2, borderColor: colors.accent, borderRadius: 12, padding: 14, fontSize: 18, fontWeight: '600', color: colors.ink },
   event: {
     flexDirection: 'row',
     justifyContent: 'space-between',

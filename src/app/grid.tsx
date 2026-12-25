@@ -128,7 +128,7 @@ export default function GridScreen() {
           <Button label={busy ? '추천하는 중…' : '다시 추천'} kind="secondary" onPress={rerank} disabled={busy} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button label="미리보기" onPress={() => router.push('/preview')} />
+          <Button label="다음: 꾸미기" onPress={() => router.push('/design')} />
         </View>
       </Row>
       <Note>다시 추천은 직접 고른 달을 그대로 두고 나머지만 새로 골라요.</Note>

@@ -1,6 +1,8 @@
 import UIKit
 import CoreText
 import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 
 /// 인쇄 색 (CMYK, 0~1). PDF의 벡터 색은 전부 DeviceCMYK(genericCMYK)로 칠한다.
 /// 검정 글자는 K100만 쓴다(리치 블랙 금지, 레드프린팅 "선명한 텍스트" 규칙).
@@ -134,6 +136,20 @@ enum PrintImage {
     ctx.interpolationQuality = .high
     ctx.draw(src, in: CGRect(x: 0, y: 0, width: CGFloat(w), height: CGFloat(h)))
     return ctx.makeImage()
+  }
+
+  /// CMYK 비트맵을 JPEG(DCT, 품질 0.9)로 압축한 뒤 다시 CGImage로 만든다. 그리면 PDF가 DCTDecode 데이터를 그대로 넣는다.
+  /// 색 공간은 genericCMYK로 남는다. ImageIO가 쓴 Adobe 마커 JPEG는 Quartz가 PDF에 /Decode [1 0 1 0 1 0 1 0]을 붙여 되돌린다.
+  /// 실패하면 nil, 호출부는 원래 CMYK 비트맵을 그대로 쓴다.
+  static func jpeg(_ cmyk: CGImage, quality: CGFloat = 0.9) -> CGImage? {
+    let data = NSMutableData()
+    guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(dest, cmyk, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+    guard CGImageDestinationFinalize(dest),
+          let provider = CGDataProvider(data: data as Data as CFData),
+          let out = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent),
+          out.colorSpace?.model == .cmyk else { return nil }
+    return out
   }
 
   /// UIKit 뒤집힌 좌표계에서 이미지를 r 칸에 바르게 그린다

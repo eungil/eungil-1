@@ -10,6 +10,8 @@
   - 투명도: /SMask, /CA 또는 /ca 1 미만, 블렌드 모드(Normal 아님), 투명 그룹. 있으면 FAIL
   - 색 공간: DeviceCMYK 또는 ICCBased N=4 기대. DeviceRGB, DeviceGray, ICCBased RGB 등은 WARN
   - 이미지 실효 해상도(배치 크기 기준). 290 미만 WARN, 200 미만 FAIL
+  - CMYK 색 값: k/K와 CMYK 공간의 sc/scn/SC/SCN 4값. 0 0 0 1은 K100 PASS, C, M, Y가 모두 0.3 이상이고 K가 0.5 이상이면 진한 네 색 WARN
+  - 이미지 객체별 필터와 데이터 바이트(INFO), JPEG CMYK는 Decode 배열(INFO). 파일이 80MB를 넘으면 WARN
 
 한계
   - 구조만 본다. 교정지 색과 글자 위치는 기기와 인쇄소 교정으로 확인한다.
@@ -26,6 +28,7 @@ import zlib
 
 DPI_WARN = 290.0
 DPI_FAIL = 200.0
+SIZE_WARN_MB = 80
 WS = b" \t\r\n\x0c\x00"
 DELIM = frozenset(b"()<>[]{}/%")
 NUM_RE = re.compile(rb"[+-]?(?:\d+\.?\d*|\.\d+)")
@@ -326,7 +329,29 @@ def cs_family(doc, v):
 
 def new_stats():
     return {"bt": 0, "text_ops": 0, "rgb": 0, "gray": 0, "cmyk_direct": 0,
-            "cs": [], "gs_issues": [], "placements": [], "inline": 0, "shading": 0}
+            "cs": [], "gs_issues": [], "placements": [], "inline": 0, "shading": 0,
+            "colors": [], "cmyk_scn": 0}
+
+
+RICH_MIN = 0.3   # C, M, Y가 모두 이 값 이상이고 K가 0.5 이상이면 진한 네 색 섞임으로 본다
+EPS = 0.001
+
+
+def classify_cmyk(v):
+    c, m, y, k = v
+    if max(c, m, y) <= EPS and k >= 1 - EPS:
+        return "K100"
+    if min(c, m, y) >= RICH_MIN and k >= 0.5:
+        return "진한 네 색"
+    if max(c, m, y, k) <= EPS:
+        return "흰색"
+    if max(c, m, y) <= EPS:
+        return "K 계열 tint"
+    return "CMYK 혼합"
+
+
+def fmt_cmyk(v):
+    return "(%s)" % " ".join("%g" % x for x in v)
 
 
 def check_gs(doc, g, name, st):
@@ -374,7 +399,9 @@ def analyze(doc, content, res, ctm0, depth, st):
     gsmap = doc.res(res.get("ExtGState")) or {}
     xomap = doc.res(res.get("XObject")) or {}
     ctm = ctm0
-    stack = []
+    stack = []   # (ctm, 채움 색 공간, 선 색 공간), q/Q로 함께 저장한다
+    fill_cs = "GRAY"    # 초기 색 공간은 DeviceGray
+    stroke_cs = "GRAY"
     ops = []
     for m in TOKEN_RE.finditer(content):
         tok = m.group(0)
@@ -390,10 +417,10 @@ def analyze(doc, content, res, ctm0, depth, st):
         op = tok.decode("latin-1")
         nums = [x for x in ops if isinstance(x, float)]
         if op == "q":
-            stack.append(ctm)
+            stack.append((ctm, fill_cs, stroke_cs))
         elif op == "Q":
             if stack:
-                ctm = stack.pop()
+                ctm, fill_cs, stroke_cs = stack.pop()
         elif op == "cm" and len(ops) >= 6 and all(isinstance(x, float) for x in ops[-6:]):
             ctm = mat_mul(tuple(ops[-6:]), ctm)
         elif op == "BT":
@@ -402,17 +429,42 @@ def analyze(doc, content, res, ctm0, depth, st):
             st["text_ops"] += 1
         elif op in ("rg", "RG"):
             st["rgb"] += 1
+            if op == "rg":
+                fill_cs = "RGB"
+            else:
+                stroke_cs = "RGB"
         elif op in ("g", "G"):
             st["gray"] += 1
+            if op == "g":
+                fill_cs = "GRAY"
+            else:
+                stroke_cs = "GRAY"
         elif op in ("k", "K"):
             st["cmyk_direct"] += 1
+            if op == "k":
+                fill_cs = "CMYK"
+            else:
+                stroke_cs = "CMYK"
+            if len(nums) >= 4:
+                st["colors"].append(tuple(nums[-4:]))
+        elif op in ("sc", "scn", "SC", "SCN"):
+            cur = fill_cs if op in ("sc", "scn") else stroke_cs
+            # 패턴 이름이 붙은 scn은 숫자 4개가 안 나온다. CMYK 공간에서 숫자 4개일 때만 센다
+            if cur == "CMYK" and len(nums) == 4:
+                st["cmyk_scn"] += 1
+                st["colors"].append(tuple(nums))
         elif op in ("cs", "CS"):
             name = ops[-1] if ops and isinstance(ops[-1], PName) else None
             if name is not None:
                 if name in csmap:
-                    st["cs"].append(cs_family(doc, csmap[name]))
+                    fam = cs_family(doc, csmap[name])
                 else:
-                    st["cs"].append(cs_family(doc, name))
+                    fam = cs_family(doc, name)
+                st["cs"].append(fam)
+                if op == "cs":
+                    fill_cs = fam[0]
+                else:
+                    stroke_cs = fam[0]
         elif op == "gs":
             name = ops[-1] if ops and isinstance(ops[-1], PName) else None
             if name is not None and name in gsmap:
@@ -436,7 +488,8 @@ def analyze(doc, content, res, ctm0, depth, st):
                         filt = [str(doc.res(x)) for x in (filt if isinstance(filt, list) else [filt]) if x is not None]
                         st["placements"].append({
                             "name": str(name), "w": w, "h": h, "cs": label, "fam": fam,
-                            "filter": filt, "smask": ("SMask" in sd and doc.res(sd["SMask"]) != PName("None")),
+                            "filter": filt, "decode": doc.res(sd.get("Decode")),
+                            "smask":("SMask" in sd and doc.res(sd["SMask"]) != PName("None")),
                             "dpi": image_dpi(w, h, ctm) if w and h else None,
                         })
                     elif sub == PName("Form"):
@@ -555,14 +608,35 @@ def page_report(doc, rep, idx, page, inh, st_total, expected_mm, tol):
     for fam, label in st["cs"]:
         if fam != "CMYK":
             rep.add("WARN", "쪽 %d: 색 공간 %s (CMYK 아님)" % (idx, label))
-    if st["cmyk_direct"] or any(f == "CMYK" for f, _ in st["cs"]):
-        rep.add("INFO", "쪽 %d: CMYK 색 연산 k/K %d회, 색 공간 %s" % (idx, st["cmyk_direct"], sorted(set(l for _, l in st["cs"])) or "직접"))
+    if st["cmyk_direct"] or st["cmyk_scn"] or any(f == "CMYK" for f, _ in st["cs"]):
+        rep.add("INFO", "쪽 %d: CMYK 색 연산 k/K %d회, sc/scn 4값 %d회, 색 공간 %s" % (
+            idx, st["cmyk_direct"], st["cmyk_scn"], sorted(set(l for _, l in st["cs"])) or "직접"))
+    # 색 값 분류: K100은 PASS, 진한 네 색 섞임은 WARN(검정 글자는 K100이어야 함), 나머지는 INFO
+    groups = {}
+    for v in st["colors"]:
+        key = tuple(round(x, 4) for x in v)
+        bucket = groups.setdefault(classify_cmyk(key), {})
+        bucket[key] = bucket.get(key, 0) + 1
+    if "K100" in groups:
+        rep.add("PASS", "쪽 %d: 검정 K100 (0 0 0 1) %d회" % (idx, sum(groups["K100"].values())))
+    if "진한 네 색" in groups:
+        vals = groups["진한 네 색"]
+        shown = ", ".join("%s %d회" % (fmt_cmyk(v), n) for v, n in sorted(vals.items(), key=lambda t: -t[1])[:4])
+        rep.add("WARN", "쪽 %d: 네 색 섞인 진한 색 %d회 %s. 검정 글자라면 K100으로 바꿔야 한다(리치 블랙 금지)" % (
+            idx, sum(vals.values()), shown))
+    if "K 계열 tint" in groups:
+        vals = groups["K 계열 tint"]
+        rep.add("INFO", "쪽 %d: K 계열 tint %d회 %s" % (idx, sum(vals.values()), ", ".join(fmt_cmyk(v) for v in sorted(vals)[:4])))
+    if "CMYK 혼합" in groups:
+        vals = groups["CMYK 혼합"]
+        rep.add("INFO", "쪽 %d: CMYK 혼합 색 %d회 %s" % (idx, sum(vals.values()), ", ".join(fmt_cmyk(v) for v in sorted(vals)[:5])))
     for p in st["placements"]:
         if p["fam"] != "CMYK":
             rep.add("WARN", "쪽 %d: 이미지 %s 색 공간 %s (CMYK 아님)" % (idx, p["name"], p["cs"]))
         if p["smask"]:
             rep.add("FAIL", "쪽 %d: 이미지 %s에 SMask" % (idx, p["name"]))
         d = p["dpi"]
+        fl = "/".join(p["filter"]) or "없음"
         if d is None:
             rep.add("WARN", "쪽 %d: 이미지 %s 배치 크기를 못 읽음" % (idx, p["name"]))
         elif d < DPI_FAIL:
@@ -570,7 +644,10 @@ def page_report(doc, rep, idx, page, inh, st_total, expected_mm, tol):
         elif d < DPI_WARN:
             rep.add("WARN", "쪽 %d: 이미지 %s 실효 %.0f dpi (300 기대, %dx%d px)" % (idx, p["name"], d, p["w"], p["h"]))
         else:
-            rep.add("PASS", "쪽 %d: 이미지 %s 실효 %.0f dpi (%dx%d px, %s)" % (idx, p["name"], d, p["w"], p["h"], p["cs"]))
+            rep.add("PASS", "쪽 %d: 이미지 %s 실효 %.0f dpi (%dx%d px, %s, 필터 %s)" % (idx, p["name"], d, p["w"], p["h"], p["cs"], fl))
+        if "DCTDecode" in p["filter"] and p["fam"] == "CMYK":
+            rep.add("INFO", "쪽 %d: 이미지 %s JPEG CMYK, Decode %s (Adobe 반전 보정 확인용)" % (
+                idx, p["name"], p["decode"] if p["decode"] is not None else "없음"))
     st_total["placements"] += st["placements"]
 
 
@@ -596,6 +673,8 @@ def main():
     rep = Report()
     rep.add("INFO", "파일: %s" % os.path.abspath(args.pdf))
     rep.add("INFO", "파일 크기: %.2f MB (%d 바이트)" % (len(data) / 1048576.0, len(data)))
+    if len(data) > SIZE_WARN_MB * 1048576:
+        rep.add("WARN", "파일 크기 %.1f MB가 %d MB를 넘는다. 인쇄소 업로드와 용량을 확인" % (len(data) / 1048576.0, SIZE_WARN_MB))
     hm = re.search(rb"%PDF-(\d\.\d)", data[:1024])
     if not hm:
         rep.add("FAIL", "PDF 헤더 없음")
@@ -632,6 +711,17 @@ def main():
         fams.setdefault(label, 0)
         fams[label] += 1
     rep.add("INFO", "이미지 객체 %d개, 색 공간별: %s" % (len(images), ", ".join("%s %d" % (k, v) for k, v in sorted(fams.items())) or "없음"))
+    total_img = 0
+    for num in images:
+        val, raw = doc.objs[num]
+        filt = doc.res(val.get("Filter"))
+        filt = [str(doc.res(x)) for x in (filt if isinstance(filt, list) else [filt]) if x is not None]
+        nbytes = len(raw) if raw is not None else 0
+        total_img += nbytes
+        w, h = doc.res(val.get("Width")), doc.res(val.get("Height"))
+        rep.add("INFO", "이미지 객체 %d: %sx%s, 필터 %s, 데이터 %.2f MB" % (
+            num, w, h, "/".join(filt) or "없음", nbytes / 1048576.0))
+    rep.add("INFO", "이미지 데이터 합계 %.2f MB (파일의 %d%%)" % (total_img / 1048576.0, 100 * total_img // max(1, len(data))))
     return finish(rep)
 
 

@@ -23,8 +23,6 @@ type ProjectState = {
   setSubject: (mode: SubjectMode, ids: string[], period?: string) => void;
   /** 고른 주인공의 종류와 썸네일 경로(월별 칩에 쓴다) */
   setSubjectInfo: (info: Record<string, SubjectInfo>) => void;
-  /** 꾸미기: 표지 제목에 쓰는 이름. 제목이 기본값이면 같이 바꾼다 */
-  setSubjectName: (name: string) => void;
   setPhotoRange: (from: string, to: string, calendarYear: number) => void;
   setScan: (scan: ScanSummary) => void;
   /** 추천 결과를 반영한다. 잠긴 달은 그대로 둔다 */
@@ -53,24 +51,15 @@ export const useProject = create<ProjectState>((set) => ({
         ...s.project,
         subject: { ...s.project.subject, mode, ids: ids.slice(0, MAX_SUBJECTS), trimmed: 0, period: period ?? s.project.subject.period },
       };
-      return { project: touch({ ...p, title: p.title || defaultTitle(p) }) };
+      return { project: touch(p) };
     }),
   setSubjectInfo: (info) =>
     set((s) => ({ project: touch({ ...s.project, subject: { ...s.project.subject, info } }) })),
-  setSubjectName: (name) =>
-    set((s) => {
-      const old = s.project.subject.name;
-      const title = s.project.title === '' || s.project.title === defaultTitle({ ...s.project, subject: { ...s.project.subject, name: old } })
-        ? defaultTitle({ ...s.project, subject: { ...s.project.subject, name } })
-        : s.project.title;
-      return { project: touch({ ...s.project, title, subject: { ...s.project.subject, name } }) };
-    }),
   setPhotoRange: (from, to, calendarYear) =>
     set((s) => {
-      // 기본 제목("2026 달력" 등)을 그대로 쓰고 있었다면 새 연도의 기본 제목으로 바꾼다. 직접 쓴 제목은 건드리지 않는다
-      const next = { ...s.project, photoRange: { from, to }, calendarYear };
-      const title = s.project.title === defaultTitle(s.project) ? defaultTitle(next) : s.project.title;
-      return { project: touch({ ...next, title }) };
+      // 예전 앱이 채운 기본 제목("2026 달력")은 비운다. 직접 쓴 제목은 건드리지 않는다
+      const title = s.project.title === `${s.project.calendarYear} 달력` ? '' : s.project.title;
+      return { project: touch({ ...s.project, photoRange: { from, to }, calendarYear, title }) };
     }),
   setScan: (scan) => set({ scan }),
   applyPicks: (result) =>
@@ -135,12 +124,6 @@ export const useProject = create<ProjectState>((set) => ({
 
 function touch(p: CalendarProject): CalendarProject {
   return { ...p, updatedAt: new Date().toISOString() };
-}
-
-/** 표지 제목 기본값: 이름이 있으면 "이름의 2027", 없으면 "2027 달력" */
-function defaultTitle(p: CalendarProject): string {
-  const n = p.subject.name.trim();
-  return n ? `${n}의 ${p.calendarYear}` : `${p.calendarYear} 달력`;
 }
 
 function clampAnniversary(a: Anniversary): Anniversary {

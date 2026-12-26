@@ -41,6 +41,8 @@ export default function Onboarding() {
   const [saved, setSaved] = useState<Saved | null>(null);
   // null: 첫 실행 기록을 읽는 중. false: 소개를 아직 안 봄
   const [introSeen, setIntroSeen] = useState<boolean | null>(null);
+  // 홈의 '사용 안내 다시 보기'로 연 소개. 닫아도 introSeen은 그대로 둔다
+  const [replayIntro, setReplayIntro] = useState(false);
   const { width } = useWindowDimensions();
   const cardW = width - 48;
 
@@ -144,6 +146,7 @@ export default function Onboarding() {
       </View>
     );
   }
+  if (replayIntro) return <Intro onDone={() => setReplayIntro(false)} />;
   if (!introSeen) return <Intro onDone={finishIntro} />;
 
   return (
@@ -165,9 +168,20 @@ export default function Onboarding() {
           />
         ) : null}
         <Button label={saved ? '새 달력 만들기' : '시작하기'} kind={saved ? 'secondary' : 'primary'} onPress={start} disabled={busy} />
-        <Pressable accessibilityRole="button" onPress={openSupportMail} hitSlop={12} style={styles.support}>
-          <Text style={styles.supportText}>문의하기</Text>
-        </Pressable>
+        <View style={styles.links}>
+          <Pressable accessibilityRole="button" accessibilityLabel="문의하기" onPress={openSupportMail} hitSlop={8} style={styles.support}>
+            <Text style={styles.supportText}>문의하기</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="사용 안내 다시 보기"
+            onPress={() => setReplayIntro(true)}
+            hitSlop={8}
+            style={styles.support}
+          >
+            <Text style={styles.supportText}>사용 안내 다시 보기</Text>
+          </Pressable>
+        </View>
       </Screen>
     </SafeAreaView>
   );
@@ -203,7 +217,8 @@ const styles = StyleSheet.create({
   exGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
   exDay: { width: `${100 / 7}%`, fontSize: 11, color: colors.ink, textAlign: 'center', paddingVertical: 2 },
   exNote: { position: 'absolute', top: 12, left: 14, fontSize: 12, color: colors.ink, opacity: 0.7 },
-  support: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 12, marginTop: 4 },
-  supportText: { fontSize: 13, color: colors.quiet },
+  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 4 },
+  support: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
+  supportText: { fontSize: 13, color: colors.quiet, textDecorationLine: 'underline' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
 });

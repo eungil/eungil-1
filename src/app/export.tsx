@@ -10,13 +10,11 @@ import { PAGE_PRESETS, printTarget } from '@/src/lib/defaults';
 import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
 import { recordPdfShareOpened } from '@/src/lib/review';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
-import { usePro } from '@/src/store/pro';
+import { A4_PRICE_FALLBACK, usePro } from '@/src/store/pro';
 import { useProject } from '@/src/store/project';
 
 type Preset = PageSpec['preset'];
 
-/** 구매 전에도 보이는 가격. 스토어 가격을 못 받으면 이 값을 쓴다 */
-const PRICE_FALLBACK = '₩9,900';
 const PRESET_NAME: Record<Preset, string> = { 'wall-a4': '벽걸이 A4', b5: 'B5', 'wall-a3': '벽걸이 A3', desk: '탁상형' };
 
 type Step =
@@ -43,7 +41,7 @@ export default function ExportScreen() {
   const isPro = proStatus === 'pro';
   // 검사와 미리보기 기준이 되는 판형: 무료 B5, Pro A4 (A4 칸이 더 엄격해서 Pro는 A4로 검사한다)
   const page = printTarget(isPro);
-  const a4Price = price ?? PRICE_FALLBACK;
+  const a4Price = price ?? A4_PRICE_FALLBACK;
   usePrintChecks();
 
   const { months, cover } = project;

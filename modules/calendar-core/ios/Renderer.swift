@@ -554,18 +554,13 @@ final class PageDrawer {
     }
   }
 
-  /// 표지 제목 줄. 연도가 큰 글자로 따로 나오므로 연도만 담은 기본값은 중복을 피한다.
-  /// - 제목이 비었거나 앱이 채운 기본값("2027 달력", "보리의 2027")이면: 이름이 있으면 "보리의", 없으면 nil(제목 줄 생략)
-  /// - 사용자가 직접 쓴 제목은 그대로 쓴다
+  /// 표지 제목 줄. 제목은 꾸미기의 표지 제목 칸 글자 그대로만 쓴다. 이름(subject.name)은 여기서 읽지 않는다.
+  /// - 제목이 비었거나 앱 기본값("2027 달력", 이 달력 연도)이면 nil(제목 줄 생략). 연도는 큰 글자로 따로 나온다
+  /// - 그 밖의 제목은 쓴 그대로 쓴다. 다른 연도의 "2026 달력"도 사용자가 쓴 글로 본다
   private func coverTitle(year: String) -> String? {
     let typed = (layout.project.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    let name = (layout.project.subject?.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    // 기본값은 이 달력 연도로만 판정한다. 다른 연도의 "2026 달력"은 사용자가 쓴 글로 보고 그대로 둔다
-    let isDefault = typed.isEmpty
-      || typed == "\(year) 달력"
-      || (!name.isEmpty && typed == "\(name)의 \(year)")
-    if !isDefault { return typed }
-    return name.isEmpty ? nil : "\(name)의"
+    if typed.isEmpty || typed == "\(year) 달력" { return nil }
+    return typed
   }
 
   /// 꽉 찬 표지 스크림(미리보기용 알파 그리기). 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
@@ -957,7 +952,7 @@ enum Renderer {
     let bounds = CGRect(origin: .zero, size: layout.pageSize)
     let format = UIGraphicsPDFRendererFormat()
     format.documentInfo = [
-      kCGPDFContextTitle as String: project.title ?? "\(project.calendarYear) 달력",
+      kCGPDFContextTitle as String: docTitle(project),
       kCGPDFContextCreator as String: "또 한 살",
     ]
     let renderer = UIGraphicsPDFRenderer(bounds: bounds, format: format)
@@ -1033,8 +1028,16 @@ enum Renderer {
 
   private static func label(_ i: Int) -> String { i == 0 ? "표지" : "\(i)월" }
 
+  /// PDF 제목과 파일 이름. 제목이 비면 "2027 달력", 제목에 연도가 없으면 뒤에 연도를 붙인다("보리의" → "보리의 2027")
+  private static func docTitle(_ p: RenderProject) -> String {
+    let t = (p.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let year = String(p.calendarYear)
+    if t.isEmpty { return "\(year) 달력" }
+    return t.contains(year) ? t : "\(t) \(year)"
+  }
+
   private static func fileName(_ p: RenderProject) -> String {
-    let base = (p.title?.isEmpty == false ? p.title! : "\(p.calendarYear) 달력")
+    let base = docTitle(p)
       .components(separatedBy: CharacterSet(charactersIn: "/\\?%*|\"<>:"))
       .joined()
     return "\(base) (\(p.page.preset)).pdf"

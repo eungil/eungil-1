@@ -196,7 +196,7 @@ export async function loadLastProject(): Promise<Saved | null> {
 /** 앱 설정 파일 (첫 실행 소개를 봤는지 같은 한 번짜리 기록) */
 const PREFS = 'prefs.json';
 
-type Prefs = { introSeen?: boolean };
+type Prefs = { introSeen?: boolean; gridHintSeen?: boolean };
 
 async function readPrefs(): Promise<Prefs> {
   try {
@@ -216,6 +216,16 @@ export async function hasSeenIntro(): Promise<boolean> {
 export async function markIntroSeen() {
   const prefs = await readPrefs();
   await new File(Paths.document, PREFS).write(JSON.stringify({ ...prefs, introSeen: true }));
+}
+
+/** 12달 화면 첫 진입 안내 띠를 이미 닫았는지. 읽지 못하면 닫았다고 본다(띠가 반복해서 뜨지 않게) */
+export async function hasSeenGridHint(): Promise<boolean> {
+  return (await readPrefs()).gridHintSeen === true;
+}
+
+export async function markGridHintSeen() {
+  const prefs = await readPrefs();
+  await new File(Paths.document, PREFS).write(JSON.stringify({ ...prefs, gridHintSeen: true }));
 }
 
 export function clearSession() {
@@ -238,16 +248,31 @@ function capSubject(subject: CalendarProject['subject'] | undefined): CalendarPr
 }
 
 /**
+ * 예전 저장본의 표지 제목은 이름과 붙어 있었다. 제목이 비었거나 옛 기본값("{이름}의 {연도}", "{연도} 달력")이고
+ * 이름이 있으면 "{이름}의"로 옮겨 표지가 바뀌지 않게 한다. 이름이 없으면 그대로 둔다(렌더러가 제목 줄을 생략한다).
+ * 이름 칸은 없어졌고 subject.name은 이 값만 쓰므로, 이 한 번으로 표지가 이름과 떨어진다.
+ */
+function migrateTitle(title: string, name: string, year: number): string {
+  const n = name.trim();
+  if (n === '') return title;
+  const t = title.trim();
+  if (t === '' || t === `${n}의 ${year}` || t === `${year} 달력`) return `${n}의`;
+  return title;
+}
+
+/**
  * 예전 버전에서 저장한 JSON에 없는 필드를 채운다. 사진 칸 치수가 바뀐 판형 값도 다시 맞춘다.
  * A3, 탁상형 값은 출시 범위 밖이라 A4 벽걸이로 바꾼다(QA-012). 이 단계에서 막아 두면 결제 뒤 렌더가 실패하지 않는다.
  */
 function migrate(p: CalendarProject): CalendarProject {
   const base = {
     ...p,
+    title: migrateTitle(p.title ?? '', p.subject?.name ?? '', p.calendarYear),
     page: PAGE_PRESETS[usablePreset(p.page?.preset)],
     template: effectiveTemplate(p.template),
     font: effectiveFont(p.font ?? 'sans'),
-    subject: capSubject(p.subject),
+    // 이름은 제목으로 한 번 옮겼으니 비운다. 남겨 두면 다음 실행 때 비운 제목이 "{이름}의"로 되살아난다(QA-105)
+    subject: { ...capSubject(p.subject), name: '' },
   };
   if (Array.isArray(p.anniversaries)) return base;
   // 예전 저장본: events와 birthday를 기념일 목록으로 옮기고 birthday는 비운다 (REV-1212-02 구조)

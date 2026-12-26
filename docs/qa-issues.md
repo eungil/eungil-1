@@ -853,3 +853,33 @@ Gilbert 결정 (12/19) 반영:
 - REV-006 확인: 검사 스크립트 `"smask":(` 들여쓰기는 그대로 남음(P3, 기능 영향 없음).
 - 정적 추적 OK: `design` 모달 해제 뒤 `preview`의 "꾸미기로 돌아가기"는 `router.back()`으로 design에 돌아간다. RESUME_STACK의 `/design`, `/preview`, `/export` 순서는 grid, design, preview, export와 맞다. `month/[month]`의 "다음 달"은 `replace`라 뒤로가기 한 번이면 열두 달로 돌아간다. 12월은 `headerRight`가 undefined라 버튼이 없다. `setSubjectName`과 `setPhotoRange`의 기본 제목 갱신은 `defaultTitle`과 같은 기준이다.
 - 미확인(기기): REV-001 JPEG CMYK 반전 여부, QA-101 메모리 피크, 표지 JPEG 용량 예상치 30MB와 70MB. 기기 절차 22절.
+
+## 리뷰 (2026-12-26, 미커밋 11개 파일: 기념일 휠, 표지 제목 분리, 온보딩 4장, 사용 안내 다시 보기, 첫 진입 띠, reviewer)
+
+검사: `npm run typecheck` 종료 0, `npx eslint .` 종료 0. P0, P1 없음, 직접 고친 파일 없음.
+확인한 것: 옛 저장본 이행(`migrateTitle`)은 옛 렌더 결과와 같은 표지를 낸다(빈 제목, "{이름}의 {연도}", "{연도} 달력" 세 경우 모두). 이행은 `loadLastProject`의 `migrate`로만 렌더 경로에 들어가고 다른 읽기 경로는 표지를 그리지 않는다. 이름을 쓰는 곳은 `Renderer.swift`의 `Subject` 디코드(무시됨)와 `storage.ts` 이행 한 곳뿐이다. 휠 일 범위는 `pickMonth`에서 `Math.min`으로 보정된다(2월 29일 포함). `draftOk`는 이름만 본다. 휠은 항상 값을 가지므로 맞다. `@react-native-picker/picker` 2.11.4는 `expo/bundledNativeModules.json`의 SDK 58 버전과 같다. 키, 토큰, 한자, 가운데점은 추가 줄에 없다. `coverTitle`은 이름을 읽지 않고 컴파일 문법에 문제가 없어 보인다(눈 검사). 작은 화면(SE 667pt)은 `winH` 계산과 페이지 세로 합이 맞고, 넘치면 ScrollView가 받는다.
+
+- REV-007 (P2): `hasSeenGridHint`와 `hasSeenIntro`는 `readPrefs`가 읽기 오류 때 `{}`를 돌려주므로 "읽지 못하면 닫았다고 본다"는 주석과 반대로 띠와 첫 소개가 다시 뜬다. 고침: 두 함수에서 읽기 실패를 잡아 `true`를 돌려준다. `hasSeenIntro`는 이번 변경 전부터 있던 동작이다.
+- REV-008 (P2): `Renderer.swift` 955행 `kCGPDFContextTitle`이 `project.title ?? "\(year) 달력"`이라서, 새 달력은 제목이 `""`이므로 PDF 메타데이터 Title이 빈 문자열이 된다. `fileName`처럼 `isEmpty`로 판정하면 된다. 표지에는 영향이 없다.
+- REV-009 (P2, 결정 필요): 이름이 있던 옛 저장본의 기본 제목은 이행 뒤 "보리의"가 된다. 표지는 그대로지만 내보내기 파일명이 "보리의 2027 (...).pdf"에서 "보리의 (...).pdf"로 바뀐다. 연도를 파일명에 남길지 정한다. 남기려면 이행값을 "보리의"가 아니라 "보리의 연도"로 두고 표지 판정도 맞춰야 한다.
+- REV-010 (P2): `setPhotoRange`는 제목이 `"{이전 연도} 달력"`과 같으면 지운다. 사용자가 직접 그 글을 썼다면 연도를 바꿀 때 지워진다. 기본 제목과 구별할 수 없으므로 의도된 동작인지 확인한다.
+- REV-011 (P3): `subject.name`은 새 코드에서 아무도 쓰지 않는다. 옛 값은 저장 파일과 스토어에 남고 이행이 읽을 때만 쓰인다. 이행 때 비워 두면 저장본이 정리된다. 기능 영향 없음.
+- REV-012 (P3): QA-104(이름 있는 달력의 "2027 달력" 직접 입력을 "이름의"로 덮는 문제)는 이름 칸과 `coverTitle`의 이름 분기가 없어져 해당 없음. QA-104는 닫아도 된다.
+
+### 빌드 18 정적 점검 (2026-12-26, hanhae-qa, 커밋 안 함, push 안 함)
+
+검사: `npm run typecheck` 종료 0, `npx eslint .` 종료 0, `swiftc -parse` 전 파일(`modules/calendar-core/ios/*.swift`) 오류 0. Swift 컴파일(SDK 링크와 타입 검사)은 이 맥에서 확인 못 함, EAS 빌드 18 로그에서 확인.
+P0: 없음. P1: QA-105 한 건을 직접 고침. P2 열림: REV-007, REV-010 (결정 필요).
+
+Gilbert 수정 반영 (REV-008, REV-009):
+- REV-008 처리됨: `Renderer.swift`에 `docTitle(_:)` 추가. PDF 메타 Title(`kCGPDFContextTitle`)이 빈 제목이면 "{연도} 달력"을 쓴다. 파일 이름도 같은 함수를 쓰므로 맞춰진다.
+- REV-009 처리됨: 같은 `docTitle`로 제목에 연도가 없으면 뒤에 연도를 붙인다("보리의" → "보리의 2027"). 파일 이름에 연도가 다시 들어간다. 이행 값을 바꾸지 않아도 되므로 표지는 그대로다. 기기 확인은 빌드 18 절차 23-8.
+
+- QA-105 (P1, 직접 고침): `migrate`의 `migrateTitle`은 `loadLastProject`마다 돈다. 이름이 남아 있으면 사용자가 표지 제목을 비우고 앱을 다시 켤 때 "{이름}의"가 되살아났다(빈 제목을 옛 기본값으로 판정). 고침: 이행 때 `subject.name`을 `''`로 비운다(`storage.ts` `migrate`). 이름은 새 코드에서 아무도 안 쓰므로 기능 영향 없다. 이행은 한 번만 일어난다(이름이 비면 `migrateTitle`은 제목을 그대로 둔다). 기기 확인: 빌드 18 절차 23-6, 23-7.
+- REV-011 처리됨: 이행 때 `subject.name`을 비우므로 저장본이 정리된다.
+- REV-012: 확인함, 닫음.
+
+REV-007 (P2, 열림): 아직 고치지 않았다. 띠와 첫 소개가 읽기 실패 때 다시 뜬다. 이번 빌드 범위 밖이라 Gilbert 판단 대기. 기기에서 띠가 반복되면 그때 고친다.
+REV-010 (P2, 결정 필요): 표지 제목이 "2026 달력"이었는데 기간 연도를 2027로 바꾸면 제목이 비워진다. 기본 제목으로 판정하는 동작이 의도인지 Gilbert 확인. 기기 절차 23-6의 5번.
+
+추가로 본 것 (눈 검사, 문제 없음): 휠 값은 항상 있으므로 `draftOk`는 이름만 본다. 월을 바꾸면 일은 `Math.min`으로 맞춘다(2월 29일은 28일로). `@react-native-picker/picker` 2.11.4는 `node_modules/expo/bundledNativeModules.json`(SDK 58)과 같은 버전이다. `A4_PRICE_FALLBACK`은 `store/pro.ts`에 있고 `export.tsx`와 `Intro.tsx`가 같이 쓴다. 작은 화면(667pt)은 조각 창 높이 `winH`가 207pt로 떨어지고 페이지는 ScrollView라 넘쳐도 잘리지 않는다(기기 확인 23-1).

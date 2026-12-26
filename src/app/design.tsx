@@ -1,43 +1,47 @@
+import { Picker } from '@react-native-picker/picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
 import { ANNIVERSARY_NAME_MAX, DAYS_IN_MONTH_PICK, MAX_ANNIVERSARIES } from '@/src/lib/anniversaries';
+import { seoulYmd } from '@/src/lib/dates';
 import { SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
 import type { Anniversary, TemplateId } from '@/src/types/project';
 
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+
 /**
- * 흐름의 두 번째 단계(12달 다음, 미리보기 전): 이름, 템플릿, 글꼴, 요일, 표지 제목, 기념일 목록.
+ * 흐름의 두 번째 단계(12달 다음, 미리보기 전): 표지 제목, 템플릿, 글꼴, 요일, 기념일 목록.
  * 기념일은 이름과 월, 일을 고른다. 연도는 받지 않고 매년 반복한다.
  */
 export default function DesignScreen() {
   const project = useProject((s) => s.project);
   const setDesign = useProject((s) => s.setDesign);
-  const setSubjectName = useProject((s) => s.setSubjectName);
   const addAnniversary = useProject((s) => s.addAnniversary);
   const updateAnniversary = useProject((s) => s.updateAnniversary);
   const removeAnniversary = useProject((s) => s.removeAnniversary);
 
   // 편집 중인 기념일: index가 null이면 새로 추가
   const [editing, setEditing] = useState<{ index: number | null } | null>(null);
-  const [draft, setDraft] = useState<{ name: string; month: number | null; day: number | null }>({
-    name: '',
-    month: null,
-    day: null,
+  // 휠은 항상 값을 가진다. 새 기념일은 오늘 날짜에서 시작한다
+  const [draft, setDraft] = useState<{ name: string; month: number; day: number }>(() => {
+    const t = seoulYmd();
+    return { name: '', month: t.month, day: t.day };
   });
 
   const year = project.calendarYear;
   const holidays = holidaysFor(year);
   const list = project.anniversaries;
   const full = list.length >= MAX_ANNIVERSARIES;
-  const draftOk = draft.name.trim() !== '' && draft.month !== null && draft.day !== null;
+  const draftOk = draft.name.trim() !== '';
 
   function openNew() {
-    setDraft({ name: '', month: null, day: null });
+    const t = seoulYmd();
+    setDraft({ name: '', month: t.month, day: t.day });
     setEditing({ index: null });
   }
 
@@ -48,7 +52,7 @@ export default function DesignScreen() {
   }
 
   function save() {
-    if (!editing || !draftOk || draft.month === null || draft.day === null) return;
+    if (!editing || !draftOk) return;
     const a: Anniversary = { name: draft.name.trim(), month: draft.month, day: draft.day };
     if (editing.index === null) addAnniversary(a);
     else updateAnniversary(editing.index, a);
@@ -62,20 +66,20 @@ export default function DesignScreen() {
   }
 
   function pickMonth(m: number) {
-    // 바뀐 달에 없는 날이면 날짜를 비운다
-    setDraft((d) => ({ ...d, month: m, day: d.day !== null && d.day <= DAYS_IN_MONTH_PICK[m - 1] ? d.day : null }));
+    // 바뀐 달의 마지막 날을 넘으면 마지막 날로 맞춘다
+    setDraft((d) => ({ ...d, month: m, day: Math.min(d.day, DAYS_IN_MONTH_PICK[m - 1]) }));
   }
 
   return (
     <Screen title="꾸미기">
-      <Label>이름</Label>
-      <Note>이름은 표지 제목에 들어가요. 비워도 돼요.</Note>
+      <Label>표지 제목</Label>
+      <Note>표지에 들어가요. 비워도 돼요.</Note>
       <TextInput
-        value={project.subject.name}
-        onChangeText={setSubjectName}
-        placeholder="예: 민지"
-        maxLength={12}
-        style={styles.nameInput}
+        value={project.title}
+        onChangeText={(title) => setDesign({ title })}
+        placeholder="예: 우리 가족의 한 해"
+        maxLength={24}
+        style={styles.titleInput}
       />
 
       <Label>템플릿</Label>
@@ -112,15 +116,6 @@ export default function DesignScreen() {
         <Chip label="월요일" on={project.weekStart === 'mon'} onPress={() => setDesign({ weekStart: 'mon' })} />
       </Row>
 
-      <Label>표지 제목</Label>
-      <TextInput
-        value={project.title}
-        onChangeText={(title) => setDesign({ title })}
-        placeholder={project.subject.name ? `${project.subject.name}의 ${year}` : `${year} 달력`}
-        maxLength={24}
-        style={styles.input}
-      />
-
       <Label>기념일</Label>
       <Note>
         매년 같은 날에 나와요. 생일, 결혼기념일처럼 월과 일만 고르면 돼요.
@@ -151,22 +146,29 @@ export default function DesignScreen() {
             maxLength={ANNIVERSARY_NAME_MAX}
             style={styles.input}
           />
-          <Label>월</Label>
-          <Row>
-            {Array.from({ length: 12 }, (_, i) => (
-              <Chip key={i} label={`${i + 1}월`} on={draft.month === i + 1} onPress={() => pickMonth(i + 1)} />
-            ))}
-          </Row>
-          <Label>일</Label>
-          <Row>
-            {draft.month === null ? (
-              <Note>먼저 월을 골라 주세요.</Note>
-            ) : (
-              Array.from({ length: DAYS_IN_MONTH_PICK[draft.month - 1] }, (_, i) => (
-                <Chip key={i} label={`${i + 1}`} on={draft.day === i + 1} onPress={() => setDraft((d) => ({ ...d, day: i + 1 }))} />
-              ))
-            )}
-          </Row>
+          <Label>월, 일</Label>
+          <View style={styles.wheels}>
+            <Picker
+              selectedValue={draft.month}
+              onValueChange={(m) => pickMonth(Number(m))}
+              accessibilityLabel="기념일 월"
+              style={styles.wheel}
+            >
+              {MONTHS.map((m) => (
+                <Picker.Item key={m} label={`${m}월`} value={m} />
+              ))}
+            </Picker>
+            <Picker
+              selectedValue={draft.day}
+              onValueChange={(d) => setDraft((x) => ({ ...x, day: Number(d) }))}
+              accessibilityLabel="기념일 일"
+              style={styles.wheel}
+            >
+              {Array.from({ length: DAYS_IN_MONTH_PICK[draft.month - 1] }, (_, i) => (
+                <Picker.Item key={i + 1} label={`${i + 1}일`} value={i + 1} />
+              ))}
+            </Picker>
+          </View>
           {draft.month === 2 && draft.day === 29 ? (
             <Note>윤년이 아닌 해에는 2월 28일에 나와요.</Note>
           ) : null}
@@ -180,7 +182,7 @@ export default function DesignScreen() {
             <Pressable onPress={() => setEditing(null)} accessibilityRole="button" style={styles.textBtn}>
               <Text style={{ color: colors.quiet, fontWeight: '600' }}>취소</Text>
             </Pressable>
-            <Pressable onPress={save} disabled={!draftOk} accessibilityRole="button" style={styles.textBtn}>
+            <Pressable onPress={save} disabled={!draftOk} accessibilityRole="button" accessibilityState={{ disabled: !draftOk }} style={styles.textBtn}>
               <Text style={{ color: draftOk ? colors.accent : colors.quiet, fontWeight: '600' }}>저장</Text>
             </Pressable>
           </Row>
@@ -235,7 +237,9 @@ const styles = StyleSheet.create({
   tplName: { fontSize: 14, fontWeight: '600', color: colors.ink },
   tplDesc: { fontSize: 11, color: colors.quiet, textAlign: 'center' },
   input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
-  nameInput: { borderWidth: 2, borderColor: colors.accent, borderRadius: 12, padding: 14, fontSize: 18, fontWeight: '600', color: colors.ink },
+  titleInput: { borderWidth: 2, borderColor: colors.accent, borderRadius: 12, padding: 14, fontSize: 18, fontWeight: '600', color: colors.ink },
+  wheels: { flexDirection: 'row', gap: 8 },
+  wheel: { flex: 1 },
   event: {
     flexDirection: 'row',
     justifyContent: 'space-between',

@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
 import { Button, colors, Note, PrintBadge, printColor, Row, Screen } from '@/src/components/ui';
 import { photoMonthOf } from '@/src/lib/render';
+import { hasSeenGridHint, markGridHintSeen } from '@/src/lib/storage';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
 import { useProject } from '@/src/store/project';
 
@@ -18,7 +19,18 @@ export default function GridScreen() {
   const applyPicks = useProject((s) => s.applyPicks);
   const updateMonth = useProject((s) => s.updateMonth);
   const [busy, setBusy] = useState(false);
+  // 첫 진입 안내 띠. 읽기 전에는 안 보이고, 닫으면 다시 나오지 않는다
+  const [hint, setHint] = useState(false);
   usePrintChecks();
+
+  useEffect(() => {
+    hasSeenGridHint().then((seen) => setHint(!seen), () => {});
+  }, []);
+
+  function closeHint() {
+    setHint(false);
+    markGridHintSeen().catch(() => {});
+  }
 
   const { months, cover, photoRange, subject } = project;
   const used = new Set(months.map((m) => m.assetId).filter(Boolean));
@@ -68,7 +80,23 @@ export default function GridScreen() {
 
   return (
     <Screen title="달마다 한 장" lead="달을 눌러 사진을 바꾸거나 자를 수 있어요.">
-      <Pressable onPress={changeSetup} disabled={busy} hitSlop={8} style={styles.setup}>
+      {hint ? (
+        <View style={styles.hint} accessibilityRole="alert">
+          <Text style={styles.hintTitle}>달을 눌러 사진을 바꿔요</Text>
+          <Text style={styles.hintBody}>직접 고른 달은 다시 추천해도 그대로예요.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="안내 닫기" onPress={closeHint} hitSlop={8} style={styles.hintOk}>
+            <Text style={styles.hintOkText}>알겠어요</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <Pressable
+        onPress={changeSetup}
+        disabled={busy}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="기간, 주인공 바꾸기"
+        style={styles.setup}
+      >
         <Text style={styles.setupText}>기간, 주인공 바꾸기</Text>
       </Pressable>
       <Link href={{ pathname: '/month/[month]', params: { month: 'cover' } }} asChild>
@@ -137,7 +165,12 @@ export default function GridScreen() {
 }
 
 const styles = StyleSheet.create({
-  setup: { alignSelf: 'flex-start', paddingVertical: 4 },
+  hint: { backgroundColor: colors.soft, borderLeftWidth: 4, borderLeftColor: colors.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  hintTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  hintBody: { fontSize: 13, lineHeight: 19, color: colors.quiet, marginTop: 3 },
+  hintOk: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginTop: 2 },
+  hintOkText: { fontSize: 14, fontWeight: '600', color: colors.accent },
+  setup: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   setupText: { fontSize: 14, fontWeight: '600', color: colors.accent },
   cover: {
     height: 120,
@@ -157,7 +190,7 @@ const styles = StyleSheet.create({
   labelBox: { padding: 6, backgroundColor: '#ffffffcc' },
   label: { fontSize: 13, fontWeight: '600', color: colors.ink },
   sub: { fontSize: 10, color: colors.quiet },
-  borrow: { paddingVertical: 4 },
+  borrow: { minHeight: 44, justifyContent: 'center' },
   borrowText: { fontSize: 11, color: colors.accent, textAlign: 'center' },
   warn: { fontSize: 11, color: colors.quiet, textAlign: 'center', paddingVertical: 4 },
 });

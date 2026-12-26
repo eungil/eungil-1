@@ -11,6 +11,9 @@ import {
   writeProCache,
 } from '@/src/lib/purchase';
 
+/** 벽걸이 A4 가격을 스토어에서 못 받았을 때 보이는 대체 문구. 온보딩과 인쇄 파일 화면이 같이 쓴다 */
+export const A4_PRICE_FALLBACK = '₩9,900';
+
 /** checking: 아직 StoreKit에 묻지 못했다. 이때는 무료로 취급한다(내보내기 잠금) */
 export type ProStatus = 'checking' | 'free' | 'pro';
 

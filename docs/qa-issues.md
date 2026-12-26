@@ -883,3 +883,5 @@ REV-007 (P2, 열림): 아직 고치지 않았다. 띠와 첫 소개가 읽기 �
 REV-010 (P2, 결정 필요): 표지 제목이 "2026 달력"이었는데 기간 연도를 2027로 바꾸면 제목이 비워진다. 기본 제목으로 판정하는 동작이 의도인지 Gilbert 확인. 기기 절차 23-6의 5번.
 
 추가로 본 것 (눈 검사, 문제 없음): 휠 값은 항상 있으므로 `draftOk`는 이름만 본다. 월을 바꾸면 일은 `Math.min`으로 맞춘다(2월 29일은 28일로). `@react-native-picker/picker` 2.11.4는 `node_modules/expo/bundledNativeModules.json`(SDK 58)과 같은 버전이다. `A4_PRICE_FALLBACK`은 `store/pro.ts`에 있고 `export.tsx`와 `Intro.tsx`가 같이 쓴다. 작은 화면(667pt)은 조각 창 높이 `winH`가 207pt로 떨어지고 페이지는 ScrollView라 넘쳐도 잘리지 않는다(기기 확인 23-1).
+
+REV-010 닫음 (12/26 Gilbert 결정): 연도만 든 옛 제목("2026 달력")은 연도를 바꾸면 비우는 지금 동작 유지. 옛 연도가 박힌 제목이 남는 쪽이 더 이상하다.

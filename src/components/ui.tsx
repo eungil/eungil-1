@@ -3,16 +3,33 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { PrintCheck } from '@/modules/calendar-core';
 
+// 따뜻한 가족 앨범 방향 (목업 1장 토큰 그대로). 라이트 모드 고정(app.json userInterfaceStyle: light)
 export const colors = {
-  ink: '#1c1c1e',
-  quiet: '#6b6b70',
-  line: '#e5e5ea',
-  accent: '#d9480f',
-  bg: '#ffffff',
-  soft: '#f5f5f7',
-  warn: '#f2b705',
-  bad: '#e03131',
-  ok: '#2f9e44',
+  ink: '#2E2A24', // 본문 글자
+  quiet: '#6E6358', // 보조 글자 (크림 위 5.1:1)
+  line: '#D8CBB3', // 선, 테두리 (글자에 쓰지 않음)
+  accent: '#3F5B4A', // 강조, 버튼 (흰 글자 대신 surface 글자 7.4:1)
+  bg: '#F5EEDF', // 앱 배경, 크림 종이
+  surface: '#FBF7EE', // 카드, 패널, 입력칸, 버튼 글자색
+  soft: '#FBF7EE', // 카드 채움 (surface와 같은 값, 이전 이름 유지)
+  warn: '#7A5200', // 경고 글자, 경고 표시 (노랑 바탕 금지)
+  bad: '#A3261E', // 오류
+  ok: '#3F5B4A', // 통과 표시 (강조와 같음)
+  holiday: '#A8322A', // 공휴일 (달력 전용)
+  sat: '#2F5E7E', // 토요일 (달력 전용)
+  anniv: '#8C4A1E', // 사용자 기념일 (달력 전용)
+  photo1: '#B8A387', // 사진 칸 자리 색 (목업 photo-new)
+  photo2: '#A9B09A',
+  photo3: '#C9AE93',
+};
+
+// 글꼴. 제목은 고운바탕, 본문과 숫자와 버튼은 Pretendard. app.json expo-font 번들의 PostScript 이름
+export const font = {
+  serif: 'GowunBatang-Regular',
+  regular: 'Pretendard-Regular',
+  medium: 'Pretendard-Medium',
+  semi: 'Pretendard-SemiBold',
+  bold: 'Pretendard-Bold',
 };
 
 export function Screen({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
@@ -53,7 +70,7 @@ export function Button({
         (pressed || disabled) && { opacity: 0.6 },
       ]}
     >
-      <Text style={[styles.buttonLabel, { color: primary ? '#fff' : colors.ink }]}>{label}</Text>
+      <Text style={[styles.buttonLabel, { color: primary ? colors.surface : colors.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -66,7 +83,7 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
       onPress={onPress}
       style={[styles.chip, on && styles.chipOn]}
     >
-      <Text style={[styles.chipLabel, on && { color: '#fff' }]}>{label}</Text>
+      <Text style={[styles.chipLabel, on && { color: colors.surface }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -126,25 +143,25 @@ export function Stepper({ value, onChange, format }: { value: number; onChange: 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 24, paddingBottom: 48 },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink },
-  lead: { fontSize: 16, lineHeight: 23, color: colors.quiet, marginTop: 8 },
+  title: { fontFamily: font.serif, fontSize: 30, lineHeight: 37, color: colors.ink },
+  lead: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: colors.quiet, marginTop: 8 },
   body: { marginTop: 24, gap: 12 },
-  button: { borderRadius: 12, paddingVertical: 15, alignItems: 'center' },
+  button: { borderRadius: 8, paddingVertical: 15, alignItems: 'center' },
   primary: { backgroundColor: colors.accent },
-  secondary: { backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
-  buttonLabel: { fontSize: 16, fontWeight: '600' },
-  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16 },
+  secondary: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
+  buttonLabel: { fontFamily: font.semi, fontSize: 16 },
+  chip: { borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: colors.surface },
   chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipLabel: { fontSize: 15, color: colors.ink },
+  chipLabel: { fontFamily: font.regular, fontSize: 15, color: colors.ink },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
-  label: { fontSize: 13, fontWeight: '600', color: colors.quiet, marginTop: 12 },
-  note: { fontSize: 14, lineHeight: 20, color: colors.quiet },
+  label: { fontFamily: font.semi, fontSize: 13, color: colors.quiet, marginTop: 12 },
+  note: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.quiet },
   track: { height: 6, borderRadius: 3, backgroundColor: colors.line, overflow: 'hidden' },
   fill: { height: 6, backgroundColor: colors.accent },
-  badge: { position: 'absolute', top: 6, right: 6, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
-  badgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 12 },
+  badge: { position: 'absolute', top: 6, right: 6, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
+  badgeText: { fontFamily: font.bold, fontSize: 10, color: colors.surface },
+  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, borderRadius: 8, backgroundColor: colors.surface },
   stepBtn: { paddingHorizontal: 16, paddingVertical: 10 },
-  stepText: { fontSize: 22, color: colors.ink },
-  stepValue: { minWidth: 88, textAlign: 'center', fontSize: 16, fontWeight: '600', color: colors.ink },
+  stepText: { fontFamily: font.regular, fontSize: 22, color: colors.ink },
+  stepValue: { minWidth: 88, textAlign: 'center', fontFamily: font.semi, fontSize: 16, color: colors.ink },
 });

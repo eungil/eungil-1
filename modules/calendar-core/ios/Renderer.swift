@@ -113,24 +113,27 @@ enum FontNames {
   static let sansMedium = "Pretendard-Medium"
   static let sansSemiBold = "Pretendard-SemiBold"
   static let sansBold = "Pretendard-Bold"
+  /// 명조는 Regular 하나만 번들한다(고운바탕, OFL 1.1, 예약 글꼴 이름 없음). 없으면 고딕으로 대체한다(Fonts 참고)
   static let serifRegular = "GowunBatang-Regular"
-  static let serifBold = "GowunBatang-Bold"
 
   static let sans: [String] = [sansRegular, sansMedium, sansSemiBold, sansBold]
-  static let serif: [String] = [serifRegular, serifBold]
 }
 
-/// 색 (templates.md 2절). 순수 검정 금지, 본문은 #222222.
-/// CMYK 값(0~1). RGB 원색을 옮긴 임시 값이라 인쇄소 교정지로 확인해야 한다(docs/design/templates.md 색 표).
-/// 본문 검정은 K100만(리치 블랙 금지). 회색 계열은 K만 쓴다.
+/// 색 (목업 "따뜻한 가족 앨범", 정본 brand/index.html 색 토큰과 "인쇄 색과 종이 판단" 표).
+/// CMYK 값(0~1)은 목업 RGB 토큰의 근사다. 인쇄소 교정지로 확인해야 한다.
+/// 글자는 K 단색만 쓴다(리치 블랙 금지, 작은 글자가 색판 어긋남에 번지지 않게). 목업 CMY 보정은 글자에 넣지 않는다.
+/// 크림 배경(#F5EEDF)은 잉크로 깔지 않는다. 종이색에 맡긴다. 흰 종이 기준으로 그린다(미리보기도 같다).
 enum Palette {
-  static let ink = PrintInk(c: 0, m: 0, y: 0, k: 1)            // 기존 #222222 → 본문 K100
-  static let quiet = PrintInk(c: 0, m: 0, y: 0, k: 0.6)        // #6E6E73
-  static let red = PrintInk(c: 0, m: 0.92, y: 0.88, k: 0.05)   // #C62828
-  static let blue = PrintInk(c: 0.86, m: 0.55, y: 0, k: 0.02)  // #1C66BF
-  static let accent = PrintInk(c: 0, m: 0.80, y: 0.94, k: 0.12) // #B53B0B
-  static let line = PrintInk(c: 0, m: 0, y: 0, k: 0.4)         // #9A9AA0
-  static let photoMissing = PrintInk(c: 0, m: 0, y: 0, k: 0.08) // #E9EBEE
+  static let ink = PrintInk(c: 0, m: 0, y: 0, k: 0.85)         // 목업 잉크 #2E2A24, 본문 K85(목업 "인쇄는 K85 근사")
+  static let quiet = PrintInk(c: 0, m: 0, y: 0, k: 0.55)       // 목업 #6E6358, 보조 글자 K55
+  static let red = PrintInk(c: 0.10, m: 0.90, y: 0.80, k: 0.05)   // 목업 #A8322A 공휴일, 일요일
+  static let blue = PrintInk(c: 0.85, m: 0.50, y: 0.25, k: 0.20)  // 목업 #2F5E7E 토요일
+  static let accent = PrintInk(c: 0, m: 0.65, y: 0.90, k: 0.30)   // 목업 #8C4A1E 사용자 기념일
+  /// 요일 구분선 0.3pt. 목업 #B9AB90을 CMYK로 옮기면 K가 낮아 얇은 선이 흐려지므로, 목업 규칙 "선은 K45 이상"을 따른다
+  static let line = PrintInk(c: 0, m: 0.07, y: 0.22, k: 0.45)
+  /// 목업 #FBF7EE. 꽉 찬 월 패널과 표지 제목 띠. 불투명 채우기만 쓴다
+  static let surface = PrintInk(c: 0, m: 0.02, y: 0.05, k: 0)
+  static let photoMissing = PrintInk(c: 0, m: 0, y: 0, k: 0.08) // 사진이 없는 칸
   /// 폴라로이드(숨김) 전용
   static let paper = PrintInk(c: 0, m: 0.02, y: 0.05, k: 0)    // #FAF7F2
 }
@@ -228,14 +231,13 @@ struct SheetSpec {
   let fullbleed: MonthSpec
   /// 미니멀 표지 사진 칸 (x, y, w, h)
   let coverPhoto: (x: Double, y: Double, w: Double, h: Double)
-  /// 미니멀 표지 제목 칸. 예전 연도 자리(위치, 폭, 크기)를 그대로 쓴다. size는 시작 글자 크기
+  /// 미니멀 표지 제목 칸(한 줄). 목업 스펙: y268, 명조 40pt 시작. size는 시작 글자 크기
   let coverTitleBox: TextBox
-  /// 미니멀 표지 제목이 줄어들 수 있는 최소 글자 크기(예전 제목 크기)
+  /// 미니멀 표지 제목이 줄어들 수 있는 최소 글자 크기. 넘치면 이 크기까지 줄이고, 그래도 안 들면 경고
   let coverTitleMinSize: CGFloat
-  /// 풀블리드 표지: 그라데이션 시작, 끝 y
-  let gradientTop: Double
-  let gradientBottom: Double
-  /// 풀블리드 표지 제목 칸. 예전 연도 자리를 쓴다. size는 시작 글자 크기
+  /// 풀블리드 표지 제목 띠(불투명 크림)의 윗변(재단선 기준 mm). 띠는 이 y부터 아래 재단 끝까지
+  let bandTopMm: Double
+  /// 풀블리드 표지 제목 칸(한 줄). 목업 좌표: 띠 안 y266, 명조 34pt 시작
   let fbTitleBox: TextBox
   let fbTitleMinSize: CGFloat
   /// 풀블리드 가로 원본에 "세로 사진을 고르면" 힌트를 띄우는 실효 dpi 기준 (A4 250, B5 300, 14-7절)
@@ -247,10 +249,10 @@ struct SheetSpec {
     preset: "wall-a4", widthMm: 210, heightMm: 297,
     minimal: MonthSpec.minimal, fullbleed: MonthSpec.fullbleed,
     coverPhoto: (x: 15, y: 15, w: 180, h: 240),
-    coverTitleBox: TextBox(x: 15, width: 180, heightMm: 19, anchor: .top(268), size: 54),
-    coverTitleMinSize: 16,
-    gradientTop: 140, gradientBottom: 230,
-    fbTitleBox: TextBox(x: 15, width: 180, heightMm: 21, anchor: .top(266), size: 60),
+    coverTitleBox: TextBox(x: 15, width: 180, heightMm: 19, anchor: .top(268), size: 40),
+    coverTitleMinSize: 20,
+    bandTopMm: 230,
+    fbTitleBox: TextBox(x: 15, width: 180, heightMm: 21, anchor: .top(266), size: 34),
     fbTitleMinSize: 20,
     landscapeHintDpi: 250,
     fullbleedDpiIncludesBleed: false
@@ -260,11 +262,12 @@ struct SheetSpec {
     preset: "b5", widthMm: 182, heightMm: 257,
     minimal: MonthSpec.minimalB5, fullbleed: MonthSpec.fullbleedB5,
     coverPhoto: (x: 13, y: 15, w: 156, h: 208),
+    // B5 목업은 없다. A4 목업 비율(띠 230/297)로 옮긴 임시 값이라 교정 전에 확인해야 한다
     coverTitleBox: TextBox(x: 13, width: 156, heightMm: 19, anchor: .baseline(247), size: 40),
-    coverTitleMinSize: 16,
-    gradientTop: 121, gradientBottom: 200,
-    fbTitleBox: TextBox(x: 13, width: 156, heightMm: 23, anchor: .baseline(247), size: 52),
-    fbTitleMinSize: 18,
+    coverTitleMinSize: 20,
+    bandTopMm: 199,
+    fbTitleBox: TextBox(x: 13, width: 156, heightMm: 23, anchor: .baseline(247), size: 34),
+    fbTitleMinSize: 20,
     landscapeHintDpi: 300,
     fullbleedDpiIncludesBleed: true
   )
@@ -329,15 +332,10 @@ struct Layout {
     CGRect(x: px(x), y: py(y), width: mm(w), height: mm(h))
   }
 
-  /// 표지 제목 칸(페이지 pt). 아래 끝은 연도 칸의 아래 끝(top 앵커는 윗변+높이, baseline 앵커는 기준선)에 맞추고,
-  /// 위쪽 한계 topMm(재단선 기준 mm)까지 자란다.
-  func coverTitleRect(_ box: SheetSpec.TextBox, topMm: Double) -> CGRect {
-    let bottomMm: Double
-    switch box.anchor {
-    case .top(let v): bottomMm = v + box.heightMm
-    case .baseline(let v): bottomMm = v
-    }
-    return mmRect(box.x, topMm, box.width, bottomMm - topMm)
+  /// 풀블리드 표지 제목 띠(페이지 pt). 윗변은 bandTopMm, 아래와 좌우는 도련까지 간다. 불투명으로 채운다.
+  func coverBandRect() -> CGRect {
+    let top = py(sheet.bandTopMm)
+    return CGRect(x: 0, y: top, width: pageSize.width, height: pageSize.height - top)
   }
 
   /// 글자 상자. 기준선 앵커면 기준선 y에 글자 기준선이 오도록 윗변을 글꼴 ascender만큼 올린다.
@@ -444,9 +442,11 @@ struct Layout {
 
 // MARK: - 글꼴
 
-/// 글꼴 로딩. 필요한 글꼴이 모두 있는지 먼저 확인한다. 확인 뒤에는 이름이 있다고 보고 바로 쓴다.
+/// 글꼴 선택. 명조(고운바탕 Regular)는 표지 제목, 월 숫자, 영문 월 이름에만 쓴다. 날짜, 요일, 라벨은 고딕.
+/// 고딕은 verify()로 있는지 먼저 확인한다. 명조 파일이 없으면 그 자리만 고딕으로 대체하고 에러로 멈추지 않는다.
+/// project.font는 더 이상 보지 않는다(앱의 명조 옵션은 SERIF_ENABLED로 꺼져 있었다).
 struct Fonts {
-  let serif: Bool
+  static var serifAvailable: Bool { UIFont(name: FontNames.serifRegular, size: 10) != nil }
 
   enum SansWeight {
     case regular, medium, semiBold, bold
@@ -460,27 +460,31 @@ struct Fonts {
     }
   }
 
-  /// 쓸 글꼴이 앱에 없으면 FontMissingException. 렌더 시작 전에 부른다.
-  static func verify(serif: Bool) throws {
-    let names = FontNames.sans + (serif ? FontNames.serif : [])
-    for n in names where UIFont(name: n, size: 10) == nil {
+  /// 고딕 글꼴이 앱에 없으면 FontMissingException. 렌더 시작 전에 부른다. 명조는 없어도 막지 않는다(대체 있음).
+  static func verify() throws {
+    for n in FontNames.sans where UIFont(name: n, size: 10) == nil {
       throw FontMissingException(n)
     }
   }
 
   func sans(_ size: CGFloat, _ weight: SansWeight) -> UIFont { named(weight.name, size) }
 
-  /// 표지 제목. 명조 옵션이면 Gowun Batang Bold
+  /// 표지 제목(명조 Regular). 명조가 없으면 고딕 SemiBold
   func title(_ size: CGFloat) -> UIFont {
-    serif ? named(FontNames.serifBold, size) : named(FontNames.sansSemiBold, size)
+    Self.serifAvailable ? named(FontNames.serifRegular, size) : named(FontNames.sansSemiBold, size)
   }
 
-  /// 영문 월 이름. 명조 옵션이면 Gowun Batang Regular
+  /// 월 숫자(명조 Regular). 명조가 없으면 고딕 Bold
+  func numeral(_ size: CGFloat) -> UIFont {
+    Self.serifAvailable ? named(FontNames.serifRegular, size) : named(FontNames.sansBold, size)
+  }
+
+  /// 영문 월 이름(명조 Regular). 명조가 없으면 고딕 Medium
   func monthName(_ size: CGFloat) -> UIFont {
-    serif ? named(FontNames.serifRegular, size) : named(FontNames.sansMedium, size)
+    Self.serifAvailable ? named(FontNames.serifRegular, size) : named(FontNames.sansMedium, size)
   }
 
-  /// verify()를 먼저 거쳐서 여기서 nil이 나오지 않는다. 시스템 글꼴 값은 형식상의 기본값이다.
+  /// verify()를 먼저 거쳐서 고딕은 여기서 nil이 나오지 않는다. 명조는 serifAvailable로 확인한 뒤에만 부른다.
   private func named(_ name: String, _ size: CGFloat) -> UIFont {
     UIFont(name: name, size: size) ?? UIFont.systemFont(ofSize: size)
   }
@@ -499,7 +503,7 @@ final class PageDrawer {
 
   init(layout: Layout, cmyk: Bool = false) {
     self.layout = layout
-    self.fonts = Fonts(serif: layout.project.font == "serif")
+    self.fonts = Fonts()
     self.cmyk = cmyk
   }
 
@@ -524,29 +528,18 @@ final class PageDrawer {
   // MARK: 표지, 월
 
   /// 표지. 연도는 자동으로 넣지 않는다. 글자는 꾸미기에서 쓴 표지 제목뿐이고, 제목이 비면 사진만 나온다.
+  /// 꽉 찬 표지는 사진 위에 불투명 크림 띠를 깔고 그 안에 제목을 쓴다. 그라데이션과 투명 효과는 쓰지 않는다.
   /// 반환값은 PDF 경고 문구(제목이 너무 길어 잘린 경우)
   private func drawCover(image: CGImage?, ctx: CGContext) -> [String] {
-    let frame = layout.photoFrame(cover: true)
-    if cmyk && layout.template == "fullbleed" {
-      drawFlattenedFullbleedCover(image: image, ctx: ctx)
-    } else {
-      drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
-    }
-
     let sheet = layout.sheet
-    if layout.template == "fullbleed" {
-      // PDF에서는 스크림이 평탄화 비트맵에 이미 들어 있다. 미리보기만 여기서 알파로 그린다.
-      if !cmyk { drawScrim(ctx: ctx) }
-      guard let title = coverTitleText() else { return [] }
-      // 그라데이션 시작에서 10mm 아래까지 위로 자란다
-      return drawCoverTitle(title, box: sheet.fbTitleBox, minSize: sheet.fbTitleMinSize,
-                            topMm: sheet.gradientTop + 10, color: PrintInk.white, font: fonts.title)
-    }
+    drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: ctx)
     guard let title = coverTitleText() else { return [] }
-    // 미니멀은 사진 아래 3mm까지 위로 자란다
-    let photo = sheet.coverPhoto
-    return drawCoverTitle(title, box: sheet.coverTitleBox, minSize: sheet.coverTitleMinSize,
-                          topMm: photo.y + photo.h + 3, color: Palette.ink, font: fonts.title)
+    if layout.template == "fullbleed" {
+      ctx.setFillColor(Palette.surface.cg)
+      ctx.fill(layout.coverBandRect())
+      return drawCoverTitle(title, box: sheet.fbTitleBox, minSize: sheet.fbTitleMinSize, color: Palette.ink, font: fonts.title)
+    }
+    return drawCoverTitle(title, box: sheet.coverTitleBox, minSize: sheet.coverTitleMinSize, color: Palette.ink, font: fonts.title)
   }
 
   /// 표지 제목 글. 꾸미기의 표지 제목 칸 글자 그대로만 쓴다(앞뒤 공백만 뺀다). 이름(subject.name)은 여기서 읽지 않는다.
@@ -556,99 +549,42 @@ final class PageDrawer {
     return typed.isEmpty ? nil : typed
   }
 
-  /// 제목 한 덩어리를 연도 자리에 그린다. 글자 크기는 시작 크기에서 1pt씩 줄여 2줄 안에 드는 가장 큰 크기로 맞춘다.
+  /// 제목 한 줄을 칸 시작 위치(box.anchor)에 그린다. 글자 크기는 시작 크기에서 1pt씩 줄여 칸 폭에 드는 가장 큰 크기로 맞춘다.
   /// 최소 크기에서도 안 들면 말줄임으로 끊기므로 경고를 낸다. 미리보기와 PDF가 같은 코드를 탄다.
   private func drawCoverTitle(
     _ title: String,
     box: SheetSpec.TextBox,
     minSize: CGFloat,
-    topMm: Double,
     color: PrintInk,
     font: (CGFloat) -> UIFont
   ) -> [String] {
-    let rect = layout.coverTitleRect(box, topMm: topMm)
-    let size = Self.fitCoverTitle(title, width: rect.width, height: rect.height, start: box.size, minSize: minSize, font: font)
-    text(title, in: rect, font: font(size), color: color, lines: 2, align: .left, bottom: true, lineMultiple: Self.titleLineMultiple)
-    if !Self.titleFits(title, width: rect.width, height: rect.height, font: font(size)) {
+    let width = layout.mm(box.width)
+    let size = Self.fitCoverTitle(title, width: width, start: box.size, minSize: minSize, font: font)
+    let f = font(size)
+    text(title, in: layout.textRect(box, font: f), font: f, color: color)
+    if !Self.titleFits(title, width: width, font: f) {
       return ["표지 제목이 너무 길어 끝이 잘렸어요. 짧게 바꿔 주세요"]
     }
     return []
   }
 
-  /// 제목 줄 간격(여러 줄 글자 칸 높이 계산과 그리기에 같이 쓴다)
-  static let titleLineMultiple: CGFloat = 1.3
-
-  /// 2줄 안에 드는 가장 큰 글자 크기. start에서 1pt씩 내려가다 minSize에서 멈춘다.
-  static func fitCoverTitle(_ s: String, width: CGFloat, height: CGFloat, start: CGFloat, minSize: CGFloat, font: (CGFloat) -> UIFont) -> CGFloat {
+  /// 한 줄이 칸 폭에 드는 가장 큰 글자 크기. start에서 1pt씩 내려가다 minSize에서 멈춘다.
+  static func fitCoverTitle(_ s: String, width: CGFloat, start: CGFloat, minSize: CGFloat, font: (CGFloat) -> UIFont) -> CGFloat {
     var size = start
     while size > minSize {
-      if titleFits(s, width: width, height: height, font: font(size)) { return size }
+      if titleFits(s, width: width, font: font(size)) { return size }
       size -= 1
     }
     return minSize
   }
 
-  /// 글이 칸 안에 2줄 이하로 전부 들어가는지. GlyphText.drawMulti와 같은 CoreText 설정으로 잰다.
-  static func titleFits(_ s: String, width: CGFloat, height: CGFloat, font: UIFont) -> Bool {
-    let style = NSMutableParagraphStyle()
-    style.alignment = .left
-    style.lineBreakMode = .byWordWrapping
-    style.lineHeightMultiple = titleLineMultiple
+  /// 글이 칸 폭 안에 한 줄로 전부 들어가는지. GlyphText와 같은 CoreText 줄 계산(글꼴 대체 포함)으로 잰다.
+  static func titleFits(_ s: String, width: CGFloat, font: UIFont) -> Bool {
     let attrs: [NSAttributedString.Key: Any] = [
       NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(font.fontName as CFString, font.pointSize, nil),
-      .paragraphStyle: style,
     ]
-    let str = NSAttributedString(string: s, attributes: attrs)
-    let frame = CTFramesetterCreateFrame(
-      CTFramesetterCreateWithAttributedString(str), CFRangeMake(0, 0),
-      CGPath(rect: CGRect(x: 0, y: 0, width: width, height: height), transform: nil), nil
-    )
-    let lines = CTFrameGetLines(frame) as! [CTLine]
-    let visible = CTFrameGetVisibleStringRange(frame)
-    return lines.count <= 2 && visible.location + visible.length >= str.length
-  }
-
-  /// 꽉 찬 표지 스크림(미리보기용 알파 그리기). 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
-  private func drawScrim(ctx: CGContext) {
-    let sheet = layout.sheet
-    let pageH = layout.pageSize.height
-    let yTop = layout.py(sheet.gradientTop), yBottom = layout.py(sheet.gradientBottom)
-    if let g = CGGradient(
-      colorsSpace: CGColorSpaceCreateDeviceRGB(),
-      colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 0.6).cgColor] as CFArray,
-      locations: [0, 1]
-    ) {
-      ctx.saveGState()
-      ctx.clip(to: CGRect(x: 0, y: yTop, width: layout.pageSize.width, height: yBottom - yTop))
-      ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: yTop), end: CGPoint(x: 0, y: yBottom), options: [])
-      ctx.restoreGState()
-    }
-    ctx.setFillColor(CGColor(gray: 0, alpha: 0.6))
-    ctx.fill(CGRect(x: 0, y: yBottom, width: layout.pageSize.width, height: pageH - yBottom))
-  }
-
-  /// PDF 꽉 찬 표지: 사진, 스크림을 300dpi RGB 비트맵 한 장에 합쳐 굳힌 뒤 CMYK 이미지로 넣는다.
-  /// PDF에 투명 그룹, SMask, 알파 채우기가 남지 않는다. 글자는 이 위에 벡터로 그린다.
-  private func drawFlattenedFullbleedCover(image: CGImage?, ctx: CGContext) {
-    let s = CGFloat(Layout.printDpi / 72)
-    let size = layout.pageSize
-    let pw = Int((size.width * s).rounded()), ph = Int((size.height * s).rounded())
-    guard let bmp = CGContext(
-      data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0,
-      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-    ) else {
-      drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: ctx)
-      return
-    }
-    // 위에서 아래로 쓰는 좌표(pt)를 픽셀로 옮긴다
-    bmp.translateBy(x: 0, y: CGFloat(ph))
-    bmp.scaleBy(x: s, y: -s)
-    drawPhoto(image, crop: layout.project.cover.crop, frame: layout.photoFrame(cover: true), ctx: bmp, toCMYK: false)
-    drawScrim(ctx: bmp)
-    guard let flat = bmp.makeImage(), let cmykImage = PrintImage.cmyk(flat) else { return }
-    // JPEG 압축본이 실패하면 CMYK 비트맵 그대로 쓴다
-    let picture = PrintImage.jpeg(cmykImage) ?? cmykImage
-    PrintImage.draw(picture, in: CGRect(origin: .zero, size: size), ctx: ctx)
+    let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: attrs))
+    return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)) <= width
   }
 
   // MARK: 월 페이지
@@ -657,8 +593,8 @@ final class PageDrawer {
     let frame = layout.photoFrame(cover: false)
     drawPhoto(image, crop: layout.project.photo(at: month).crop, frame: frame, ctx: ctx)
     if let px = spec.panelX, let py = spec.panelY, let pw = spec.panelW, let ph = spec.panelH {
-      // 불투명 흰 패널(직사각형). 투명도를 쓰지 않아 PDF 평탄화 위험을 없앤다
-      ctx.setFillColor(PrintInk.white.cg)
+      // 불투명 월 패널(직사각형, 모서리 직각). 투명도를 쓰지 않아 PDF 평탄화 위험을 없앤다
+      ctx.setFillColor(Palette.surface.cg)
       ctx.fill(layout.mmRect(px, py, pw, ph))
     }
     return drawCalendar(month: month, grid: layout.grid(spec), ctx: ctx)
@@ -793,7 +729,7 @@ final class PageDrawer {
     let labelCap = colW - layout.mm(PrintStyle.labelGapBeforeNextColumnMm)
 
     // 머리: 큰 월 숫자와 영문 이름. 두 글자의 기준선을 같게 맞춘다.
-    let numFont = fonts.sans(g.numberSize, .bold)
+    let numFont = fonts.numeral(g.numberSize)
     let nameFont = fonts.monthName(g.nameSize)
     let numW = ("\(month)" as NSString).size(withAttributes: [.font: numFont]).width
     text("\(month)", in: CGRect(x: g.left, y: g.numberBaseline - numFont.ascender, width: numW + 2, height: numFont.lineHeight),
@@ -805,14 +741,14 @@ final class PageDrawer {
 
     // 요일 줄
     let labels = mondayFirst ? ["월", "화", "수", "목", "금", "토", "일"] : ["일", "월", "화", "수", "목", "금", "토"]
-    let weekFont = fonts.sans(g.weekSize, .medium)
+    let weekFont = fonts.sans(g.weekSize, .semiBold)
     for (i, l) in labels.enumerated() {
       let color = l == "일" ? Palette.red : l == "토" ? Palette.blue : Palette.quiet
       text(l, in: cellRect(g, col: i, y: g.weekdayTop, height: g.weekdayHeight), font: weekFont, color: color, align: PrintStyle.textAlignment)
     }
-    // 요일 구분선: 격자 L부터 R까지, 0.25pt
+    // 요일 구분선: 격자 L부터 R까지, 0.3pt(목업 규칙, 0.25pt 미만 금지)
     ctx.setStrokeColor(Palette.line.cg)
-    ctx.setLineWidth(0.25)
+    ctx.setLineWidth(0.3)
     ctx.move(to: CGPoint(x: g.left, y: g.ruleY))
     ctx.addLine(to: CGPoint(x: g.left + g.width, y: g.ruleY))
     ctx.strokePath()
@@ -945,12 +881,16 @@ enum Renderer {
     isCancelled: () -> Bool
   ) async throws -> [String: Any] {
     try requireMvpPage(page)
-    try Fonts.verify(serif: project.font == "serif")
+    try Fonts.verify()
     let layout = Layout(project: project, page: page)
     let drawer = PageDrawer(layout: layout, cmyk: true)
     var warnings: [String] = []
     if (project.holidays ?? []).isEmpty {
       warnings.append("\(project.calendarYear)년 공휴일 목록이 없어 공휴일 표시가 없어요")
+    }
+    // 명조 파일이 없으면 제목과 월 숫자가 고딕으로 찍힌다. 조용히 바꾸지 않고 알린다
+    if !Fonts.serifAvailable {
+      warnings.append("명조 글꼴이 앱에 없어 표지 제목과 월 숫자를 고딕으로 찍었어요")
     }
 
     // 원본을 먼저 모두 받아 둔다(이미 받았으면 캐시). PDF 그리기는 동기라 그 안에서 기다릴 수 없다.
@@ -1027,7 +967,7 @@ enum Renderer {
   /// 미리보기 PNG. 가로 1000px, 사진 1400px, 워터마크 없음 (12/11 흐름 결정: 무료도 미리보기 워터마크 없음).
   static func renderPreview(project: RenderProject, index: Int) async throws -> String {
     try requireMvpPage(project.page)
-    try Fonts.verify(serif: project.font == "serif")
+    try Fonts.verify()
     let layout = Layout(project: project, page: project.page)
     let drawer = PageDrawer(layout: layout)
     var image: CGImage?

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarCore from '@/modules/calendar-core';
 import { Intro } from '@/src/components/Intro';
-import { Button, colors, Note, Screen } from '@/src/components/ui';
+import { Button, colors, font, Note, Screen } from '@/src/components/ui';
 import { openSupportMail } from '@/src/lib/support';
 import { deleteCalendar, hasSeenIntro, loadLastProject, markIntroSeen, pruneOnceOnLaunch, type Saved } from '@/src/lib/storage';
 import { useProject } from '@/src/store/project';
@@ -28,9 +28,9 @@ const RESUME_STACK: Record<string, Href[]> = {
 };
 
 const EXAMPLES = [
-  { title: '우리 아이의 한 해', tint: '#ffd8a8', note: '아이 사진으로 만든 벽걸이 달력' },
-  { title: '우리 가족 열두 달', tint: '#c3fae8', note: '가족 단체 사진을 달마다 한 장씩' },
-  { title: '보리의 한 해', tint: '#d0bfff', note: '반려동물 사진으로 만든 탁상 달력' },
+  { title: '우리 아이의 한 해', tint: colors.photo1, note: '아이 사진으로 만든 벽걸이 달력' },
+  { title: '우리 가족 열두 달', tint: colors.photo2, note: '가족 단체 사진을 달마다 한 장씩' },
+  { title: '보리의 한 해', tint: colors.photo3, note: '반려동물 사진으로 만든 탁상 달력' },
 ];
 
 /** 1단계: 온보딩과 사진 권한 */
@@ -199,7 +199,7 @@ function ExamplePage({ width, title, tint, note }: { width: number; title: strin
         <Text style={styles.exMonth}>5</Text>
         <View style={styles.exGrid}>
           {Array.from({ length: 35 }, (_, i) => (
-            <Text key={i} style={[styles.exDay, i % 7 === 0 && { color: colors.bad }]}>
+            <Text key={i} style={[styles.exDay, i % 7 === 0 && { color: colors.holiday }]}>
               {i >= 6 && i - 5 <= 31 ? i - 5 : ''}
             </Text>
           ))}
@@ -211,14 +211,14 @@ function ExamplePage({ width, title, tint, note }: { width: number; title: strin
 }
 
 const styles = StyleSheet.create({
-  page: { borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: '#fff' },
-  exTitle: { fontSize: 22, fontWeight: '700', color: colors.ink },
-  exMonth: { fontSize: 26, fontWeight: '700', color: colors.ink },
+  page: { borderRadius: 6, borderWidth: 1, borderColor: colors.line, overflow: 'hidden', backgroundColor: colors.surface },
+  exTitle: { fontFamily: font.serif, fontSize: 22, lineHeight: 28, color: colors.ink },
+  exMonth: { fontFamily: font.serif, fontSize: 30, lineHeight: 34, color: colors.ink },
   exGrid: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
-  exDay: { width: `${100 / 7}%`, fontSize: 11, color: colors.ink, textAlign: 'center', paddingVertical: 2 },
-  exNote: { position: 'absolute', top: 12, left: 14, fontSize: 12, color: colors.ink, opacity: 0.7 },
+  exDay: { width: `${100 / 7}%`, fontFamily: font.regular, fontSize: 11, color: colors.ink, textAlign: 'center', paddingVertical: 2 },
+  exNote: { position: 'absolute', top: 12, left: 14, fontFamily: font.regular, fontSize: 12, color: colors.ink, opacity: 0.7 },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 4 },
   support: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 12 },
-  supportText: { fontSize: 13, color: colors.quiet, textDecorationLine: 'underline' },
+  supportText: { fontFamily: font.regular, fontSize: 13, color: colors.quiet, textDecorationLine: 'underline' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
 });

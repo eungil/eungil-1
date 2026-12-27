@@ -20,5 +20,5 @@ export const MEMO_ENABLED = POLAROID_ENABLED;
  */
 export const OTHER_PRESETS_ENABLED = false;
 
-/** 명조 글꼴 (고운바탕 번들은 Gilbert 결정 전까지 넣지 않는다) */
+/** 명조 글꼴 선택지는 없앴다. 명조(고운바탕)는 제목과 월 숫자에 고정으로 쓰고 Swift가 project.font를 무시한다. 이 값은 저장본 호환용 render.ts effectiveFont에만 남는다 */
 export const SERIF_ENABLED = false;

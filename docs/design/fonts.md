@@ -1,5 +1,13 @@
 # 또 한 살 글꼴 후보 비교 (2026-12-06)
 
+
+> **2026-12-28 확정 (Gilbert 승인 "따뜻한 가족 앨범")**
+> - 한글 명조는 Gowun Batang Regular 하나만 번들한다. 파일은 KS X 1001 2,350자와 앱 문구 글자로 다시 만든 서브셋(1.39MB, PostScript 이름 `GowunBatang-Regular`)이고, 라이선스는 `assets/fonts/OFL-GowunBatang.txt`다. Bold는 없다.
+> - 명조 쓰는 곳: 앱 화면 제목(`font.serif`), 표지 제목, 월 큰 숫자, 영문 월 이름. 날짜, 요일, 라벨, 본문은 Pretendard.
+> - 명조 파일이 없으면 그 자리만 고딕으로 대체하고, PDF 경고 문구를 낸다. 에러로 멈추지 않는다. 고딕(Pretendard)은 지금처럼 없으면 멈춘다.
+> - 글자 밖 희귀 글자는 CoreText가 시스템 글꼴로 떨어뜨린다. PDF는 글리프 경로라 글꼴 리소스가 남지 않는다.
+> - 아래 본문 3절과 6절의 "Bold 파일 확인", "명조 옵션"은 이 블록으로 대체됐다.
+
 Gilbert 피드백: 기본 고딕과 명조(Pretendard, 고운바탕)는 너무 평범하다. 벽걸이 달력용 개성 있는 조합을 찾는다.
 
 비교 목업: `docs/design/mockups/fonts.html` (CDN으로 글꼴을 불러온다. 레포에 글꼴 파일을 넣지 않았다)

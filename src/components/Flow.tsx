@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors } from '@/src/components/ui';
+import { colors, font } from '@/src/components/ui';
 
 /** 주인공 흐름 전체 단계. 기간(0) → 찾는 중(1) → 고르기(2) → 확인(3), 확인 뒤에는 사진 찾기로 넘어간다 */
 export const FLOW_STEPS = ['기간', '찾기', '고르기', '확인'] as const;
@@ -83,12 +83,12 @@ const styles = StyleSheet.create({
   segment: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.line },
   segmentOn: { backgroundColor: colors.accent },
   labels: { flexDirection: 'row' },
-  label: { flex: 1, fontSize: 12, color: colors.quiet, textAlign: 'center' },
-  labelOn: { color: colors.ink, fontWeight: '700' },
+  label: { flex: 1, fontFamily: font.regular, fontSize: 12, color: colors.quiet, textAlign: 'center' },
+  labelOn: { color: colors.ink, fontFamily: font.bold },
   content: { padding: 24, paddingBottom: 24 },
   head: { gap: 8 },
-  title: { fontSize: 26, fontWeight: '700', color: colors.ink },
-  lead: { fontSize: 16, lineHeight: 23, color: colors.quiet },
+  title: { fontSize: 26, fontFamily: font.serif, color: colors.ink },
+  lead: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: colors.quiet },
   body: { marginTop: 24, gap: 12 },
   footer: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
 });

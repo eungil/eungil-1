@@ -3,10 +3,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Chip, colors, Label, Note, Row, Screen } from '@/src/components/ui';
+import { Button, Chip, colors, Label, Note, Row, Screen, font } from '@/src/components/ui';
 import { ANNIVERSARY_NAME_MAX, DAYS_IN_MONTH_PICK, MAX_ANNIVERSARIES } from '@/src/lib/anniversaries';
 import { seoulYmd } from '@/src/lib/dates';
-import { SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import { TEMPLATES } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
@@ -102,14 +101,6 @@ export default function DesignScreen() {
         <Note>꽉 찬 사진은 사진 칸 비율이 달라져요. 그리드에서 자른 위치를 한 번 확인해 주세요.</Note>
       ) : null}
 
-      <Label>글꼴</Label>
-      <Row>
-        <Chip label="고딕" on={project.font === 'sans'} onPress={() => setDesign({ font: 'sans' })} />
-        {SERIF_ENABLED ? (
-          <Chip label="명조" on={project.font === 'serif'} onPress={() => setDesign({ font: 'serif' })} />
-        ) : null}
-      </Row>
-
       <Label>한 주의 시작</Label>
       <Row>
         <Chip label="일요일" on={project.weekStart === 'sun'} onPress={() => setDesign({ weekStart: 'sun' })} />
@@ -175,15 +166,15 @@ export default function DesignScreen() {
           <Row>
             {editing.index !== null ? (
               <Pressable onPress={remove} accessibilityRole="button" style={styles.textBtn}>
-                <Text style={{ color: colors.bad, fontWeight: '600' }}>삭제</Text>
+                <Text style={{ color: colors.bad, fontFamily: font.semi }}>삭제</Text>
               </Pressable>
             ) : null}
             <View style={{ flex: 1 }} />
             <Pressable onPress={() => setEditing(null)} accessibilityRole="button" style={styles.textBtn}>
-              <Text style={{ color: colors.quiet, fontWeight: '600' }}>취소</Text>
+              <Text style={{ color: colors.quiet, fontFamily: font.semi }}>취소</Text>
             </Pressable>
             <Pressable onPress={save} disabled={!draftOk} accessibilityRole="button" accessibilityState={{ disabled: !draftOk }} style={styles.textBtn}>
-              <Text style={{ color: draftOk ? colors.accent : colors.quiet, fontWeight: '600' }}>저장</Text>
+              <Text style={{ color: draftOk ? colors.accent : colors.quiet, fontFamily: font.semi }}>저장</Text>
             </Pressable>
           </Row>
         </View>
@@ -204,18 +195,18 @@ export default function DesignScreen() {
 
 /** 템플릿 모양을 색 면으로 보여 주는 작은 그림 */
 function TemplateThumb({ id }: { id: TemplateId }) {
-  const photo = '#ffc078';
+  const photo = colors.photo1;
   if (id === 'fullbleed') {
     return (
       <View style={[styles.thumb, { backgroundColor: photo, justifyContent: 'flex-end', padding: 4 }]}>
-        <View style={{ height: 22, backgroundColor: '#ffffffd0', borderRadius: 2 }} />
+        <View style={{ height: 22, backgroundColor: 'rgba(251,247,238,0.82)', borderRadius: 2 }} />
       </View>
     );
   }
   if (id === 'polaroid') {
     return (
-      <View style={[styles.thumb, { backgroundColor: '#faf7f2', padding: 6 }]}>
-        <View style={{ height: 34, backgroundColor: photo, borderWidth: 2, borderColor: '#fff' }} />
+      <View style={[styles.thumb, { backgroundColor: colors.bg, padding: 6 }]}>
+        <View style={{ height: 34, backgroundColor: photo, borderWidth: 2, borderColor: colors.bg }} />
         <View style={styles.lines} />
       </View>
     );
@@ -230,14 +221,14 @@ function TemplateThumb({ id }: { id: TemplateId }) {
 
 const styles = StyleSheet.create({
   templates: { flexDirection: 'row', gap: 8 },
-  tpl: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 8, alignItems: 'center', gap: 4 },
+  tpl: { flex: 1, borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: 8, alignItems: 'center', gap: 4 },
   tplOn: { borderColor: colors.accent, borderWidth: 2 },
-  thumb: { width: 60, height: 80, backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  thumb: { width: 60, height: 80, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   lines: { flex: 1, marginTop: 4, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
-  tplName: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  tplDesc: { fontSize: 11, color: colors.quiet, textAlign: 'center' },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
-  titleInput: { borderWidth: 2, borderColor: colors.accent, borderRadius: 12, padding: 14, fontSize: 18, fontWeight: '600', color: colors.ink },
+  tplName: { fontSize: 14, fontFamily: font.semi, color: colors.ink },
+  tplDesc: { fontFamily: font.regular, fontSize: 11, color: colors.quiet, textAlign: 'center' },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: 12, fontFamily: font.regular, fontSize: 15 },
+  titleInput: { borderWidth: 2, borderColor: colors.accent, borderRadius: 6, padding: 14, fontSize: 18, fontFamily: font.semi, color: colors.ink },
   wheels: { flexDirection: 'row', gap: 8 },
   wheel: { flex: 1 },
   event: {
@@ -250,8 +241,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   eventOn: { backgroundColor: colors.soft },
-  eventText: { flex: 1, fontSize: 15, color: colors.ink },
-  edit: { fontSize: 13, color: colors.accent, fontWeight: '600', marginLeft: 8 },
-  editor: { gap: 10, padding: 12, borderRadius: 12, backgroundColor: colors.soft },
+  eventText: { flex: 1, fontFamily: font.regular, fontSize: 15, color: colors.ink },
+  edit: { fontSize: 13, color: colors.accent, fontFamily: font.semi, marginLeft: 8 },
+  editor: { gap: 10, padding: 12, borderRadius: 6, backgroundColor: colors.soft },
   textBtn: { paddingHorizontal: 10, paddingVertical: 8 },
 });

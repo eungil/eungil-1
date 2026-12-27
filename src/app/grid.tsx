@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
-import { Button, colors, Note, PrintBadge, printColor, Row, Screen } from '@/src/components/ui';
+import { Button, colors, Note, PrintBadge, printColor, Row, Screen, font } from '@/src/components/ui';
 import { photoMonthOf } from '@/src/lib/render';
 import { hasSeenGridHint, markGridHintSeen } from '@/src/lib/storage';
 import { usePrintChecks } from '@/src/lib/usePrintChecks';
@@ -165,32 +165,32 @@ export default function GridScreen() {
 }
 
 const styles = StyleSheet.create({
-  hint: { backgroundColor: colors.soft, borderLeftWidth: 4, borderLeftColor: colors.accent, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  hintTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  hintBody: { fontSize: 13, lineHeight: 19, color: colors.quiet, marginTop: 3 },
+  hint: { backgroundColor: colors.soft, borderLeftWidth: 4, borderLeftColor: colors.accent, borderRadius: 6, paddingVertical: 12, paddingHorizontal: 14 },
+  hintTitle: { fontSize: 15, fontFamily: font.bold, color: colors.ink },
+  hintBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: colors.quiet, marginTop: 3 },
   hintOk: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4, marginTop: 2 },
-  hintOkText: { fontSize: 14, fontWeight: '600', color: colors.accent },
+  hintOkText: { fontSize: 14, fontFamily: font.semi, color: colors.accent },
   setup: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  setupText: { fontSize: 14, fontWeight: '600', color: colors.accent },
+  setupText: { fontSize: 14, fontFamily: font.semi, color: colors.accent },
   cover: {
     height: 120,
-    borderRadius: 12,
+    borderRadius: 6,
     borderWidth: 2,
     overflow: 'hidden',
     justifyContent: 'flex-end',
     padding: 10,
     backgroundColor: colors.soft,
   },
-  coverLabel: { fontSize: 15, fontWeight: '700', color: '#fff', textShadowColor: '#0008', textShadowRadius: 4 },
+  coverLabel: { fontSize: 15, fontFamily: font.serif, color: colors.ink, backgroundColor: colors.surface, paddingHorizontal: 8, paddingVertical: 4, alignSelf: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   cardWrap: { width: '31.5%' },
-  card: { aspectRatio: 3 / 4, borderRadius: 10, overflow: 'hidden', justifyContent: 'flex-end' },
+  card: { aspectRatio: 3 / 4, borderRadius: 2, overflow: 'hidden', justifyContent: 'flex-end' },
   cardFilled: { backgroundColor: colors.soft },
   cardEmpty: { borderWidth: 1, borderStyle: 'dashed', borderColor: colors.quiet },
-  labelBox: { padding: 6, backgroundColor: '#ffffffcc' },
-  label: { fontSize: 13, fontWeight: '600', color: colors.ink },
-  sub: { fontSize: 10, color: colors.quiet },
+  labelBox: { padding: 6, backgroundColor: 'rgba(251,247,238,0.94)' },
+  label: { fontSize: 13, fontFamily: font.semi, color: colors.ink },
+  sub: { fontFamily: font.regular, fontSize: 10, color: colors.quiet },
   borrow: { minHeight: 44, justifyContent: 'center' },
-  borrowText: { fontSize: 11, color: colors.accent, textAlign: 'center' },
-  warn: { fontSize: 11, color: colors.quiet, textAlign: 'center', paddingVertical: 4 },
+  borrowText: { fontFamily: font.regular, fontSize: 11, color: colors.accent, textAlign: 'center' },
+  warn: { fontFamily: font.regular, fontSize: 11, color: colors.quiet, textAlign: 'center', paddingVertical: 4 },
 });

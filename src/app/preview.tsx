@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, StyleSheet, Text, useWindowDimensions, Vie
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
-import { Button, Chip, colors, Note, Row } from '@/src/components/ui';
+import { Button, Chip, colors, Note, Row, font } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { printTarget } from '@/src/lib/defaults';
 import { PAGE_COUNT, pageLabel, renderPayload } from '@/src/lib/render';
@@ -57,7 +57,7 @@ export default function PreviewScreen() {
   const sh = (page.bleedMm + page.safeMm) / fullH;
 
   return (
-    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.soft }}>
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <FlatList
         horizontal
         pagingEnabled
@@ -83,7 +83,7 @@ export default function PreviewScreen() {
                     pointerEvents="none"
                     style={[
                       styles.guide,
-                      { left: s * pw, right: s * pw, top: sh * ph, bottom: sh * ph, borderColor: '#1c7ed6', borderStyle: 'dashed' },
+                      { left: s * pw, right: s * pw, top: sh * ph, bottom: sh * ph, borderColor: colors.accent, borderStyle: 'dashed' },
                     ]}
                   />
                 </>
@@ -113,8 +113,8 @@ export default function PreviewScreen() {
 }
 
 const styles = StyleSheet.create({
-  page: { backgroundColor: '#fff', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
+  page: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   guide: { position: 'absolute', borderWidth: 1 },
-  pageLabel: { marginTop: 10, fontSize: 13, color: colors.quiet },
+  pageLabel: { marginTop: 10, fontFamily: font.regular, fontSize: 13, color: colors.quiet },
   footer: { padding: 24, gap: 10, backgroundColor: colors.bg },
 });

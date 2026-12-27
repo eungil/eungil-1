@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import type { SubjectKind } from '@/modules/calendar-core';
 import { FlowFrame } from '@/src/components/Flow';
 import { Thumb } from '@/src/components/Thumb';
-import { Button, colors, Note, Row } from '@/src/components/ui';
+import { Button, colors, Note, Row, font } from '@/src/components/ui';
 import { modeFor } from '@/src/lib/subjectMode';
 import { useProject } from '@/src/store/project';
 import { useSubjects } from '@/src/store/subjects';
@@ -81,5 +81,5 @@ const styles = StyleSheet.create({
   faces: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, justifyContent: 'center', paddingVertical: 8 },
   face: { alignItems: 'center', width: 130 },
   photo: { width: 120, height: 120, borderRadius: 60, backgroundColor: colors.soft },
-  label: { marginTop: 6, fontSize: 14, color: colors.quiet },
+  label: { marginTop: 6, fontFamily: font.regular, fontSize: 14, color: colors.quiet },
 });

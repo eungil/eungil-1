@@ -920,3 +920,26 @@ REV-013 (표지 연도 문서와 목업): 일부 처리. 뒷표지 블록은 목
 
 기기 확인: `docs/qa/device-test.md` 25절 (13쪽, 미리보기 마지막 12월, 인쇄 파일 화면 문구). 빌드 20 Swift 컴파일 오류 0은 EAS 로그에서 확인한다.
 
+
+## 리뷰 (2026-12-28, 따뜻한 가족 앨범 디자인, 미커밋, reviewer)
+
+P0: 없음. 키와 토큰 노출 없음(diff 검색 0건), 사진 원본 경로 변화 없음. Swift 형식 검사 통과, typecheck와 eslint 종료 0.
+
+P1 직접 수정 (3건):
+- `Renderer.swift` `renderPDF`: 명조 파일이 없을 때 고딕으로 조용히 찍던 것을 경고 문구로 알리게 했다(`Fonts.serifAvailable`). 템플릿 문서의 "조용히 바꾸지 않는다" 원칙과 맞춘다.
+- `design.tsx`: 글꼴 칩(고딕, 명조) 행을 없앴다. Swift가 `project.font`를 무시하므로 칩이 무의미했다. `SERIF_ENABLED` import도 뺐다. `flags.ts` 주석을 새 기준으로 고쳤다.
+- `preview.tsx`: 안전선 점선 색 하드코딩 `#1c7ed6`을 `colors.accent`로 바꿨다.
+
+검사한 것: Swift 형식 검사 (`xcrun swiftc -parse` 전 파일 0, iOS 시뮬레이터 SDK 타입 검사를 ExpoModulesCore 스텁으로 Renderer, PrintOutput, PhotoLoader, CalendarRules 4개 파일에 적용해 종료 0), 전 레포에서 `GradientRect`, `gradient`, `drawScrim`, `serifBold`, `Fonts(serif:`, `verify(serif:` 잔여 참조 0건, 명조 TTF의 PostScript 이름 `GowunBatang-Regular` 확인, 앱 소스의 비ASCII 글자 613종 중 명조 서브셋에 없는 것은 `✓`와 `÷` 2자뿐(표시는 고딕 또는 시스템 대체), 흰 글자 대비는 surface on accent 약 7:1, quiet on bg 약 5:1로 통과.
+
+| ID | 우선순위 | 상태 | 내용 |
+|---|---|---|---|
+| REV-021 | P2 | 열림 | `PrintOutput.swift` `PrintInk` 주석이 "검정 글자는 K100만 쓴다"인데 `Palette.ink`는 K85다. 주석을 새 기준(K85)으로 고친다. |
+| REV-022 | P2 | 열림 | `Renderer.swift` `drawPolaroid`에 `setShadow`(투명 효과)가 남아 있다. `polaroidEnabled`가 꺼져 있어 PDF에는 안 나오지만, 켜기 전에 평탄화하거나 그림자를 없애야 한다. |
+| REV-023 | P2 | 열림 | `Renderer.swift` `FontMissingException` 주석의 "시스템 글꼴로 조용히 바꾸지 않는다(templates.md 13절 6항)"는 명조 대체 규칙과 어긋난다. 명조 대체 쪽 규칙을 주석에 옮긴다. |
+| REV-024 | P2 | 열림 | `Flow.tsx` 화면 제목은 명조 26pt, `ui.tsx` `Screen` 제목은 명조 30pt다. 같은 역할 제목 크기가 두 가지다. 하나로 맞춘다. |
+| REV-025 | P3 | 열림 (기록만) | `✓`(체크 표시)와 `÷`가 명조 서브셋에 없다. 시스템 대체로 보이지만 기기에서 모양을 본다. `subject.tsx`, `Intro.tsx`의 체크 글자. |
+| REV-026 | P3 | 열림 (기록만) | `templates.md`와 `fonts.md` 본문의 옛 그라데이션, Bold, `project.font` 서술은 맨 위 새 방향 블록으로 대체만 했다. 본문은 역사 기록으로 남겼다. |
+| REV-027 | P3 | 열림 (기록만) | `templates.md` 107행의 가운데점은 기존 문서 문장이라 고치지 않았다. |
+
+기기 확인: `docs/qa/device-test.md` 26절.

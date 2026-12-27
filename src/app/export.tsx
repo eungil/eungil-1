@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Share, StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type PageSpec } from '@/modules/calendar-core';
-import { Button, colors, Label, Note, ProgressBar, Screen } from '@/src/components/ui';
+import { Button, colors, Label, Note, ProgressBar, Screen, font } from '@/src/components/ui';
 import { failedMonthParam, koreanError } from '@/src/lib/errors';
 import { PAGE_PRESETS, printTarget } from '@/src/lib/defaults';
 import { isMvpPage, PAGE_COUNT, renderPayload } from '@/src/lib/render';
@@ -264,9 +264,9 @@ function CheckLine({ ok, warn, text }: { ok: boolean; warn?: boolean; text: stri
 }
 
 const styles = StyleSheet.create({
-  spec: { fontSize: 15, color: colors.ink, lineHeight: 22 },
-  check: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.soft },
+  spec: { fontFamily: font.regular, fontSize: 15, color: colors.ink, lineHeight: 22 },
+  check: { gap: 8, padding: 14, borderRadius: 6, backgroundColor: colors.soft },
   line: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   dot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
-  lineText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.ink },
+  lineText: { flex: 1, fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.ink },
 });

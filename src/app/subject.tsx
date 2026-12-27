@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import CalendarCore, { type Subject } from '@/modules/calendar-core';
 import { Thumb } from '@/src/components/Thumb';
 import { FlowFrame } from '@/src/components/Flow';
-import { Button, colors, Note, Row } from '@/src/components/ui';
+import { Button, colors, Note, Row, font } from '@/src/components/ui';
 import { useProject } from '@/src/store/project';
 import { MAX_SUBJECTS, useSubjects } from '@/src/store/subjects';
 
@@ -122,9 +122,9 @@ export default function SubjectScreen() {
 }
 
 const styles = StyleSheet.create({
-  counter: { fontSize: 14, fontWeight: '600', color: colors.quiet },
+  counter: { fontSize: 14, fontFamily: font.semi, color: colors.quiet },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 16, columnGap: 12 },
-  card: { width: '48%', alignItems: 'center', borderRadius: 16, borderWidth: 3, borderColor: 'transparent', paddingVertical: 10 },
+  card: { width: '48%', alignItems: 'center', borderRadius: 6, borderWidth: 3, borderColor: 'transparent', paddingVertical: 10 },
   cardOn: { borderColor: colors.accent, backgroundColor: colors.soft },
   face: { width: 116, height: 116, borderRadius: 58, backgroundColor: colors.soft },
   check: {
@@ -136,12 +136,12 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: colors.accent,
     borderWidth: 2,
-    borderColor: '#fff',
+    borderColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkMark: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  count: { fontSize: 13, color: colors.quiet, marginTop: 6 },
+  checkMark: { color: colors.surface, fontSize: 15, fontFamily: font.bold },
+  count: { fontFamily: font.regular, fontSize: 13, color: colors.quiet, marginTop: 6 },
   link: { alignSelf: 'center', paddingVertical: 6 },
-  linkText: { fontSize: 14, color: colors.quiet, textDecorationLine: 'underline' },
+  linkText: { fontFamily: font.regular, fontSize: 14, color: colors.quiet, textDecorationLine: 'underline' },
 });

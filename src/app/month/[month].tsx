@@ -6,7 +6,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindow
 import CalendarCore, { type Asset, type Crop, type PrintCheck } from '@/modules/calendar-core';
 import { Thumb } from '@/src/components/Thumb';
 import { CropEditor } from '@/src/components/CropEditor';
-import { Button, Chip, colors, Label, Note, printColor } from '@/src/components/ui';
+import { Button, Chip, colors, Label, Note, printColor, font } from '@/src/components/ui';
 import { printTarget } from '@/src/lib/defaults';
 import { MEMO_ENABLED } from '@/src/lib/flags';
 import { photoFrameMm, photoMonthOf, printSpecFor } from '@/src/lib/render';
@@ -373,7 +373,7 @@ function SubjectChip({ label, thumbUri, on, onPress }: { label: string; thumbUri
       style={[styles.subjectChip, on && styles.subjectChipOn]}
     >
       {thumbUri ? <Thumb uri={thumbUri} style={styles.subjectThumb} round /> : null}
-      <Text style={[styles.subjectLabel, on && { color: '#fff' }]}>{label}</Text>
+      <Text style={[styles.subjectLabel, on && { color: colors.surface }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -381,7 +381,7 @@ function SubjectChip({ label, thumbUri, on, onPress }: { label: string; thumbUri
 const styles = StyleSheet.create({
   // 터치 영역 44pt 이상. 글자 크기와 색은 theme의 기존 값(accent)을 쓴다
   headerBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 6 },
-  headerBtnText: { fontSize: 16, fontWeight: '600', color: colors.accent },
+  headerBtnText: { fontSize: 16, fontFamily: font.semi, color: colors.accent },
   screen: { flex: 1, backgroundColor: colors.bg },
   // 고정 미리보기 영역. 아래쪽 옅은 그림자로 목록과 경계를 나눈다
   fixed: {
@@ -392,17 +392,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.soft,
     zIndex: 1,
     elevation: 3,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.line,
   },
   previewWrap: { alignSelf: 'center' },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   infoText: { flex: 1 },
   // 터치 영역 44pt 이상
   restoreBtn: { minHeight: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 8 },
-  restoreText: { fontSize: 15, fontWeight: '600', color: colors.accent },
+  restoreText: { fontSize: 15, fontFamily: font.semi, color: colors.accent },
   emptyFrame: {
     alignSelf: 'center',
     alignItems: 'center',
@@ -416,7 +414,7 @@ const styles = StyleSheet.create({
   listHeader: { paddingTop: 12, paddingBottom: 8, gap: 10 },
   padded: { paddingHorizontal: 24, gap: 6 },
   chipRow: { paddingHorizontal: 24, gap: 6, alignItems: 'center' },
-  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 12, padding: 12, fontSize: 15 },
+  input: { borderWidth: 1, borderColor: colors.line, borderRadius: 6, padding: 12, fontFamily: font.regular, fontSize: 15 },
   subjectChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,13 +428,13 @@ const styles = StyleSheet.create({
   },
   subjectChipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   subjectThumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: colors.soft },
-  subjectLabel: { fontSize: 14, color: colors.ink },
-  cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
+  subjectLabel: { fontFamily: font.regular, fontSize: 14, color: colors.ink },
+  cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: colors.bg },
   // 고른 사진: accent 3px 테두리
   cellOn: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3, borderColor: colors.accent },
   // 추천(또는 대표) 배지: 왼쪽 위, accent 배경 흰 글자
   badge: { position: 'absolute', top: 4, left: 4, backgroundColor: colors.accent, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
-  badgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
+  badgeText: { fontSize: 10, fontFamily: font.bold, color: colors.surface },
   emptyBox: { gap: 12, alignItems: 'center', marginTop: 20, paddingHorizontal: 24 },
   none: { textAlign: 'center', color: colors.quiet },
 });

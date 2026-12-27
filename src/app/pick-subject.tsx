@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, FlatList, ScrollView, StyleSheet, Text, View,
 import CalendarCore, { type Asset, errorCode } from '@/modules/calendar-core';
 import { FlowFrame } from '@/src/components/Flow';
 import { Thumb } from '@/src/components/Thumb';
-import { Button, Chip, colors, Note } from '@/src/components/ui';
+import { Button, Chip, colors, Note, font } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
@@ -204,18 +204,18 @@ export default function PickSubjectScreen() {
 }
 
 const styles = StyleSheet.create({
-  cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: '#fff' },
+  cell: { width: '25%', aspectRatio: 1, borderWidth: 1, borderColor: colors.bg },
   mark: {
     position: 'absolute',
     top: 4,
     right: 4,
     width: 22,
     height: 22,
-    borderRadius: 11,
+    borderRadius: 2,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  markText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  empty: { textAlign: 'center', color: colors.quiet, marginTop: 40 },
+  markText: { color: colors.surface, fontSize: 12, fontFamily: font.bold },
+  empty: { fontFamily: font.regular, textAlign: 'center', color: colors.quiet, marginTop: 40 },
 });

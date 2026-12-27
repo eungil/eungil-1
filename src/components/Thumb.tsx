@@ -61,6 +61,6 @@ const styles = StyleSheet.create({
   box: { overflow: 'hidden', backgroundColor: colors.soft },
   round: { borderRadius: 999 },
   fallback: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'flex-end' },
-  head: { width: '34%', aspectRatio: 1, borderRadius: 999, backgroundColor: '#c7c7cc', marginBottom: '6%' },
-  shoulders: { width: '66%', height: '30%', borderTopLeftRadius: 999, borderTopRightRadius: 999, backgroundColor: '#c7c7cc' },
+  head: { width: '34%', aspectRatio: 1, borderRadius: 999, backgroundColor: colors.line, marginBottom: '6%' },
+  shoulders: { width: '66%', height: '30%', borderTopLeftRadius: 999, borderTopRightRadius: 999, backgroundColor: colors.line },
 });

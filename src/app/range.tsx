@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import CalendarCore, { errorCode, type ScanSummary } from '@/modules/calendar-core';
 import { StepBar } from '@/src/components/Flow';
-import { Button, colors, Label, Note, Row, Screen, Stepper } from '@/src/components/ui';
+import { Button, colors, Label, Note, Row, Screen, Stepper, font } from '@/src/components/ui';
 import { twelveMonthRange } from '@/src/lib/dates';
 import { hasHolidayData } from '@/src/lib/holidays';
 import { koreanError } from '@/src/lib/errors';
@@ -94,9 +94,9 @@ export default function RangeScreen() {
 }
 
 const styles = StyleSheet.create({
-  sum: { fontSize: 16, lineHeight: 23, color: colors.ink, marginTop: 12 },
+  sum: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: colors.ink, marginTop: 12 },
   month: { width: '15%', borderRadius: 8, backgroundColor: colors.soft, paddingVertical: 6, alignItems: 'center' },
-  monthEmpty: { backgroundColor: '#fff0f0' },
-  monthLabel: { fontSize: 11, color: colors.quiet },
-  monthCount: { fontSize: 13, fontWeight: '600', color: colors.ink },
+  monthEmpty: { backgroundColor: 'rgba(163,38,30,0.08)' },
+  monthLabel: { fontFamily: font.regular, fontSize: 11, color: colors.quiet },
+  monthCount: { fontSize: 13, fontFamily: font.semi, color: colors.ink },
 });

@@ -5,7 +5,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import CalendarCore, { errorCode } from '@/modules/calendar-core';
-import { Button, colors, Note, ProgressBar, Screen } from '@/src/components/ui';
+import { Button, colors, Note, ProgressBar, Screen, font } from '@/src/components/ui';
 import { koreanError } from '@/src/lib/errors';
 import { photoMonthOf } from '@/src/lib/render';
 import { useProject } from '@/src/store/project';
@@ -168,5 +168,5 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     padding: 6,
   },
-  label: { fontSize: 12, fontWeight: '600', color: colors.ink },
+  label: { fontSize: 12, fontFamily: font.semi, color: colors.ink },
 });

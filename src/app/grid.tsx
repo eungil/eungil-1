@@ -104,7 +104,7 @@ export default function GridScreen() {
           {cover.assetId ? (
             <Image source={{ uri: `ph://${cover.assetId}` }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : null}
-          <Text style={styles.coverLabel}>표지: {project.title || `${project.calendarYear}`}</Text>
+          <Text style={styles.coverLabel}>{project.title.trim() ? `표지: ${project.title.trim()}` : '표지'}</Text>
           <PrintBadge check={prints.cover} />
         </Pressable>
       </Link>

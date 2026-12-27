@@ -79,6 +79,7 @@ export function newProject(now = new Date()): CalendarProject {
     subject: { mode: 'me', ids: [], name: '', birthday: null, info: {} },
     photoRange: { from: `${photoYear}-01-01`, to: `${photoYear}-12-31` },
     calendarYear: photoYear + 1,
+    titleVersion: 2,
     weekStart: 'sun',
     template: 'minimal',
     font: 'sans',

@@ -169,7 +169,7 @@ function GridFrag() {
         <Text style={styles.lead}>달을 눌러 사진을 바꾸거나 자를 수 있어요.</Text>
         <Text style={styles.linkAccent}>기간, 주인공 바꾸기</Text>
         <View style={styles.cover}>
-          <Text style={styles.coverText}>표지: 2027</Text>
+          <Text style={styles.coverText}>표지</Text>
         </View>
         <View style={styles.cells}>
           <MonthCell month="1월" sub="12월 사진" />

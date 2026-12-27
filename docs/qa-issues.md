@@ -885,3 +885,18 @@ REV-010 (P2, 결정 필요): 표지 제목이 "2026 달력"이었는데 기간 �
 추가로 본 것 (눈 검사, 문제 없음): 휠 값은 항상 있으므로 `draftOk`는 이름만 본다. 월을 바꾸면 일은 `Math.min`으로 맞춘다(2월 29일은 28일로). `@react-native-picker/picker` 2.11.4는 `node_modules/expo/bundledNativeModules.json`(SDK 58)과 같은 버전이다. `A4_PRICE_FALLBACK`은 `store/pro.ts`에 있고 `export.tsx`와 `Intro.tsx`가 같이 쓴다. 작은 화면(667pt)은 조각 창 높이 `winH`가 207pt로 떨어지고 페이지는 ScrollView라 넘쳐도 잘리지 않는다(기기 확인 23-1).
 
 REV-010 닫음 (12/26 Gilbert 결정): 연도만 든 옛 제목("2026 달력")은 연도를 바꾸면 비우는 지금 동작 유지. 옛 연도가 박힌 제목이 남는 쪽이 더 이상하다.
+
+## 리뷰 (2026-12-28, 빌드 19 표지 연도 없음, 미커밋, reviewer)
+
+P0: 없음. P1: 1건 직접 수정 (`src/app/export.tsx` 인쇄 사양 첫 줄의 "{연도} 달력" 기본값을 "달력"으로, Swift `docTitle`과 맞춤).
+
+검사한 것: `swiftc -parse` Renderer.swift 종료 0 (의미 검사는 MediaIntelligence 없는 Xcode라 불가, EAS 빌드 로그로 확인). `npm run typecheck`, `npx eslint .` 종료 0. 제목 맞춤 루프는 start에서 minSize까지만 내려가 음수나 무한 반복이 없다. 미리보기와 PDF는 같은 `drawCover` 경로를 타고, 글자 재기(`titleFits`)와 그리기(`GlyphText`)가 같은 `CTFontCreateWithName(fontName)`을 쓴다. 재단 안전 영역은 A4 미니멀 아래 287mm, B5 아래 247mm, 좌우 13mm 이상이라 모두 안에 든다. 이행은 `titleVersion` 2를 저장한 뒤 한 번만 돈다.
+
+| ID | 우선순위 | 상태 | 내용 |
+|---|---|---|---|
+| REV-013 | P2 | 열림 | `docs/design/templates.md` 41, 161, 162, 166행이 표지 연도와 뒷표지 연도를 아직 적고 있다. `docs/design/mockups/minimal.html`, `fullbleed.html`, `fonts.html`도 표지 연도 표기가 남아 있다. 정본 스펙이라 hanhae-designer가 고친다. |
+| REV-014 | P2 | 열림 | `src/app/index.tsx` 31행 홈 예시 카드 "우리 아이의 2027"에 연도가 고정돼 있다. 예시 문구라 PDF와 무관하지만 "연도 고정하지 마" 지시와 맞지 않는다. Gilbert 확인 뒤 바꾼다. |
+| REV-015 | P2 | 열림 | `baseline` 앵커(B5)는 제목 칸 아래 끝을 기준선 값 그대로 쓰고 글자 아래 여백(descender)을 빼지 않는다. 예전 연도 기준선보다 글자가 조금 아래로 내려갈 수 있다. 기기 미리보기에서 예전 빌드와 나란히 보고 판단한다. |
+| REV-016 | P2 | 열림 | `migrate`는 저장하기 전까지 옛 저장본마다 다시 돈다. 판 번호 2는 다음 저장 때 디스크에 들어간다. 결과는 같아서 동작 문제는 없고, 기기 절차 24-7에서 저장 뒤 재실행으로 확인한다. |
+
+Gilbert 결정 필요 (코드 변경 없음): 이름이 있는 옛 저장본은 제목이 비었을 때 이행 뒤 제목이 "{이름}의"가 된다. 그래서 표지에 "보리의"만 남는다(연도 없음). 이름 없는 저장본은 사진만 나온다. 이 동작이 의도인지 확인한다.

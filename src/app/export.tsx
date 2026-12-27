@@ -160,7 +160,7 @@ export default function ExportScreen() {
   function specText() {
     const spec = step.kind === 'done' ? PAGE_PRESETS[step.preset] : page;
     return [
-      `[달력 인쇄 사양] ${project.title || `${project.calendarYear} 달력`}`,
+      `[달력 인쇄 사양] ${project.title.trim() || '달력'}`,
       `판형: ${PRESET_NAME[spec.preset]} ${spec.widthMm}×${spec.heightMm}mm (재단 전 ${spec.widthMm + spec.bleedMm * 2}×${spec.heightMm + spec.bleedMm * 2}mm)`,
       `재단 여백: 사방 ${spec.bleedMm}mm, 안전 영역: 재단선 안쪽 ${spec.safeMm}mm`,
       `페이지: 표지 1 + 월 12 + 뒷표지 1 = ${PAGE_COUNT}쪽, 단면`,

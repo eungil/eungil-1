@@ -254,8 +254,11 @@ function capSubject(subject: CalendarProject['subject'] | undefined): CalendarPr
  */
 function migrateTitle(title: string, name: string, year: number): string {
   const n = name.trim();
-  if (n === '') return title;
   const t = title.trim();
+  if (n === '') {
+    // 앱이 채우던 옛 기본값("2027 달력")은 비운다. 표지는 이제 연도를 자동으로 넣지 않는다
+    return t === `${year} 달력` ? '' : title;
+  }
   if (t === '' || t === `${n}의 ${year}` || t === `${year} 달력`) return `${n}의`;
   return title;
 }
@@ -267,7 +270,9 @@ function migrateTitle(title: string, name: string, year: number): string {
 function migrate(p: CalendarProject): CalendarProject {
   const base = {
     ...p,
-    title: migrateTitle(p.title ?? '', p.subject?.name ?? '', p.calendarYear),
+    // 이행은 한 번만 한다. 사용자가 나중에 직접 쓴 "2027 달력"을 다음 실행 때 지우지 않게 판 번호로 막는다
+    title: p.titleVersion === 2 ? (p.title ?? '') : migrateTitle(p.title ?? '', p.subject?.name ?? '', p.calendarYear),
+    titleVersion: 2,
     page: PAGE_PRESETS[usablePreset(p.page?.preset)],
     template: effectiveTemplate(p.template),
     font: effectiveFont(p.font ?? 'sans'),

@@ -3,6 +3,7 @@ import CoreGraphics
 import ExpoModulesCore
 @preconcurrency import Photos
 import UIKit
+import CoreText
 
 final class OutOfMemoryException: Exception {
   override var reason: String { "OUT_OF_MEMORY: not enough memory to render the page" }
@@ -227,17 +228,16 @@ struct SheetSpec {
   let fullbleed: MonthSpec
   /// 미니멀 표지 사진 칸 (x, y, w, h)
   let coverPhoto: (x: Double, y: Double, w: Double, h: Double)
-  let coverTitle: TextBox
-  let coverYear: TextBox
-  let backYear: TextBox
-  /// 풀블리드 표지: 그라데이션 시작·끝 y, 제목(아래 끝 기준), 연도
+  /// 미니멀 표지 제목 칸. 예전 연도 자리(위치, 폭, 크기)를 그대로 쓴다. size는 시작 글자 크기
+  let coverTitleBox: TextBox
+  /// 미니멀 표지 제목이 줄어들 수 있는 최소 글자 크기(예전 제목 크기)
+  let coverTitleMinSize: CGFloat
+  /// 풀블리드 표지: 그라데이션 시작, 끝 y
   let gradientTop: Double
   let gradientBottom: Double
-  let fbTitleX: Double
-  let fbTitleW: Double
-  let fbTitleBottom: Double
-  let fbTitleSize: CGFloat
-  let fbCoverYear: TextBox
+  /// 풀블리드 표지 제목 칸. 예전 연도 자리를 쓴다. size는 시작 글자 크기
+  let fbTitleBox: TextBox
+  let fbTitleMinSize: CGFloat
   /// 풀블리드 가로 원본에 "세로 사진을 고르면" 힌트를 띄우는 실효 dpi 기준 (A4 250, B5 300, 14-7절)
   let landscapeHintDpi: Double
   /// 풀블리드 실효 dpi를 도련 포함 프레임으로 잴지. B5만 true(14-7절). A4는 기존 재단 프레임을 유지한다(A4 출력 불변).
@@ -247,12 +247,11 @@ struct SheetSpec {
     preset: "wall-a4", widthMm: 210, heightMm: 297,
     minimal: MonthSpec.minimal, fullbleed: MonthSpec.fullbleed,
     coverPhoto: (x: 15, y: 15, w: 180, h: 240),
-    coverTitle: TextBox(x: 15, width: 180, heightMm: 8, anchor: .top(259), size: 16),
-    coverYear: TextBox(x: 15, width: 180, heightMm: 19, anchor: .top(268), size: 54),
-    backYear: TextBox(x: 15, width: 180, heightMm: 8, anchor: .top(138), size: 18),
+    coverTitleBox: TextBox(x: 15, width: 180, heightMm: 19, anchor: .top(268), size: 54),
+    coverTitleMinSize: 16,
     gradientTop: 140, gradientBottom: 230,
-    fbTitleX: 15, fbTitleW: 180, fbTitleBottom: 262, fbTitleSize: 20,
-    fbCoverYear: TextBox(x: 15, width: 180, heightMm: 21, anchor: .top(266), size: 60),
+    fbTitleBox: TextBox(x: 15, width: 180, heightMm: 21, anchor: .top(266), size: 60),
+    fbTitleMinSize: 20,
     landscapeHintDpi: 250,
     fullbleedDpiIncludesBleed: false
   )
@@ -261,12 +260,11 @@ struct SheetSpec {
     preset: "b5", widthMm: 182, heightMm: 257,
     minimal: MonthSpec.minimalB5, fullbleed: MonthSpec.fullbleedB5,
     coverPhoto: (x: 13, y: 15, w: 156, h: 208),
-    coverTitle: TextBox(x: 13, width: 156, heightMm: 8, anchor: .top(228), size: 16),
-    coverYear: TextBox(x: 13, width: 156, heightMm: 19, anchor: .baseline(247), size: 40),
-    backYear: TextBox(x: 13, width: 156, heightMm: 8, anchor: .top(119), size: 18),
+    coverTitleBox: TextBox(x: 13, width: 156, heightMm: 19, anchor: .baseline(247), size: 40),
+    coverTitleMinSize: 16,
     gradientTop: 121, gradientBottom: 200,
-    fbTitleX: 13, fbTitleW: 156, fbTitleBottom: 226, fbTitleSize: 18,
-    fbCoverYear: TextBox(x: 13, width: 156, heightMm: 23, anchor: .baseline(247), size: 52),
+    fbTitleBox: TextBox(x: 13, width: 156, heightMm: 23, anchor: .baseline(247), size: 52),
+    fbTitleMinSize: 18,
     landscapeHintDpi: 300,
     fullbleedDpiIncludesBleed: true
   )
@@ -329,6 +327,17 @@ struct Layout {
   func py(_ y: Double) -> CGFloat { bleed + mm(y) }
   func mmRect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> CGRect {
     CGRect(x: px(x), y: py(y), width: mm(w), height: mm(h))
+  }
+
+  /// 표지 제목 칸(페이지 pt). 아래 끝은 연도 칸의 아래 끝(top 앵커는 윗변+높이, baseline 앵커는 기준선)에 맞추고,
+  /// 위쪽 한계 topMm(재단선 기준 mm)까지 자란다.
+  func coverTitleRect(_ box: SheetSpec.TextBox, topMm: Double) -> CGRect {
+    let bottomMm: Double
+    switch box.anchor {
+    case .top(let v): bottomMm = v + box.heightMm
+    case .baseline(let v): bottomMm = v
+    }
+    return mmRect(box.x, topMm, box.width, bottomMm - topMm)
   }
 
   /// 글자 상자. 기준선 앵커면 기준선 y에 글자 기준선이 오도록 윗변을 글꼴 ascender만큼 올린다.
@@ -503,11 +512,10 @@ final class PageDrawer {
     ctx.setFillColor(PrintInk.white.cg)
     ctx.fill(CGRect(origin: .zero, size: layout.pageSize))
     if index == 0 {
-      drawCover(image: image, ctx: ctx)
-      return []
+      return drawCover(image: image, ctx: ctx)
     }
+    // 뒷표지는 흰 종이만 나온다(연도 없음). 위에서 이미 흰색으로 채웠다
     if index >= Renderer.backCoverIndex {
-      drawBackCover(ctx: ctx)
       return []
     }
     switch layout.template {
@@ -519,48 +527,89 @@ final class PageDrawer {
 
   // MARK: 표지, 뒷표지
 
-  private func drawCover(image: CGImage?, ctx: CGContext) {
+  /// 표지. 연도는 자동으로 넣지 않는다. 글자는 꾸미기에서 쓴 표지 제목뿐이고, 제목이 비면 사진만 나온다.
+  /// 반환값은 PDF 경고 문구(제목이 너무 길어 잘린 경우)
+  private func drawCover(image: CGImage?, ctx: CGContext) -> [String] {
     let frame = layout.photoFrame(cover: true)
     if cmyk && layout.template == "fullbleed" {
       drawFlattenedFullbleedCover(image: image, ctx: ctx)
     } else {
       drawPhoto(image, crop: layout.project.cover.crop, frame: frame, ctx: ctx)
     }
-    let title = coverTitle(year: "\(layout.project.calendarYear)")
-    let year = "\(layout.project.calendarYear)"
 
     let sheet = layout.sheet
     if layout.template == "fullbleed" {
       // PDF에서는 스크림이 평탄화 비트맵에 이미 들어 있다. 미리보기만 여기서 알파로 그린다.
       if !cmyk { drawScrim(ctx: ctx) }
-
-      let titleFont = fonts.title(sheet.fbTitleSize)
-      let yearBox = sheet.fbCoverYear
-      let yearFont = fonts.sans(yearBox.size, .bold)
-      // 제목은 아래 끝 기준 y(fbTitleBottom)에 맞추고, 2줄이면 위로 자란다
-      if let title {
-        text(title, in: layout.mmRect(sheet.fbTitleX, sheet.fbTitleBottom - 62, sheet.fbTitleW, 62), font: titleFont, color: PrintInk.white,
-             lines: 2, align: .left, bottom: true, lineMultiple: 1.3)
-      }
-      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: PrintInk.white, align: .left)
-    } else {
-      let titleBox = sheet.coverTitle
-      let yearBox = sheet.coverYear
-      if let title {
-        text(title, in: layout.textRect(titleBox, font: fonts.title(titleBox.size)), font: fonts.title(titleBox.size), color: Palette.ink, align: .left)
-      }
-      let yearFont = fonts.sans(yearBox.size, .bold)
-      text(year, in: layout.textRect(yearBox, font: yearFont), font: yearFont, color: Palette.ink, align: .left)
+      guard let title = coverTitleText() else { return [] }
+      // 그라데이션 시작에서 10mm 아래까지 위로 자란다
+      return drawCoverTitle(title, box: sheet.fbTitleBox, minSize: sheet.fbTitleMinSize,
+                            topMm: sheet.gradientTop + 10, color: PrintInk.white, font: fonts.title)
     }
+    guard let title = coverTitleText() else { return [] }
+    // 미니멀은 사진 아래 3mm까지 위로 자란다
+    let photo = sheet.coverPhoto
+    return drawCoverTitle(title, box: sheet.coverTitleBox, minSize: sheet.coverTitleMinSize,
+                          topMm: photo.y + photo.h + 3, color: Palette.ink, font: fonts.title)
   }
 
-  /// 표지 제목 줄. 제목은 꾸미기의 표지 제목 칸 글자 그대로만 쓴다. 이름(subject.name)은 여기서 읽지 않는다.
-  /// - 제목이 비었거나 앱 기본값("2027 달력", 이 달력 연도)이면 nil(제목 줄 생략). 연도는 큰 글자로 따로 나온다
-  /// - 그 밖의 제목은 쓴 그대로 쓴다. 다른 연도의 "2026 달력"도 사용자가 쓴 글로 본다
-  private func coverTitle(year: String) -> String? {
+  /// 표지 제목 글. 꾸미기의 표지 제목 칸 글자 그대로만 쓴다(앞뒤 공백만 뺀다). 이름(subject.name)은 여기서 읽지 않는다.
+  /// 비었으면 nil. 연도 자동 표기와 "{연도} 달력" 기본값 특례는 없다.
+  private func coverTitleText() -> String? {
     let typed = (layout.project.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    if typed.isEmpty || typed == "\(year) 달력" { return nil }
-    return typed
+    return typed.isEmpty ? nil : typed
+  }
+
+  /// 제목 한 덩어리를 연도 자리에 그린다. 글자 크기는 시작 크기에서 1pt씩 줄여 2줄 안에 드는 가장 큰 크기로 맞춘다.
+  /// 최소 크기에서도 안 들면 말줄임으로 끊기므로 경고를 낸다. 미리보기와 PDF가 같은 코드를 탄다.
+  private func drawCoverTitle(
+    _ title: String,
+    box: SheetSpec.TextBox,
+    minSize: CGFloat,
+    topMm: Double,
+    color: PrintInk,
+    font: (CGFloat) -> UIFont
+  ) -> [String] {
+    let rect = layout.coverTitleRect(box, topMm: topMm)
+    let size = Self.fitCoverTitle(title, width: rect.width, height: rect.height, start: box.size, minSize: minSize, font: font)
+    text(title, in: rect, font: font(size), color: color, lines: 2, align: .left, bottom: true, lineMultiple: Self.titleLineMultiple)
+    if !Self.titleFits(title, width: rect.width, height: rect.height, font: font(size)) {
+      return ["표지 제목이 너무 길어 끝이 잘렸어요. 짧게 바꿔 주세요"]
+    }
+    return []
+  }
+
+  /// 제목 줄 간격(여러 줄 글자 칸 높이 계산과 그리기에 같이 쓴다)
+  static let titleLineMultiple: CGFloat = 1.3
+
+  /// 2줄 안에 드는 가장 큰 글자 크기. start에서 1pt씩 내려가다 minSize에서 멈춘다.
+  static func fitCoverTitle(_ s: String, width: CGFloat, height: CGFloat, start: CGFloat, minSize: CGFloat, font: (CGFloat) -> UIFont) -> CGFloat {
+    var size = start
+    while size > minSize {
+      if titleFits(s, width: width, height: height, font: font(size)) { return size }
+      size -= 1
+    }
+    return minSize
+  }
+
+  /// 글이 칸 안에 2줄 이하로 전부 들어가는지. GlyphText.drawMulti와 같은 CoreText 설정으로 잰다.
+  static func titleFits(_ s: String, width: CGFloat, height: CGFloat, font: UIFont) -> Bool {
+    let style = NSMutableParagraphStyle()
+    style.alignment = .left
+    style.lineBreakMode = .byWordWrapping
+    style.lineHeightMultiple = titleLineMultiple
+    let attrs: [NSAttributedString.Key: Any] = [
+      NSAttributedString.Key(kCTFontAttributeName as String): CTFontCreateWithName(font.fontName as CFString, font.pointSize, nil),
+      .paragraphStyle: style,
+    ]
+    let str = NSAttributedString(string: s, attributes: attrs)
+    let frame = CTFramesetterCreateFrame(
+      CTFramesetterCreateWithAttributedString(str), CFRangeMake(0, 0),
+      CGPath(rect: CGRect(x: 0, y: 0, width: width, height: height), transform: nil), nil
+    )
+    let lines = CTFrameGetLines(frame) as! [CTLine]
+    let visible = CTFrameGetVisibleStringRange(frame)
+    return lines.count <= 2 && visible.location + visible.length >= str.length
   }
 
   /// 꽉 찬 표지 스크림(미리보기용 알파 그리기). 재단 gradientTop에서 투명, gradientBottom에서 검정 60%, 그 아래는 60% 유지
@@ -604,14 +653,6 @@ final class PageDrawer {
     // JPEG 압축본이 실패하면 CMYK 비트맵 그대로 쓴다
     let picture = PrintImage.jpeg(cmykImage) ?? cmykImage
     PrintImage.draw(picture, in: CGRect(origin: .zero, size: size), ctx: ctx)
-  }
-
-  /// 뒷표지: 흰 종이, 연도 가운데. 선택 메모는 MVP에서 넣지 않는다(templates.md 12절 5항)
-  private func drawBackCover(ctx: CGContext) {
-    let year = "\(layout.project.calendarYear)"
-    let box = layout.sheet.backYear
-    let font = fonts.sans(box.size, .medium)
-    text(year, in: layout.textRect(box, font: font), font: font, color: Palette.quiet, align: .center)
   }
 
   // MARK: 월 페이지
@@ -1028,18 +1069,17 @@ enum Renderer {
 
   private static func label(_ i: Int) -> String { i == 0 ? "표지" : "\(i)월" }
 
-  /// PDF 제목과 파일 이름. 제목이 비면 "2027 달력", 제목에 연도가 없으면 뒤에 연도를 붙인다("보리의" → "보리의 2027")
+  /// PDF 제목과 파일 이름. 연도를 붙이지 않는다. 제목이 비면 "달력", 아니면 쓴 제목 그대로
   private static func docTitle(_ p: RenderProject) -> String {
     let t = (p.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    let year = String(p.calendarYear)
-    if t.isEmpty { return "\(year) 달력" }
-    return t.contains(year) ? t : "\(t) \(year)"
+    return t.isEmpty ? "달력" : t
   }
 
   private static func fileName(_ p: RenderProject) -> String {
     let base = docTitle(p)
       .components(separatedBy: CharacterSet(charactersIn: "/\\?%*|\"<>:"))
       .joined()
-    return "\(base) (\(p.page.preset)).pdf"
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    return "\(base.isEmpty ? "달력" : base) (\(p.page.preset)).pdf"
   }
 }

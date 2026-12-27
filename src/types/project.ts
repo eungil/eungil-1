@@ -53,4 +53,6 @@ export type CalendarProject = {
   months: MonthSlot[];
   anniversaries: Anniversary[];
   updatedAt: string;
+  /** 표지 제목 이행 판(빌드 19). 2면 옛 기본 제목 정리를 마친 저장본이다. 예전 저장본은 없다 */
+  titleVersion?: number;
 };

@@ -2,7 +2,7 @@
 """또 한 살 인쇄 PDF 구조 검사 (표준 라이브러리만 사용, 외부 도구 없음).
 
 사용법:
-  python3 -I scripts/check-print-pdf.py <파일.pdf> [--pages 14] [--size-mm 214x301]
+  python3 -I scripts/check-print-pdf.py <파일.pdf> [--pages 13] [--size-mm 214x301]
 
 검사 항목
   - PDF 버전, 파일 크기, 쪽수, 쪽별 MediaBox(mm), TrimBox, BleedBox
@@ -654,7 +654,7 @@ def page_report(doc, rep, idx, page, inh, st_total, expected_mm, tol):
 def main():
     ap = argparse.ArgumentParser(description="또 한 살 인쇄 PDF 구조 검사")
     ap.add_argument("pdf", help="검사할 PDF 경로")
-    ap.add_argument("--pages", type=int, default=14, help="기대 쪽수 (0이면 검사 안 함, 기본 14)")
+    ap.add_argument("--pages", type=int, default=13, help="기대 쪽수 (0이면 검사 안 함, 기본 13)")
     ap.add_argument("--size-mm", default="214x301", help="기대 쪽 크기 WxH mm (기본 214x301, A4 + 재단 2mm)")
     ap.add_argument("--tol-mm", type=float, default=0.5, help="크기 허용 오차 mm (기본 0.5)")
     args = ap.parse_args()

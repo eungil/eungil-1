@@ -4,8 +4,8 @@ import { POLAROID_ENABLED, SERIF_ENABLED } from '@/src/lib/flags';
 import { holidaysFor } from '@/src/lib/holidays';
 import type { CalendarProject, FontId, TemplateId } from '@/src/types/project';
 
-/** 표지 1장 + 12개월 + 뒷표지 1장 (templates.md 13절 1항) */
-export const PAGE_COUNT = 14;
+/** 표지 1장 + 12개월. 뒷표지는 없앴다(빌드 20) */
+export const PAGE_COUNT = 13;
 
 const ALL_TEMPLATES: { id: TemplateId; label: string; desc: string }[] = [
   { id: 'minimal', label: '미니멀', desc: '위에 사진, 아래에 날짜' },
@@ -100,6 +100,5 @@ export function photoMonthOf(photoFrom: string, slot: number): { year: number; m
 
 export function pageLabel(index: number): string {
   if (index === 0) return '표지';
-  if (index >= PAGE_COUNT - 1) return '뒷표지';
   return `${index}월`;
 }

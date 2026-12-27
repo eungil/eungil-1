@@ -72,7 +72,7 @@ struct RenderProject: Decodable {
     }
   }
 
-  /// 0 = 표지, 1~12 = 달, 13 = 뒷표지(사진 없음)
+  /// 0 = 표지, 1~12 = 달
   func photo(at index: Int) -> (assetId: String?, crop: [Double]) {
     if index == 0 { return (cover.assetId, cover.crop) }
     if index > 12 { return (nil, [0, 0, 1, 1]) }
@@ -514,10 +514,6 @@ final class PageDrawer {
     if index == 0 {
       return drawCover(image: image, ctx: ctx)
     }
-    // 뒷표지는 흰 종이만 나온다(연도 없음). 위에서 이미 흰색으로 채웠다
-    if index >= Renderer.backCoverIndex {
-      return []
-    }
     switch layout.template {
     case "fullbleed": return drawMonth(month: index, image: image, spec: layout.sheet.fullbleed, ctx: ctx)
     case "polaroid": return drawPolaroid(month: index, image: image, ctx: ctx)
@@ -525,7 +521,7 @@ final class PageDrawer {
     }
   }
 
-  // MARK: 표지, 뒷표지
+  // MARK: 표지, 월
 
   /// 표지. 연도는 자동으로 넣지 않는다. 글자는 꾸미기에서 쓴 표지 제목뿐이고, 제목이 비면 사진만 나온다.
   /// 반환값은 PDF 경고 문구(제목이 너무 길어 잘린 경우)
@@ -929,9 +925,8 @@ enum Renderer {
     return dir
   }
 
-  /// 표지 + 12개월 + 뒷표지
-  static let pageCount = 14
-  static let backCoverIndex = 13
+  /// 표지 + 12개월. 뒷표지는 없앴다(빌드 20, 빈 종이라 인쇄할 이유가 없다. 레드프린팅 최소 13장)
+  static let pageCount = 13
 
   /// 허용 판형: A4 세로(wall-a4, 유료), B5 세로(b5, 무료). 고정 mm 좌표가 이 크기를 가정하므로 다른 값은 거부한다.
   private static func requireMvpPage(_ p: RenderProject.Page) throws {
@@ -960,7 +955,7 @@ enum Renderer {
 
     // 원본을 먼저 모두 받아 둔다(이미 받았으면 캐시). PDF 그리기는 동기라 그 안에서 기다릴 수 없다.
     var files: [Int: (URL, PHAsset)] = [:]
-    for i in 0..<backCoverIndex {
+    for i in 0..<pageCount {
       if isCancelled() { throw CancelledException() }
       let (assetId, crop) = project.photo(at: i)
       guard let assetId else {

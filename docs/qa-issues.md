@@ -900,3 +900,23 @@ P0: 없음. P1: 1건 직접 수정 (`src/app/export.tsx` 인쇄 사양 첫 줄�
 | REV-016 | P2 | 열림 | `migrate`는 저장하기 전까지 옛 저장본마다 다시 돈다. 판 번호 2는 다음 저장 때 디스크에 들어간다. 결과는 같아서 동작 문제는 없고, 기기 절차 24-7에서 저장 뒤 재실행으로 확인한다. |
 
 Gilbert 결정 필요 (코드 변경 없음): 이름이 있는 옛 저장본은 제목이 비었을 때 이행 뒤 제목이 "{이름}의"가 된다. 그래서 표지에 "보리의"만 남는다(연도 없음). 이름 없는 저장본은 사진만 나온다. 이 동작이 의도인지 확인한다.
+
+## 리뷰 (2026-12-28, 빌드 20 뒷표지 없앰, 미커밋, reviewer)
+
+P0: 없음. P1: 없음 (14쪽 전제가 코드에 남은 곳 없음, 아래 grep 확인). 직접 수정: `Renderer.swift` 주석 `MARK: 표지, 뒷표지`를 `표지, 월`로 (동작 변화 없음). 나머지는 문서와 기기 절차를 13쪽으로 고침.
+
+검사한 것: `npm run typecheck` 종료 0, `npx eslint .` 종료 0, `xcrun swiftc -parse` `modules/calendar-core/ios/*.swift` 전 파일 0. 전 레포 grep으로 14쪽, 뒷표지, backCover, pageCount, PAGE_COUNT를 확인했다. 코드는 `Renderer.pageCount`와 `PAGE_COUNT` 둘 다 13이고, 원본 받기 루프와 진행률(`pageCount`)과 `photo(at:)` 범위(0~12)가 맞다. Intro와 export의 쪽수 문구는 `PAGE_COUNT`를 써서 자동으로 13쪽이 된다. 미리보기 캐시는 메모리 키(`version|index`)뿐이고 디스크 캐시 키는 없다(미리보기 PNG는 UUID 이름으로 저장 후 정리). 옛 빌드 JS가 13번을 요청해도 Swift가 12로 고쳐 그려 죽지 않는다(REV-017 참고). 온보딩 Intro와 docs/store 심사 문구에는 14쪽 서술이 없었다.
+
+처리한 문서 (13쪽 기준으로 고침): `docs/design/templates.md` (뒷표지 사양 A-3, B-3, 14-4는 폐기 표시, 페이지 수 검수 기준, Swift 변경 목록 1번, JS 참고 항목, 14-8 표, 15절 쪽수 문구), `docs/design/fonts.md`, `docs/design/mockups/minimal.html`과 `fullbleed.html` (뒷표지 블록 제거), `docs/qa/scenarios.md` M-01, M-10, M-14, `docs/qa/device-test.md` (D-08, 검사 스크립트 `--pages 13`, 21-5 쪽수, 24-4 폐기 표시, 25절 추가), `docs/tasks.md` F-41 (표지, 1월, 12월).
+
+| ID | 우선순위 | 상태 | 내용 |
+|---|---|---|---|
+| REV-017 | P2 | 열림 | `CalendarCoreModule.swift` `renderPreview`가 `min(max(0, pageIndex), Renderer.pageCount - 1)`로 인덱스를 자른다. 13을 요청하면 에러 없이 12월을 다시 그린다. 죽지는 않지만 범위 밖 요청을 조용히 삼킨다. 범위 밖이면 에러를 던지는 쪽이 낫다(기기에서 재현할 일은 없음, 코드 판단). |
+| REV-018 | P2 | 열림 | `Renderer.swift` `RenderProject.photo(at:)`가 `index > 12`를 상수로 박아 둔다. `pageCount` 13과 따로 바뀔 수 있다. `Renderer.pageCount - 2` 같은 식으로 한 곳에 묶는다. |
+| REV-019 | P3 | 열림 (기록만) | 역사 기록에 남은 14쪽 서술은 고치지 않았다: `docs/design/review-frontend-design.md` P2-14, `docs/qa-issues.md` 37, 897행, `docs/qa/device-test.md` 24절 본문 (24-4는 폐기 표시만). |
+| REV-020 | P3 | 열림 (기록만) | `.claude/agents/hanhae-designer.md` 설명 "(표지, 12개월, 뒷표지)"가 남아 있다. 에이전트 정의 파일이라 이번 작업에서 고치지 않았다. Gilbert 또는 설정 담당이 고친다. |
+
+REV-013 (표지 연도 문서와 목업): 일부 처리. 뒷표지 블록은 목업 두 개에서 빠졌고 `templates.md` 뒷표지 연도 항목은 폐기 표시됐다. 표지 연도 서술과 `mockups/fonts.html`은 아직 남아 있다.
+
+기기 확인: `docs/qa/device-test.md` 25절 (13쪽, 미리보기 마지막 12월, 인쇄 파일 화면 문구). 빌드 20 Swift 컴파일 오류 0은 EAS 로그에서 확인한다.
+
